@@ -121,7 +121,7 @@ public final class SceneRenderer implements AutoCloseable {
         this.liquidMaterials = cpuAtlas.liquidMaterialTable();
     }
 
-    /** 半透明地形管线描述符；剔除被禁用，因此液体是双面的。 */
+    /** 半透明地形管线描述符；背面剔除由地形着色器按水下状态执行，以兼容水下观察水面。 */
     public static PipelineDescriptor translucentTerrainDescriptor() {
         return new PipelineDescriptor(
                 "terrain-translucent",
@@ -452,20 +452,22 @@ public final class SceneRenderer implements AutoCloseable {
             if (entityOpaque != null) {
                 session.drawOpaque(entityOpaque);
             }
-            chunks.renderTranslucent(session);
-            if (entityTranslucent != null) {
-                session.drawTranslucent(entityTranslucent);
-            }
+            // 目标裂纹与选择轮廓属于不透明方块表面，必须先于半透明液体提交，
+            // 这样水下目标的轮廓和裂纹会被水体正确染色和遮挡，不会浮在水面上。
             if (crackBuffer != null) {
                 session.drawTranslucent(crackBuffer);
-            }
-            if (particleBuffer != null) {
-                session.drawTranslucent(particleBuffer);
             }
             if (overlayBuffer != null && overlayPipeline != null) {
                 session.drawWorldPass(
                         overlayBuffer, overlayPipeline, terrainTranslucent, atlasTexture,
                         viewProjection, eyeX, eyeY, eyeZ, fogStart, fogEnd);
+            }
+            chunks.renderTranslucent(session);
+            if (entityTranslucent != null) {
+                session.drawTranslucent(entityTranslucent);
+            }
+            if (particleBuffer != null) {
+                session.drawTranslucent(particleBuffer);
             }
             if ((!overlay.hideHud() && hudBuffer != null) || hudOverlayBuffer != null) {
                 session.beginHud(hudPipeline);

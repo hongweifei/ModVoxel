@@ -51,6 +51,10 @@ vec4 sampleLiquidTileLod0(
 }
 
 void main() {
+    // 水面以上只绘制朝向相机的外表面，水下保留内表面以观察水面与水体边界。
+    if (!gl_FrontFacing && uUnderwater <= 0.0) {
+        discard;
+    }
     vec2 uv = vUv;
     float emission = vLight.z;
     float alpha = vLight.w;

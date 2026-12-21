@@ -47,6 +47,8 @@ class WaterShaderResourcesTest {
         assertTrue(source.contains("heatHaze"));
         assertTrue(source.contains("liquidShimmer"));
         assertTrue(source.contains("liquidCaustic"));
+        assertTrue(source.contains("gl_FrontFacing"));
+        assertTrue(source.contains("!gl_FrontFacing && uUnderwater <= 0.0"));
     }
 
     private void vulkanTerrainSourceCarriesTheSameGeneralLiquidSamplingContract() throws IOException {
@@ -73,6 +75,8 @@ class WaterShaderResourcesTest {
         assertTrue(text.contains("heatHaze"));
         assertTrue(text.contains("liquidShimmer"));
         assertTrue(text.contains("liquidCaustic"));
+        assertTrue(text.contains("gl_FrontFacing"));
+        assertTrue(text.contains("!gl_FrontFacing && push.water.w <= 0.0"));
     }
 
     private void committedVulkanTerrainSpirvHasValidMagicAndSize() {

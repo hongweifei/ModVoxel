@@ -50,5 +50,11 @@ class WaterShaderContractTest {
         assertTrue(source.contains("heatHaze"));
         assertTrue(source.contains("liquidShimmer"));
         assertTrue(source.contains("liquidCaustic"));
+        assertTrue(source.contains("gl_FrontFacing"),
+                "water must cull backfaces above the surface to avoid layered translucency");
+        assertTrue(source.contains("!gl_FrontFacing && uUnderwater <= 0.0"),
+                "underwater views must retain inner water surfaces");
+        assertTrue(source.contains("if (!gl_FrontFacing && uUnderwater <= 0.0) {\n        discard;"),
+                "backface rejection must be applied before liquid sampling");
     }
 }

@@ -31,6 +31,7 @@ class ChunkMesherTest {
     private GameRegistry registry;
     private Block air;
     private Block stone;
+    private Block dirt;
     private Block glass;
     private Block water;
     private Block lava;
@@ -48,6 +49,7 @@ class ChunkMesherTest {
         air = new Block(BlockSettings.builder()
                 .solid(false).fullCube(false).opaque(false).replaceable(true).breakable(false).build());
         stone = new Block(BlockSettings.builder().build());
+        dirt = new Block(BlockSettings.builder().build());
         glass = new Block(BlockSettings.builder().opaque(false).build());
         levelProperty = BlockProperty.integer("level", 1, 8, 8);
         fallingProperty = BlockProperty.bool("falling", false);
@@ -64,6 +66,7 @@ class ChunkMesherTest {
                 .build());
         register("air", air);
         register("stone", stone);
+        register("dirt", dirt);
         register("glass", glass);
         waterId = ResourceLocation.of("test", "water");
         registry.register(Registries.BLOCK, waterId, water);
@@ -149,6 +152,43 @@ class ChunkMesherTest {
         differentLiquidTypesDoNotCullTheirSharedInterface();
         lavaUsesSameLevelAndFallingCullingRules();
         underwaterStateSuppliesDenseFogAndHidesSky();
+    }
+
+    @Test
+    void liquidShorelineCullsOpaqueBoundsAndKeepsAirExposedSidesOutward() {
+        Map<Long, BlockState> shoreline = new HashMap<>();
+        shoreline.put(key(8, 1, 8), stoneState());
+        shoreline.put(key(9, 1, 8), stoneState());
+        shoreline.put(key(8, 2, 8), waterState(8, false));
+        shoreline.put(key(9, 2, 8), dirt.defaultState());
+        ChunkMesh shoreMesh = newMesh(8, source(8, shoreline, airState()), true);
+        assertEquals(16, shoreMesh.translucent().vertexCount(),
+                "top plus three open sides emit, while the dirt boundary and stone floor are culled");
+        assertTrue(hasFace(shoreMesh.translucent(), 0f, 1f, 0f));
+        assertFalse(hasFace(shoreMesh.translucent(), 0f, -1f, 0f));
+        assertFalse(hasFace(shoreMesh.translucent(), 1f, 0f, 0f),
+                "solid dirt at the shoreline must cull the coplanar water wall");
+        assertTrue(quadsOnPlane(shoreMesh.translucent(), 1f, 0f, 0f, 0, 9.0f).isEmpty());
+        assertTrue(hasFace(shoreMesh.translucent(), -1f, 0f, 0f));
+        assertTrue(hasFace(shoreMesh.translucent(), 0f, 0f, -1f));
+        assertTrue(hasFace(shoreMesh.translucent(), 0f, 0f, 1f));
+        float[] shoreVertices = shoreMesh.translucent().vertexData();
+        for (int vertex = 0; vertex < shoreMesh.translucent().vertexCount(); vertex++) {
+            int offset = vertex * FLOATS;
+            if (shoreVertices[offset + 4] == 1.0f) {
+                assertEquals(2.875f, shoreVertices[offset + 1], 1.0e-5f,
+                        "shoreline water top stays at the continuous surface height");
+            }
+        }
+
+        Map<Long, BlockState> openAir = new HashMap<>(shoreline);
+        openAir.put(key(9, 2, 8), airState());
+        ChunkMesh airMesh = newMesh(8, source(8, openAir, airState()), true);
+        assertEquals(20, airMesh.translucent().vertexCount(),
+                "an air-exposed side must emit exactly one outward-facing quad");
+        assertTrue(hasFace(airMesh.translucent(), 1f, 0f, 0f));
+        assertEquals(1, quadsOnPlane(airMesh.translucent(), 1f, 0f, 0f, 0, 9.0f).size(),
+                "air-exposed side wall must not be duplicated");
     }
 
     private void nonGreedyMesherMatchesLegacyVoxelMesherOutput() {

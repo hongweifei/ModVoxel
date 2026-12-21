@@ -212,6 +212,78 @@ class SceneRendererResizeTest {
         }
     }
 
+    @Test
+    void selectionOverlayAndCracksAreSubmittedBeforeTranslucentWater() throws InterruptedException {
+        TestWorld fixture = TestWorld.create();
+        ProceduralAtlas atlas = ProceduralAtlas.generate(
+                fixture.registries.registry(Registries.BLOCK),
+                fixture.registries.registry(Registries.ENTITY_TYPE),
+                fixture.registries.registry(Registries.ITEM));
+        BlockVisuals visuals = new BlockVisuals(
+                fixture.registries.registry(Registries.BLOCK),
+                fixture.registries.registry(Registries.FLUID),
+                atlas,
+                ResourceLocation.of("test", "air"));
+        RecordingDevice device = new RecordingDevice();
+        RecordingSurface surface = new RecordingSurface(1280, 720);
+        SceneRenderer renderer = new SceneRenderer(device, surface, atlas, dummyShaders(), null);
+        var world = fixture.newWorld();
+        world.setBlockState(8, 1, 8, fixture.stone.defaultState());
+        world.setBlockState(8, 2, 8, fixture.water.defaultState());
+        ChunkRenderer chunks = new ChunkRenderer(device, world, visuals, 1, false, 1, 64, 0L);
+        SceneState state = new SceneState(
+                new SceneCamera(new Vec3(8.5, 4.0, 11.5), 0.0f, -35.0f, 70.0f, 0.1f),
+                0, List.of());
+        BlockPos targetPosition = new BlockPos(8, 1, 8);
+        var targetShape = visuals.shape(fixture.stone.defaultState());
+        String translucentDraw = "drawTranslucent:terrain-translucent:LESS_OR_EQUAL:false";
+        String overlayDraw = "drawOpaque:overlay:LESS_OR_EQUAL:false";
+        try {
+            SceneOverlay plainOverlay = new SceneOverlay(
+                    new SceneOverlay.TargetOverlay(targetPosition, targetShape, 0.0f),
+                    null, HudOverlaySource.NONE, false);
+            RecordingSession session = null;
+            boolean drewWater = false;
+            for (int attempt = 0; attempt < 300 && !drewWater; attempt++) {
+                renderer.render(state, chunks, false, null, EnvironmentState.DAY, plainOverlay);
+                session = device.lastSession;
+                drewWater = session != null && session.events.contains(translucentDraw);
+                if (!drewWater) {
+                    Thread.sleep(2L);
+                }
+            }
+            assertTrue(drewWater, "water chunk must upload before checking translucent ordering");
+
+            SceneOverlay crackOverlay = new SceneOverlay(
+                    new SceneOverlay.TargetOverlay(targetPosition, targetShape, 0.5f),
+                    null, HudOverlaySource.NONE, false);
+            renderer.render(state, chunks, false, null, EnvironmentState.DAY, crackOverlay);
+            session = device.lastSession;
+            assertNotNull(session);
+            int overlayIndex = session.events.indexOf(overlayDraw);
+            int firstLiquidPipelineDraw = -1;
+            int lastLiquidPipelineDraw = -1;
+            for (int index = 0; index < session.events.size(); index++) {
+                if (translucentDraw.equals(session.events.get(index))) {
+                    if (firstLiquidPipelineDraw < 0) {
+                        firstLiquidPipelineDraw = index;
+                    }
+                    lastLiquidPipelineDraw = index;
+                }
+            }
+            assertTrue(overlayIndex >= 0, "selection overlay must be submitted");
+            assertTrue(firstLiquidPipelineDraw >= 0 && firstLiquidPipelineDraw < overlayIndex,
+                    "crack overlay must be submitted before translucent water");
+            assertTrue(lastLiquidPipelineDraw > overlayIndex,
+                    "water must be submitted after the selection overlay so it cannot look detached");
+        } finally {
+            chunks.close();
+            renderer.close();
+            device.close();
+            surface.close();
+        }
+    }
+
     private void celestialSkyIsDrawnBeforeTerrainAndSelectionOverlayStaysDepthTested() {
         TestWorld fixture = TestWorld.create();
         ProceduralAtlas atlas = ProceduralAtlas.generate(
