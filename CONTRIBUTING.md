@@ -27,7 +27,7 @@
 
 - JDK 25（Gradle 工具链与 `--release` 目标均为 25）。如果包装器
   无法通过 Foojay 配置 JDK，请设置 `JAVA_HOME`。
-- Gradle 9.9.1（已包含包装器）。
+- Gradle 9.9.4（已包含包装器）。
 - 用于 Android 构建的 Android SDK 37 以及 `ANDROID_HOME` 或 `ANDROID_SDK_ROOT`。AGP 配置于
   `modules/android/build.gradle.kts`。
 

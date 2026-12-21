@@ -1,5 +1,5 @@
 [versions]
-gson = "2.13.2"
+gson = "2.15.0"
 junit = "5.13.4"
 lwjgl = "3.4.3"
 

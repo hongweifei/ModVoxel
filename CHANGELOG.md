@@ -42,3 +42,13 @@ ModVoxel 的所有重要变更都记录在此文件中。
 - **验证** — 完整 JVM 测试套件、聚焦模块/基准测试套件、Android 单元测试与
   lint、桌面后端冒烟捕获以及无头内置内容演示；详细信息和证据
   位置维护在 [`docs/testing.md`](docs/testing.md)。
+
+### 变更
+
+- **依赖与构建工具升级** — Gson 升级至 2.15.0，并由根版本目录统一管理；Gradle Wrapper
+  升级至 9.9.4。
+- **GitHub Actions 分组升级合并** — `actions/checkout`、`actions/setup-java`、
+  `android-actions/setup-android`、`gradle/actions/setup-gradle` 与
+  `actions/upload-artifact` 的新大版本已完成分组升级合并。
+- **Dependabot 分组与 JUnit 策略** — Gradle 与 GitHub Actions 依赖按次要/补丁版本、
+  主版本分别分组；暂缓 JUnit 6 主版本更新，保留 JUnit 5 的次版本与补丁更新。
