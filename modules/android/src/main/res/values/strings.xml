@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">ModVoxel</string>
+    <string name="loading_label">Loading ModVoxel...</string>
+    <string name="error_message">ModVoxel failed to start\n\n%1$s\n\nDetails are in logcat under tag %2$s</string>
+</resources>
