@@ -35,10 +35,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ProceduralAtlasTest {
 
     private static final List<ResourceLocation> BLOCK_IDS = List.of(
-            ResourceLocation.of("modvoxel.base", "stone"),
-            ResourceLocation.of("modvoxel.base", "dirt"),
-            ResourceLocation.of("modvoxel.base", "grass_block"),
-            ResourceLocation.of("modvoxel.base", "oak_log"),
+            ResourceLocation.of("modvoxel.stone", "stone"),
+            ResourceLocation.of("modvoxel.earth", "dirt"),
+            ResourceLocation.of("modvoxel.earth", "grass_block"),
+            ResourceLocation.of("modvoxel.wood", "oak_log"),
             ResourceLocation.of("modvoxel.base", "water"),
             ResourceLocation.of("example", "ruby_block"),
             ResourceLocation.of("example", "crystal"));
@@ -149,7 +149,7 @@ class ProceduralAtlasTest {
         ProceduralAtlas full = ProceduralAtlas.generate(
                 BLOCK_IDS,
                 List.of(ResourceLocation.of("example", "frostbite")),
-                List.of(ResourceLocation.of("modvoxel.base", "stone"),
+                List.of(ResourceLocation.of("modvoxel.stone", "stone"),
                         ResourceLocation.of("example", "item_stone")));
         List<ResourceLocation> sortedBlocks = new ArrayList<>(BLOCK_IDS);
         sortedBlocks.sort(ResourceLocation::compareTo);
@@ -168,7 +168,7 @@ class ProceduralAtlasTest {
                     full.averageColor(sortedBlocks.get(index)));
         }
         assertTrue(full.findEntitySprite(ResourceLocation.of("example", "frostbite")).isPresent());
-        assertTrue(full.findItemSprite(ResourceLocation.of("modvoxel.base", "stone")).isPresent());
+        assertTrue(full.findItemSprite(ResourceLocation.of("modvoxel.stone", "stone")).isPresent());
         assertTrue(full.findItemSprite(ResourceLocation.of("example", "item_stone")).isPresent());
         // 未知的方块 ids 继续使用确定性回退。
         ProceduralAtlas unknownA = ProceduralAtlas.generate(List.of(ResourceLocation.of("example", "mystery_block")));

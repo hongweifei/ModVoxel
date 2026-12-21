@@ -5,13 +5,14 @@ import dev.modvoxel.api.content.Item;
 import dev.modvoxel.api.content.ItemSettings;
 import dev.modvoxel.api.content.ItemStack;
 import dev.modvoxel.api.registry.Registries;
+import dev.modvoxel.client.BundledModsFixture;
 import dev.modvoxel.client.world.ProceduralAtlas;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
 
-import dev.modvoxel.client.ui.InventoryTestSupport.BaseFixture;
+import dev.modvoxel.client.ui.InventoryTestSupport.BundledFixture;
 
 import static dev.modvoxel.client.ui.UiTestSupport.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -65,7 +66,7 @@ class UiItemIconsTest {
     }
 
     private void allBaseItemsProduceNonBlankDeterministicDistinctIcons() {
-        try (BaseFixture fixture = BaseFixture.create()) {
+        try (BundledFixture fixture = BundledFixture.create()) {
             ProceduralAtlas atlas = ProceduralAtlas.generate(
                     fixture.runtime.registries().registry(Registries.BLOCK),
                     fixture.runtime.registries().registry(Registries.ENTITY_TYPE),
@@ -138,11 +139,11 @@ class UiItemIconsTest {
             };
             java.util.Map<Integer, String> hashes = new java.util.HashMap<>();
             for (String path : representative) {
-                ResourceLocation id = ResourceLocation.of("modvoxel.base", path);
+                ResourceLocation id = BundledModsFixture.ownedId("item", path);
                 Item item = fixture.items.get(id).orElse(null);
                 ProceduralAtlas iconAtlas = atlas;
                 if (item == null) {
-                    item = representativeItem(path);
+                    item = representativeItem(id);
                     iconAtlas = null;
                 }
                 UiIcon icon = UiItemIcons.icon(ItemStack.of(item, 1), iconAtlas, id);
@@ -200,31 +201,30 @@ class UiItemIconsTest {
                     {"spawner", "trial_spawner"}, {"note_block", "jukebox"}
             };
             for (String[] pair : distinctPairs) {
-                Item first = fixture.items.get(ResourceLocation.of("modvoxel.base", pair[0]))
-                        .orElseGet(() -> representativeItem(pair[0]));
-                Item second = fixture.items.get(ResourceLocation.of("modvoxel.base", pair[1]))
-                        .orElseGet(() -> representativeItem(pair[1]));
-                ProceduralAtlas firstAtlas = fixture.items.get(ResourceLocation.of("modvoxel.base", pair[0])).isPresent()
-                        ? atlas : null;
-                ProceduralAtlas secondAtlas = fixture.items.get(ResourceLocation.of("modvoxel.base", pair[1])).isPresent()
-                        ? atlas : null;
-                UiIcon a = UiItemIcons.icon(ItemStack.of(first, 1), firstAtlas, ResourceLocation.of("modvoxel.base", pair[0]));
-                UiIcon b = UiItemIcons.icon(ItemStack.of(second, 1), secondAtlas, ResourceLocation.of("modvoxel.base", pair[1]));
+                ResourceLocation firstId = BundledModsFixture.ownedId("item", pair[0]);
+                ResourceLocation secondId = BundledModsFixture.ownedId("item", pair[1]);
+                Item first = fixture.items.get(firstId)
+                        .orElseGet(() -> representativeItem(firstId));
+                Item second = fixture.items.get(secondId)
+                        .orElseGet(() -> representativeItem(secondId));
+                ProceduralAtlas firstAtlas = fixture.items.get(firstId).isPresent() ? atlas : null;
+                ProceduralAtlas secondAtlas = fixture.items.get(secondId).isPresent() ? atlas : null;
+                UiIcon a = UiItemIcons.icon(ItemStack.of(first, 1), firstAtlas, firstId);
+                UiIcon b = UiItemIcons.icon(ItemStack.of(second, 1), secondAtlas, secondId);
                 assertTrue(pixelDifference(a, b) > 24,
                         pair[0] + " and " + pair[1] + " are too similar: diff=" + pixelDifference(a, b));
             }
 
             // 完整的立方体填满了画布的大部分；物品保持清晰、不平凡的轮廓。
-            UiIcon stone = UiItemIcons.icon(ItemStack.of(fixture.item("stone"), 1), atlas,
-                    ResourceLocation.of("modvoxel.base", "stone"));
-            UiIcon slab = UiItemIcons.icon(ItemStack.of(representativeItem("oak_slab"), 1), null,
-                    ResourceLocation.of("modvoxel.base", "oak_slab"));
+            ResourceLocation stoneId = fixture.itemId("stone");
+            UiIcon stone = UiItemIcons.icon(ItemStack.of(fixture.item("stone"), 1), atlas, stoneId);
+            ResourceLocation slabId = BundledModsFixture.ownedId("item", "oak_slab");
+            UiIcon slab = UiItemIcons.icon(ItemStack.of(representativeItem(slabId), 1), null, slabId);
             assertTrue(opaqueCount(stone) >= 140, "cube should fill the icon canvas: " + opaqueCount(stone));
             assertTrue(opaqueCount(slab) >= 90 && opaqueCount(slab) < opaqueCount(stone),
                     "slab silhouette should be smaller than a full cube: " + opaqueCount(slab));
 
             // 缓存和确定性。
-            ResourceLocation stoneId = ResourceLocation.of("modvoxel.base", "stone");
             UiIcon cached = UiItemIcons.icon(ItemStack.of(fixture.item("stone"), 1), atlas, stoneId);
             assertSame(stone, cached, "icons are cached per atlas and item id");
             int before = pixelHash(cached);
@@ -235,8 +235,8 @@ class UiItemIconsTest {
         }
     }
 
-    private static Item representativeItem(String path) {
-        ResourceLocation id = ResourceLocation.of("modvoxel.base", path);
+    private static Item representativeItem(ResourceLocation id) {
+        String path = id.path();
         ItemSettings.Builder settings = ItemSettings.builder();
         boolean blockLike = path.equals("stone") || path.equals("glass") || path.equals("glass_pane")
                 || path.equals("tinted_glass") || path.equals("disc_chest")

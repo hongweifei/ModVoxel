@@ -25,9 +25,6 @@ import dev.modvoxel.engine.crafting.RecipeManager;
 import dev.modvoxel.engine.inventory.Inventory;
 import dev.modvoxel.api.registry.GameRegistry;
 import dev.modvoxel.engine.world.World;
-import dev.modvoxel.loader.ModDescriptorParser;
-import dev.modvoxel.loader.ModSource;
-import dev.modvoxel.mods.base.BaseMod;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -74,7 +71,7 @@ class InventoryScreenViewTest {
     }
 
     private void screenDrawsIconsCountsHoverTooltipAndCursor() {
-        try (BaseFixture fixture = BaseFixture.create()) {
+        try (BundledFixture fixture = BundledFixture.create()) {
             ProceduralAtlas atlas = ProceduralAtlas.generate(
                     fixture.runtime.registries().registry(Registries.BLOCK),
                     fixture.runtime.registries().registry(Registries.ENTITY_TYPE),
@@ -90,12 +87,12 @@ class InventoryScreenViewTest {
 
             UiHost host = inventoryHost(screen, atlas, renderer, 1280, 800);
             UiMesh idle = draw(host, renderer, 1280, 800);
-            UiIcon stoneIcon = UiItemIcons.icon(ItemStack.of(stone, 1), atlas,
-                    ResourceLocation.of(BASE_NAMESPACE, "stone"));
+            ResourceLocation stoneId = fixture.itemId("stone");
+            UiIcon stoneIcon = UiItemIcons.icon(ItemStack.of(stone, 1), atlas, stoneId);
             assertNotNull(stoneIcon);
             assertTrue(stoneIcon.runCount() > 0);
-            assertEquals(stoneIcon, UiItemIcons.icon(ItemStack.of(stone, 1), atlas,
-                    ResourceLocation.of(BASE_NAMESPACE, "stone")), "icon bitmaps are cached per item");
+            assertEquals(stoneIcon, UiItemIcons.icon(ItemStack.of(stone, 1), atlas, stoneId),
+                    "icon bitmaps are cached per item");
             MeshData idleSolid = idle.solid();
             assertTrue(idleSolid.vertexCount() > 100);
             assertEquals(0, idleSolid.indexCount() % 3);
@@ -129,7 +126,7 @@ class InventoryScreenViewTest {
     }
 
     private void pointerDragMovesStacksAndRightDragDistributesOnePerSlot() {
-        try (BaseFixture fixture = BaseFixture.create()) {
+        try (BundledFixture fixture = BundledFixture.create()) {
             ProceduralAtlas atlas = ProceduralAtlas.generate(
                     fixture.runtime.registries().registry(Registries.BLOCK),
                     fixture.runtime.registries().registry(Registries.ENTITY_TYPE),
@@ -187,7 +184,7 @@ class InventoryScreenViewTest {
     }
 
     private void inventorySearchSortAndFilterOperateOnStorageSlots() {
-        try (BaseFixture fixture = BaseFixture.create()) {
+        try (BundledFixture fixture = BundledFixture.create()) {
             ProceduralAtlas atlas = ProceduralAtlas.generate(
                     fixture.runtime.registries().registry(Registries.BLOCK),
                     fixture.runtime.registries().registry(Registries.ENTITY_TYPE),
@@ -240,7 +237,7 @@ class InventoryScreenViewTest {
     }
 
     private void recipeBookSearchCategoryFilteringAndPagingUseRealRecipes() {
-        try (BaseFixture fixture = BaseFixture.create()) {
+        try (BundledFixture fixture = BundledFixture.create()) {
             ProceduralAtlas atlas = ProceduralAtlas.generate(
                     fixture.runtime.registries().registry(Registries.BLOCK),
                     fixture.runtime.registries().registry(Registries.ENTITY_TYPE),
@@ -283,7 +280,7 @@ class InventoryScreenViewTest {
             view.setRecipeSearchText("");
             view.setRecipeCategory(InventoryScreenView.RecipeCategory.CRAFTABLE);
             draw(host, renderer, 1280, 800);
-            assertTrue(host.accessibilityTree().stream().noneMatch(node -> node.label().contains("modvoxel.base:")));
+            assertTrue(host.accessibilityTree().stream().noneMatch(node -> node.label().contains("modvoxel.")));
             view.selectTab(InventoryScreenView.TAB_EQUIPMENT);
             draw(host, renderer, 1280, 800);
             assertTrue(host.accessibilityTree().stream().anyMatch(node -> node.id().startsWith("slot.equipment.")));
@@ -334,7 +331,7 @@ class InventoryScreenViewTest {
     }
 
     private void craftingAndEquipmentTabsShowStorageAndHotbarAtStandardSizes() {
-        try (BaseFixture fixture = BaseFixture.create()) {
+        try (BundledFixture fixture = BundledFixture.create()) {
             ProceduralAtlas atlas = ProceduralAtlas.generate(
                     fixture.runtime.registries().registry(Registries.BLOCK),
                     fixture.runtime.registries().registry(Registries.ENTITY_TYPE),
@@ -426,7 +423,7 @@ class InventoryScreenViewTest {
     }
 
     private void recipePagingKeepsScrollPositionAndBoundaryFocusStable() {
-        try (BaseFixture fixture = BaseFixture.create()) {
+        try (BundledFixture fixture = BundledFixture.create()) {
             ProceduralAtlas atlas = ProceduralAtlas.generate(
                     fixture.runtime.registries().registry(Registries.BLOCK),
                     fixture.runtime.registries().registry(Registries.ENTITY_TYPE),
@@ -508,7 +505,7 @@ class InventoryScreenViewTest {
     }
 
     private void inventoryTabsRenderAtNarrowShortAndPhoneAuditSizes() {
-        try (BaseFixture fixture = BaseFixture.create()) {
+        try (BundledFixture fixture = BundledFixture.create()) {
             ProceduralAtlas atlas = ProceduralAtlas.generate(
                     fixture.runtime.registries().registry(Registries.BLOCK),
                     fixture.runtime.registries().registry(Registries.ENTITY_TYPE),

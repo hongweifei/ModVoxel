@@ -1,27 +1,14 @@
 package dev.modvoxel.client.audio;
 
 import dev.modvoxel.api.ResourceLocation;
-import dev.modvoxel.api.content.Item;
 import dev.modvoxel.api.content.SoundEvent;
-import dev.modvoxel.api.mod.ModDescriptor;
 import dev.modvoxel.api.registry.Registries;
 import dev.modvoxel.api.registry.Registry;
 import dev.modvoxel.api.sound.PcmBuffer;
-import dev.modvoxel.app.GameRuntime;
-import dev.modvoxel.app.RuntimeOptions;
+import dev.modvoxel.client.BundledModsFixture;
 import dev.modvoxel.client.audio.synth.ProceduralSoundLibrary;
-import dev.modvoxel.loader.ModDescriptorParser;
-import dev.modvoxel.loader.ModSource;
-import dev.modvoxel.mods.base.BaseMod;
 import org.junit.jupiter.api.Test;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
@@ -32,60 +19,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SoundMappingCoverageTest {
 
-    private static final String BASE_NAMESPACE = "modvoxel.base";
-
-    private static final class BaseFixture implements AutoCloseable {
-        final Path workDir;
-        final GameRuntime runtime;
-        final Registry<SoundEvent> sounds;
-        final Registry<Item> items;
-
-        private BaseFixture(Path workDir, GameRuntime runtime) {
-            this.workDir = workDir;
-            this.runtime = runtime;
-            this.sounds = runtime.registries().registry(Registries.SOUND_EVENT);
-            this.items = runtime.registries().registry(Registries.ITEM);
-        }
-
-        static BaseFixture create() {
-            Path base = Path.of(System.getProperty("modvoxel.workDir", ".work"))
-                    .toAbsolutePath().resolve("client-core-tests");
-            try {
-                Files.createDirectories(base);
-                Path dir = Files.createTempDirectory(base, "soundmap-");
-                Path mods = dir.resolve("mods");
-                Files.createDirectories(mods);
-                String json;
-                try (InputStream stream = BaseMod.class.getClassLoader()
-                        .getResourceAsStream("modvoxel.mod.json")) {
-                    assertNotNull(stream, "base mod descriptor resource");
-                    json = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
-                }
-                ModDescriptor descriptor = ModDescriptorParser.parse(json, "test-base");
-                ModSource source = ModSource.preloaded(descriptor, BaseMod.class.getClassLoader());
-                GameRuntime runtime = GameRuntime.open(RuntimeOptions.of(mods, 0L), java.util.List.of(source), null);
-                return new BaseFixture(dir, runtime);
-            } catch (IOException failure) {
-                throw new UncheckedIOException(failure);
-            }
-        }
-
-        @Override
-        public void close() {
-            runtime.close();
-            try (var walk = Files.walk(workDir)) {
-                walk.sorted(Comparator.reverseOrder()).forEach(path -> {
-                    try {
-                        Files.deleteIfExists(path);
-                    } catch (IOException ignored) {
-                        // 尽最大努力
-                    }
-                });
-            } catch (IOException ignored) {
-                // 尽最大努力
-            }
-        }
-    }
+    // 声音事件仍由核心模组注册在 modvoxel.base 命名空间。
+    private static final String SOUND_NAMESPACE = "modvoxel.base";
 
     @Test
     void registeredSoundEventsMapToAudibleSynthCuesAndSemanticParity() {
@@ -94,9 +29,10 @@ class SoundMappingCoverageTest {
     }
 
     private void allRegisteredSoundEventsMapToRecognizedAudibleSynthIds() {
-        try (BaseFixture fixture = BaseFixture.create()) {
+        try (BundledModsFixture fixture = BundledModsFixture.open("soundmap-", 0L)) {
+            Registry<SoundEvent> sounds = fixture.runtime().registries().registry(Registries.SOUND_EVENT);
             Set<ResourceLocation> synthIds = new HashSet<>();
-            for (ResourceLocation eventId : fixture.sounds.locations()) {
+            for (ResourceLocation eventId : sounds.locations()) {
                 SoundMapping mapping = SoundMapper.map(eventId);
                 assertNotNull(mapping, "null mapping for " + eventId);
                 assertNotNull(mapping.sound(), "null synth id for " + eventId);
@@ -151,6 +87,6 @@ class SoundMappingCoverageTest {
     }
 
     private static ResourceLocation id(String path) {
-        return ResourceLocation.of(BASE_NAMESPACE, path);
+        return ResourceLocation.of(SOUND_NAMESPACE, path);
     }
 }

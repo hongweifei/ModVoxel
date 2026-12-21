@@ -83,8 +83,8 @@ class UiOverlayComponentsTest {
     private void debugOverlaySectionsGraphsMinimalAndCompactModesRender() {
         TextRenderer renderer = renderer();
         DebugInfo info = new DebugInfo(59.5, 16.8f, "OPENGL", "Test Renderer",
-                8.5, 67.6, 8.5, 0, 0, "modvoxel.base:cold_peaks",
-                "modvoxel.base:stone @ 1,2,3 {lit=true}", 4, 169, 145, 318468,
+                8.5, 67.6, 8.5, 0, 0, "modvoxel.deepfreeze:cold_peaks",
+                "modvoxel.stone:stone @ 1,2,3 {lit=true}", 4, 169, 145, 318468,
                 0.3f, 128, 512, 42L, 30);
         DebugHistory history = new DebugHistory();
         for (int index = 0; index < 20; index++) {

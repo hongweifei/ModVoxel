@@ -25,9 +25,6 @@ import dev.modvoxel.engine.crafting.RecipeManager;
 import dev.modvoxel.engine.inventory.Inventory;
 import dev.modvoxel.api.registry.GameRegistry;
 import dev.modvoxel.engine.world.World;
-import dev.modvoxel.loader.ModDescriptorParser;
-import dev.modvoxel.loader.ModSource;
-import dev.modvoxel.mods.base.BaseMod;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -100,7 +97,7 @@ class InventoryModelTest {
     }
 
     private void leftAndRightClicksPickPlaceSwapMergeAndSplitWithoutLoss() {
-        try (BaseFixture fixture = BaseFixture.create()) {
+        try (BundledFixture fixture = BundledFixture.create()) {
             Inventory inventory = new Inventory(36);
             Item stone = fixture.item("stone");
             Item stick = fixture.item("stick");
@@ -148,7 +145,7 @@ class InventoryModelTest {
     }
 
     private void shiftClickQuickMovesBetweenHotbarStorageAndCrafting() {
-        try (BaseFixture fixture = BaseFixture.create()) {
+        try (BundledFixture fixture = BundledFixture.create()) {
             Inventory inventory = new Inventory(36);
             Item stone = fixture.item("stone");
             inventory.setStack(0, ItemStack.of(stone, 10));
@@ -178,12 +175,12 @@ class InventoryModelTest {
     }
 
     private void craftsPlanksSticksAndPickaxeThroughRealBaseRecipes() {
-        try (BaseFixture fixture = BaseFixture.create()) {
+        try (BundledFixture fixture = BundledFixture.create()) {
             Inventory inventory = new Inventory(36);
             Item log = fixture.item("oak_log");
             Item planks = fixture.item("oak_planks");
             Item stick = fixture.item("stick");
-            Item stone = fixture.item("stone");
+            Item cobblestone = fixture.item("cobblestone");
             Item pickaxe = fixture.item("stone_pickaxe");
             InventoryScreen screen = fixture.screen(inventory, null);
 
@@ -207,9 +204,9 @@ class InventoryModelTest {
             assertEquals(2, screen.craftedCount());
             assertTrue(screen.click(SlotTarget.inventory(1), ClickButton.LEFT, false));
 
-            screen.craftingGrid().set(0, 0, ItemStack.of(stone, 1));
-            screen.craftingGrid().set(0, 1, ItemStack.of(stone, 1));
-            screen.craftingGrid().set(0, 2, ItemStack.of(stone, 1));
+            screen.craftingGrid().set(0, 0, ItemStack.of(cobblestone, 1));
+            screen.craftingGrid().set(0, 1, ItemStack.of(cobblestone, 1));
+            screen.craftingGrid().set(0, 2, ItemStack.of(cobblestone, 1));
             screen.craftingGrid().set(1, 1, ItemStack.of(stick, 1));
             screen.craftingGrid().set(2, 1, ItemStack.of(stick, 1));
             ItemStack pickPreview = screen.craftingPreview().orElseThrow();
@@ -226,7 +223,7 @@ class InventoryModelTest {
     }
 
     private void shiftCraftingConsumesGridAndRejectsInvalidOutputClicksWithoutMutation() {
-        try (BaseFixture fixture = BaseFixture.create()) {
+        try (BundledFixture fixture = BundledFixture.create()) {
             Inventory inventory = new Inventory(36);
             Item log = fixture.item("oak_log");
             Item planks = fixture.item("oak_planks");
@@ -265,7 +262,7 @@ class InventoryModelTest {
     }
 
     private void equipmentAndCloseReturnHeldItemsWithoutLoss() {
-        try (BaseFixture fixture = BaseFixture.create()) {
+        try (BundledFixture fixture = BundledFixture.create()) {
             Inventory inventory = new Inventory(36);
             Item stone = fixture.item("stone");
             Item stick = fixture.item("stick");

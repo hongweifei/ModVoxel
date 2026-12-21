@@ -274,11 +274,11 @@ class UiExtrasTest {
             assertNotEquals(key, en.text(key), "English recipe tooltip key missing: " + key);
             assertNotEquals(key, zh.text(key), "Chinese recipe tooltip key missing: " + key);
         }
-        assertEquals("Oak Planks", UiNames.display("modvoxel.base:oak_planks", "en_us"));
-        assertEquals("\u6a61\u6728\u6728\u677f", UiNames.display("modvoxel.base:oak_planks", "zh_cn"));
-        assertEquals("\u5b89\u5c71\u5ca9\u697c\u68af", UiNames.display("modvoxel.base:andesite_stairs", "zh_cn"));
-        assertEquals("\u94c1\u7827", UiNames.display("modvoxel.base:anvil", "zh_cn"));
-        assertEquals("\u7d2b\u6c34\u6676\u5757", UiNames.display("modvoxel.base:amethyst_block", "zh_cn"));
+        assertEquals("Oak Planks", UiNames.display("modvoxel.wood:oak_planks", "en_us"));
+        assertEquals("\u6a61\u6728\u6728\u677f", UiNames.display("modvoxel.wood:oak_planks", "zh_cn"));
+        assertEquals("\u5b89\u5c71\u5ca9\u697c\u68af", UiNames.display("modvoxel.stone:andesite_stairs", "zh_cn"));
+        assertEquals("\u94c1\u7827", UiNames.display("modvoxel.workstations:anvil", "zh_cn"));
+        assertEquals("\u7d2b\u6c34\u6676\u5757", UiNames.display("modvoxel.amethyst:amethyst_block", "zh_cn"));
         assertFalse(UiNames.display("samplemod:some_new_block", "en_us").contains(":"));
         String fallback = UiNames.display("samplemod:some_new_block", "zh_cn");
         assertFalse(fallback.contains(":"));

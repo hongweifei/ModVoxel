@@ -25,9 +25,6 @@ import dev.modvoxel.engine.crafting.RecipeManager;
 import dev.modvoxel.engine.inventory.Inventory;
 import dev.modvoxel.api.registry.GameRegistry;
 import dev.modvoxel.engine.world.World;
-import dev.modvoxel.loader.ModDescriptorParser;
-import dev.modvoxel.loader.ModSource;
-import dev.modvoxel.mods.base.BaseMod;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -61,12 +58,11 @@ class InventoryLocalizationTest {
     }
 
     private void allBaseContentNamesAreLocalizedWithoutRawIdsOrEnglishLeftovers() {
-        try (BaseFixture fixture = BaseFixture.create()) {
+        try (BundledFixture fixture = BundledFixture.create()) {
             List<String> zhLeftovers = new ArrayList<>();
             List<String> rawEnglish = new ArrayList<>();
             for (Item item : fixture.items.values()) {
-                ResourceLocation id = fixture.items.keyOf(item).map(key -> key.location())
-                        .orElse(ResourceLocation.of("modvoxel.base", "unknown"));
+                ResourceLocation id = fixture.items.keyOf(item).map(key -> key.location()).orElseThrow();
                 String zh = UiNames.display(id, UiStrings.SIMPLIFIED_CHINESE);
                 String en = UiNames.display(id, UiStrings.ENGLISH);
                 if (zh.contains(":") || zh.matches(".*[A-Za-z].*")) {
@@ -78,7 +74,7 @@ class InventoryLocalizationTest {
             }
             for (Block block : fixture.runtime.registries().registry(Registries.BLOCK).values()) {
                 ResourceLocation id = fixture.runtime.registries().registry(Registries.BLOCK).keyOf(block)
-                        .map(key -> key.location()).orElse(ResourceLocation.of("modvoxel.base", "unknown"));
+                        .map(key -> key.location()).orElseThrow();
                 String zh = UiNames.display(id, UiStrings.SIMPLIFIED_CHINESE);
                 String en = UiNames.display(id, UiStrings.ENGLISH);
                 if (zh.contains(":") || zh.matches(".*[A-Za-z].*")) {
@@ -95,17 +91,18 @@ class InventoryLocalizationTest {
             for (String key : List.of("overworld", "nether", "the_end", "cold_peaks", "snowy_plains",
                     "plains", "desert", "forest", "taiga", "swamp", "ocean", "river", "beach",
                     "mountains", "hills", "savanna", "jungle", "badlands")) {
-                String zh = UiNames.display("modvoxel.base:" + key, UiStrings.SIMPLIFIED_CHINESE);
+                String namespace = key.equals("cold_peaks") ? "modvoxel.deepfreeze" : "modvoxel.biomes";
+                String zh = UiNames.display(ResourceLocation.of(namespace, key), UiStrings.SIMPLIFIED_CHINESE);
                 assertFalse(zh.contains(":") || zh.matches(".*[A-Za-z].*"), key + " -> " + zh);
             }
         }
     }
 
     private void itemIdsAndNamesComeFromTheRegistry() {
-        try (BaseFixture fixture = BaseFixture.create()) {
+        try (BundledFixture fixture = BundledFixture.create()) {
             InventoryScreen screen = fixture.screen(new Inventory(36), null);
             Item stone = fixture.item("stone");
-            assertEquals(ResourceLocation.of(BASE_NAMESPACE, "stone"), screen.itemId(stone));
+            assertEquals(ResourceLocation.of("modvoxel.stone", "stone"), screen.itemId(stone));
             assertEquals("Stone", screen.displayName(stone));
             assertThrows(IllegalArgumentException.class,
                     () -> new InventoryScreen(new Inventory(9), fixture.runtime.recipes(), fixture.items, null));

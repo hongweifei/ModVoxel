@@ -1,6 +1,7 @@
 package dev.modvoxel.client.ui.icon;
 
 import dev.modvoxel.api.ResourceLocation;
+import dev.modvoxel.client.BundledModsFixture;
 import dev.modvoxel.client.world.ProceduralAtlas;
 import org.junit.jupiter.api.Test;
 
@@ -24,34 +25,34 @@ class IconPixelRegressionTest {
 
     static {
         EXPECTED.put("stone", new Expected(
-                "071833a9b74924c41ecfe9541699eef848e45156dd28c93c711a5da0740c67d0",
-                "c4c3aff30460f8e8f511b707626fd1d6e36d7b3f7d187a4e876c07d7f4fbad19"));
+                "b93b36841dcfee40d80b50bd250532e2ad3db197b9c3d1aced0277c508416491",
+                "64fcfa736b191d623001ab8954cf79436d179ca1a707861acec1288f421a49a7"));
         EXPECTED.put("oak_log", new Expected(
                 "4b18babccf69c5b455963e275671b7bb60b1a82c49f11655772171e70ac3aec9",
-                "5199d9e4ca5cec887138efd2364a82901cea2851e104dd3cfa35cc497abe14a4"));
+                "7dceea2dc2cf97a81108db223bb9cea85bb4e7bb03682012852821f463a71e83"));
         EXPECTED.put("oak_stairs", new Expected(
-                "2a29d1f5eb5fb5fa9b3ab4cb30d0f5c8ee6c4cb6d7e69e0dc68a80abc880f5d2",
-                "e5da12cb4d0b0d70a108380d191409659377e0e656ccf509bedbea214be81766"));
+                "69df686e1c4c762ec1bef057f415ea0eb417f6dcf6b6ed679d8620ab0342df91",
+                "b96fdd969ec93cc4619209e07a61c7e37810a326c42ae2c90b778eef0f76aeff"));
         EXPECTED.put("torch", new Expected(
                 "e1cc5a9f5df0fc9d8dc3b8f08132551cdd8f906bf361591a7900e9efc3f66d1c",
                 "b4a0f6e94f3da352077df642e33102ade3a4cd54ecdfd6d7a3a46fb8d2a35b6d"));
         EXPECTED.put("brain_coral", new Expected(
                 "3ff271fda4941dbc9d959ad33372c5a0c2c57d199a6270bc179032e5cbc3c83c",
-                "3b81c69c5648532fbb177b5a4505da034a2452b3d6f1576b8081e2b131e1f303"));
+                "8b404c3b26be77792b7df517938f805e31ded190dac79c46ef68a0687696a35f"));
         EXPECTED.put("potted_poppy", new Expected(
                 "c71dacdecb653a1a79c506a7af1d1a0322fc86fcd4e57693a26bbbd966685e08",
-                "b883b2c26eed73f9cc7c6adb08224edad430ee7f4a887a69f0035d3ef70db1dd"));
+                "e6c03fd5113e336868ecf54c18d3b7214f1270c32a17adae3aeb533ec4462be0"));
         EXPECTED.put("deepslate_iron_ore", new Expected(
                 "642656b8d648ab96b6d641cabcb3a376220994bc0020d208170432d5221f05ca",
-                "c619f648d8d0d77e2d3a2e2324001132cf9e1e8061c9187b71f240d6db8ba287"));
+                "33660344dbaaac829d9b4bcaa843e271e1f504df0293675248ca2945f3e71acf"));
         EXPECTED.put("stone_pickaxe", new Expected(
-                "c695bb943ac85b3e0a42a8034175feb1154c9c6f62274ac02c22b4efa548635c",
+                "262dd0125a41921906b43cc650521f95f299406ea80ad6a6f4f0adb91059032f",
                 "1775d8079cda07db87d61495b3ed295817caa2f18ebd1b40c241f4e47e60aa94"));
         EXPECTED.put("diamond", new Expected(
-                "f7ab3f2a94aaa93d0c5a795e6d1e5f2350834d7f6a3332c11b887def7993f9dc",
+                "e33f17f00ef454a4c59923be22ce9e8430fe8f1c120cbfd10f37ec9f109446f4",
                 "e2e6f3c13fd886435ae54baf4ccc52e3064cfffb4561f9a41b17a0ad7e4399ed"));
         EXPECTED.put("apple", new Expected(
-                "46029b90c2774d3e627a3dbc5df29eb240deb38eccd9341e1de283a68a00030a",
+                "b278de7d562d3d10051ea24d7fe32b6a56fbb15f983661916d2fc3ec24d2f44c",
                 "f3aa30b9d50a0d686daef01a6260249f29e07a45ef1de75a10cf5c3e0cb929cd"));
         EXPECTED.put("potion", new Expected(
                 "b3ea6f03aa9520b074d5976785b3aa99bf17f0c584db9c804671250604402ccd",
@@ -60,7 +61,7 @@ class IconPixelRegressionTest {
                 "97443a935ce42e69afb0c74c86a51ec0e5768169342c22cb00c5a3eedfc0fcac",
                 "f5b8e8723571eeb64b1fb4c72d7668ea60be52d7c2a3117c1f33853f81f72490"));
         EXPECTED.put("black_dye", new Expected(
-                "94475955350f902a4258b3f2965b747a245d96e08aa0042e9bd5d1290ea91aec",
+                "3bab8a4a16b0d92d646359bbdb800e31218a1178b39b511a4b10de473a8783cd",
                 "3bf801dead32b435f50404bf2b08eae094f3217e99cccbac0ebf112326c43708"));
         EXPECTED.put("firework_star", new Expected(
                 "b6bee4597e0b1a446fc4df9e892b42653e8455ea310421c36bcfff452d3df9e8",
@@ -71,7 +72,7 @@ class IconPixelRegressionTest {
     void representativeBlockAndItemIconsRemainPixelIdentical() throws Exception {
         List<ResourceLocation> ids = new ArrayList<>();
         for (String path : EXPECTED.keySet()) {
-            ids.add(ResourceLocation.of("modvoxel.base", path));
+            ids.add(BundledModsFixture.ownedId(path));
         }
         ProceduralAtlas atlas = ProceduralAtlas.generate(ids, List.of(), ids);
         IconArt.clearCache();

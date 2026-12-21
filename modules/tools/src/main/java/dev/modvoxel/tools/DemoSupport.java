@@ -16,13 +16,16 @@ import dev.modvoxel.engine.world.World;
  */
 final class DemoSupport {
 
-    static final String NAMESPACE = "modvoxel.base";
+    static final String BASE = "modvoxel.base";
+    static final String WOOD = "modvoxel.wood";
+    static final String STONE = "modvoxel.stone";
+    static final String EQUIPMENT = "modvoxel.equipment";
 
     private DemoSupport() {
     }
 
-    static ResourceLocation id(String path) {
-        return ResourceLocation.of(NAMESPACE, path);
+    static ResourceLocation id(String namespace, String path) {
+        return ResourceLocation.of(namespace, path);
     }
 
     static BlockPos below(BlockPos position, int distance) {

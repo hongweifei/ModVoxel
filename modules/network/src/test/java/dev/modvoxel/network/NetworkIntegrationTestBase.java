@@ -86,8 +86,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 abstract class NetworkIntegrationTestBase {
     static final ResourceLocation DIMENSION = ResourceLocation.parse("modvoxel.base:starter");
-    static final ResourceLocation TORCH = ResourceLocation.parse("modvoxel.base:torch");
-    static final ResourceLocation STONE = ResourceLocation.parse("modvoxel.base:stone");
+    static final ResourceLocation TORCH = ResourceLocation.parse("modvoxel.workstations:torch");
+    static final ResourceLocation STONE = ResourceLocation.parse("modvoxel.stone:stone");
     static final ResourceLocation AIR = ResourceLocation.parse("modvoxel.base:air");
 
     static Path workspace;

@@ -99,8 +99,8 @@ class UiOverlayTest {
 
     private void debugInfoLinesCoverRequiredFields() {
         DebugInfo info = new DebugInfo(59.5, 16.8f, "OPENGL", "Test Renderer",
-                8.5, 67.6, 8.5, 0, 0, "modvoxel.base:cold_peaks",
-                "modvoxel.base:stone @ 1,2,3 {lit=true}", 4, 169, 145, 318468,
+                8.5, 67.6, 8.5, 0, 0, "modvoxel.deepfreeze:cold_peaks",
+                "modvoxel.stone:stone @ 1,2,3 {lit=true}", 4, 169, 145, 318468,
                 0.3f, 128, 512, 42L, 30);
         var lines = info.lines();
         String joined = String.join("\n", lines);
@@ -158,7 +158,7 @@ class UiOverlayTest {
         UiHost toastHost = new UiHost(UiTheme.DARK, UiViewport.of(960, 540, 1.0f), UiStrings.english());
         toastHost.setReducedMotion(true);
         toastHost.setTextRenderer(renderer);
-        toastHost.toast("modvoxel.base:stone", UiTheme.Status.INFO, 3000);
+        toastHost.toast("modvoxel.stone:stone", UiTheme.Status.INFO, 3000);
         UiCanvas toastCanvas = new UiCanvas(960, 540);
         UiOverlayComposer.paint(toastCanvas, toastHost, renderer, null, null, null);
         UiMesh toastMesh = UiMesh.of(toastCanvas);

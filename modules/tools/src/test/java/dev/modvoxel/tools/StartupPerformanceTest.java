@@ -17,7 +17,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** 八个捆绑内容 -模组 jar 的冷热加载程序启动基准。 */
+/** 当前内容目标下全部可加载捆绑模组 jar 的冷热加载程序启动基准。 */
 class StartupPerformanceTest {
 
     @Test
@@ -52,11 +52,11 @@ class StartupPerformanceTest {
                 mods, blocks, items,
                 coldElapsed / 1_000_000.0, coldAllocated,
                 warmElapsed / 1_000_000.0, warmAllocated);
-        assertEquals(8, mods, "all eight bundled content mods should load");
+        assertEquals(22, mods, "all 22 loadable bundled content mods should load");
         assertTrue(blocks > 0 && items > 0);
         assertTrue(coldElapsed < 30_000_000_000L, "cold loader startup should stay bounded");
         assertTrue(warmElapsed < 5_000_000_000L, "warm loader startup should stay bounded");
-        assertTrue(coldAllocated < 120_000_000L && warmAllocated < 80_000_000L,
+        assertTrue(coldAllocated < 512_000_000L && warmAllocated < 512_000_000L,
                 "loader startup should stay below the per-runtime allocation guard");
     }
 

@@ -225,10 +225,10 @@ class InventoryAndBlockEditIntegrationTest extends NetworkIntegrationTestBase {
             assertEquals(STONE, serverBlockId(server, groundPos));
 
             Item serverStone = server.registries().registry(Registries.ITEM).getOrThrow(STONE);
-            server.setPlayerSlot(aliceId, 1, ItemStack.of(serverStone, 2));
-            alice.await(snapshot -> snapshot.inventory().size() == Protocol.PLAYER_INVENTORY_SIZE
-                    && !snapshot.inventory().get(1).isEmpty()
-                    && snapshot.inventory().get(1).count() == 2, Duration.ofSeconds(10));
+            Item serverPickaxe = server.registries().registry(Registries.ITEM)
+                    .getOrThrow(ResourceLocation.parse("modvoxel.equipment:stone_pickaxe"));
+            setServerSlotAndAwait(server, alice, aliceId, 0, ItemStack.of(serverPickaxe, 1));
+            setServerSlotAndAwait(server, alice, aliceId, 1, ItemStack.of(serverStone, 2));
             BlockState clientAir = clientBlock(AIR);
             BlockState clientStone = clientBlock(STONE);
             assertEquals(0, aliceEvents.blockChanges.get());

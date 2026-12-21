@@ -105,9 +105,9 @@ class ContainerIntegrationTest extends NetworkIntegrationTestBase {
             int spawnY = (int) Math.floor(alice.state().spawnY());
             BlockPos chestPos = new BlockPos(10, spawnY, 10);
             BlockPos furnacePos = new BlockPos(7, spawnY, 7);
-            createContainer(server, chestPos, ResourceLocation.parse("modvoxel.base:chest"),
+            createContainer(server, chestPos, ResourceLocation.parse("modvoxel.workstations:chest"),
                     ResourceLocation.parse("modvoxel.base:chest"));
-            createContainer(server, furnacePos, ResourceLocation.parse("modvoxel.base:furnace"),
+            createContainer(server, furnacePos, ResourceLocation.parse("modvoxel.workstations:furnace"),
                     ResourceLocation.parse("modvoxel.base:furnace"));
             Item serverStone = serverItem(server, STONE);
 
@@ -236,9 +236,9 @@ class ContainerIntegrationTest extends NetworkIntegrationTestBase {
                     && snapshot.openContainer().slots().size() == 3, Duration.ofSeconds(10));
             assertEquals(alice.state().openContainer().containerId(),
                     bob.state().openContainer().containerId());
-            Item serverCoal = serverItem(server, ResourceLocation.parse("modvoxel.base:coal"));
-            Item serverRawIron = serverItem(server, ResourceLocation.parse("modvoxel.base:raw_iron"));
-            Item serverDirt = serverItem(server, ResourceLocation.parse("modvoxel.base:dirt"));
+            Item serverCoal = serverItem(server, ResourceLocation.parse("modvoxel.minerals:coal"));
+            Item serverRawIron = serverItem(server, ResourceLocation.parse("modvoxel.minerals:raw_iron"));
+            Item serverDirt = serverItem(server, ResourceLocation.parse("modvoxel.earth:dirt"));
             setServerSlotAndAwait(server, alice, aliceId, 0, ItemStack.of(serverCoal, 2));
             setServerSlotAndAwait(server, alice, aliceId, 1, ItemStack.of(serverRawIron, 2));
             setServerSlotAndAwait(server, alice, aliceId, 2, ItemStack.of(serverDirt, 1));
@@ -269,12 +269,12 @@ class ContainerIntegrationTest extends NetworkIntegrationTestBase {
             alice.clickContainer(3 + 1, 0, ContainerClickMode.SHIFT_CLICK);
             alice.await(snapshot -> snapshot.openContainer().slots().get(0).count() >= 1
                     && snapshot.openContainer().slots().get(0).item().equals(clientItem(
-                            ResourceLocation.parse("modvoxel.base:raw_iron")))
+                            ResourceLocation.parse("modvoxel.minerals:raw_iron")))
                     && snapshot.inventory().get(1).isEmpty()
                     && snapshot.openContainer().revision() >= 2L, Duration.ofSeconds(10));
             bob.await(snapshot -> snapshot.openContainer().slots().get(0).count() >= 1
                     && snapshot.openContainer().slots().get(0).item().equals(clientItem(
-                            ResourceLocation.parse("modvoxel.base:raw_iron"))),
+                            ResourceLocation.parse("modvoxel.minerals:raw_iron"))),
                     Duration.ofSeconds(10));
 
             // 输出槽位拒绝光标放置。

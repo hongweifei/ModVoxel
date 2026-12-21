@@ -23,8 +23,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 abstract class ProtocolCodecTestBase {
     static final ResourceLocation AIR = ResourceLocation.parse("modvoxel.base:air");
-    static final ResourceLocation STONE = ResourceLocation.parse("modvoxel.base:stone");
-    static final ResourceLocation TORCH = ResourceLocation.parse("modvoxel.base:torch");
+    static final ResourceLocation STONE = ResourceLocation.parse("modvoxel.stone:stone");
+    static final ResourceLocation TORCH = ResourceLocation.parse("modvoxel.workstations:torch");
     static final ResourceLocation STICK = ResourceLocation.parse("modvoxel.base:stick");
     static final String FINGERPRINT = "0123456789abcdef".repeat(4);
     static byte[] encodedString(String value) throws ProtocolException {

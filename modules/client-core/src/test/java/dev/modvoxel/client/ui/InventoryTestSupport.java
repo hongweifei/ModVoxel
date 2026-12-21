@@ -5,14 +5,13 @@ import dev.modvoxel.api.content.Block;
 import dev.modvoxel.api.content.EquipmentSlot;
 import dev.modvoxel.api.content.Item;
 import dev.modvoxel.api.content.ItemStack;
-import dev.modvoxel.api.mod.ModDescriptor;
 import dev.modvoxel.api.registry.Registries;
 import dev.modvoxel.api.registry.Registry;
 import dev.modvoxel.app.GameRuntime;
+import dev.modvoxel.client.BundledModsFixture;
 import dev.modvoxel.client.text.FontCatalog;
 import dev.modvoxel.client.text.FakeGlyphSource;
 import dev.modvoxel.client.text.GlyphAtlas;
-import dev.modvoxel.app.RuntimeOptions;
 import dev.modvoxel.client.ui.InventoryLayout.Rect;
 import dev.modvoxel.client.world.ProceduralAtlas;
 import dev.modvoxel.render.mesh.MeshData;
@@ -25,19 +24,9 @@ import dev.modvoxel.engine.crafting.RecipeManager;
 import dev.modvoxel.engine.inventory.Inventory;
 import dev.modvoxel.api.registry.GameRegistry;
 import dev.modvoxel.engine.world.World;
-import dev.modvoxel.loader.ModDescriptorParser;
-import dev.modvoxel.loader.ModSource;
-import dev.modvoxel.mods.base.BaseMod;
 import org.junit.jupiter.api.Test;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -54,44 +43,27 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static dev.modvoxel.client.ui.InventoryTestSupport.*;
 
 final class InventoryTestSupport {
-    static final String BASE_NAMESPACE = "modvoxel.base";
-    static final class BaseFixture implements AutoCloseable {
-        final Path workDir;
+    static final class BundledFixture implements AutoCloseable {
         final GameRuntime runtime;
         final Registry<Item> items;
+        private final BundledModsFixture bundled;
 
-        private BaseFixture(Path workDir, GameRuntime runtime) {
-            this.workDir = workDir;
-            this.runtime = runtime;
+        private BundledFixture(BundledModsFixture bundled) {
+            this.bundled = bundled;
+            this.runtime = bundled.runtime();
             this.items = runtime.registries().registry(Registries.ITEM);
         }
 
-        static BaseFixture create() {
-            Path base = Path.of(System.getProperty("modvoxel.workDir", ".work"))
-                    .toAbsolutePath().resolve("client-core-tests");
-            try {
-                Files.createDirectories(base);
-                Path dir = Files.createTempDirectory(base, "inventory-");
-                Path mods = dir.resolve("mods");
-                Files.createDirectories(mods);
-                String json;
-                try (InputStream stream = BaseMod.class.getClassLoader()
-                        .getResourceAsStream("modvoxel.mod.json")) {
-                    assertNotNull(stream, "base mod descriptor resource");
-                    json = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
-                }
-                ModDescriptor descriptor = ModDescriptorParser.parse(json, "test-base");
-                ModSource source = ModSource.preloaded(descriptor, BaseMod.class.getClassLoader());
-                GameRuntime runtime = GameRuntime.open(
-                        RuntimeOptions.of(mods, 0L), List.of(source), null);
-                return new BaseFixture(dir, runtime);
-            } catch (IOException failure) {
-                throw new UncheckedIOException(failure);
-            }
+        static BundledFixture create() {
+            return new BundledFixture(BundledModsFixture.open("inventory-", 0L));
+        }
+
+        ResourceLocation itemId(String path) {
+            return BundledModsFixture.ownedId("item", path);
         }
 
         Item item(String path) {
-            return items.getOrThrow(ResourceLocation.of(BASE_NAMESPACE, path));
+            return items.getOrThrow(itemId(path));
         }
 
         InventoryScreen screen(Inventory inventory, EquipmentHolder equipment) {
@@ -100,18 +72,7 @@ final class InventoryTestSupport {
 
         @Override
         public void close() {
-            runtime.close();
-            try (var walk = Files.walk(workDir)) {
-                walk.sorted(Comparator.reverseOrder()).forEach(path -> {
-                    try {
-                        Files.deleteIfExists(path);
-                    } catch (IOException ignored) {
-                        // 尽力清理临时测试工作区。
-                    }
-                });
-            } catch (IOException ignored) {
-                // 尽力清理临时测试工作区。
-            }
+            bundled.close();
         }
     }
 

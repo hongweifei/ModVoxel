@@ -41,12 +41,12 @@ final class DemoCommand {
         Path saveFile = workDirectory.resolve("demo-world.mvxw");
         RuntimeOptions runtimeOptions = RuntimeOptions.of(options.modsDirectory(), 42L);
 
-        ResourceLocation airId = DemoSupport.id("air");
-        ResourceLocation oakLogId = DemoSupport.id("oak_log");
-        ResourceLocation oakPlanksId = DemoSupport.id("oak_planks");
-        ResourceLocation stoneId = DemoSupport.id("stone");
-        ResourceLocation pickaxeId = DemoSupport.id("stone_pickaxe");
-        ResourceLocation axeId = DemoSupport.id("stone_axe");
+        ResourceLocation airId = DemoSupport.id(DemoSupport.BASE, "air");
+        ResourceLocation oakLogId = DemoSupport.id(DemoSupport.WOOD, "oak_log");
+        ResourceLocation oakPlanksId = DemoSupport.id(DemoSupport.WOOD, "oak_planks");
+        ResourceLocation stoneId = DemoSupport.id(DemoSupport.STONE, "stone");
+        ResourceLocation pickaxeId = DemoSupport.id(DemoSupport.EQUIPMENT, "stone_pickaxe");
+        ResourceLocation axeId = DemoSupport.id(DemoSupport.EQUIPMENT, "stone_axe");
         BlockPos placePosition = new BlockPos(8, 122, 8);
         BlockPos markerPosition = placePosition.above();
 
@@ -65,18 +65,23 @@ final class DemoCommand {
             Block oakPlanks = blocks.getOrThrow(oakPlanksId);
             Item logItem = items.getOrThrow(oakLogId);
             Item planksItem = items.getOrThrow(oakPlanksId);
-            Item stickItem = items.getOrThrow(DemoSupport.id("stick"));
+            Item stickItem = items.getOrThrow(DemoSupport.id(DemoSupport.BASE, "stick"));
+            Item cobblestoneItem = items.getOrThrow(DemoSupport.id(DemoSupport.STONE, "cobblestone"));
             Item pickaxeItem = items.getOrThrow(pickaxeId);
             Item axeItem = items.getOrThrow(axeId);
 
             inventory.insert(ItemStack.of(logItem, 8));
             inventory.insert(ItemStack.of(axeItem, 1));
+            int starterPickaxeSlot = 2;
+            inventory.setStack(starterPickaxeSlot, ItemStack.of(pickaxeItem, 1));
+            inventory.insert(ItemStack.of(cobblestoneItem, 3));
             System.out.printf("loaded: %d mod(s), blocks=%d, items=%d, recipes=%d, dimension=%s%n",
                     runtime.mods().size(), blocks.size(), items.size(), runtime.recipes().size(),
                     world.settings().dimensionId());
 
-            MiningOutcome mining = mineStone(world, runtime, inventory, stone);
+            MiningOutcome mining = mineStone(world, runtime, inventory, stone, starterPickaxeSlot);
             stonePosition = mining.position();
+            inventory.setStack(starterPickaxeSlot, ItemStack.EMPTY);
             System.out.printf("mining: broke 3 stone blocks, collected %d stone item(s) (first at %s)%n",
                     mining.collected(), stonePosition);
 
@@ -92,7 +97,7 @@ final class DemoCommand {
             System.out.printf("crafting: %s -> %d sticks%n",
                     sticksResult.recipeId(), sticksResult.result().count());
 
-            CraftingResult pickaxeResult = craftPickaxe(runtime, inventory, items, stoneId, stickItem);
+            CraftingResult pickaxeResult = craftPickaxe(runtime, inventory, cobblestoneItem, stickItem);
             System.out.printf("crafting: %s -> stone_pickaxe%n", pickaxeResult.recipeId());
 
             BlockPos toolMineTarget = DemoSupport.below(stonePosition, 3);
@@ -120,7 +125,8 @@ final class DemoCommand {
     private record MiningOutcome(BlockPos position, int collected) {
     }
 
-    private static MiningOutcome mineStone(World world, GameRuntime runtime, Inventory inventory, Block stone) {
+    private static MiningOutcome mineStone(
+            World world, GameRuntime runtime, Inventory inventory, Block stone, int toolSlot) {
         ChunkColumn originChunk = world.getOrCreateChunk(0, 0);
         int topStoneLocalY = -1;
         for (int localY = originChunk.height() - 1; localY >= 0; localY--) {
@@ -139,7 +145,7 @@ final class DemoCommand {
             if (world.getBlockState(target).block() != stone) {
                 throw new IllegalStateException("Expected stone at " + target);
             }
-            BreakResult result = BlockActions.breakBlock(world, runtime.events(), inventory, -1, target);
+            BreakResult result = BlockActions.breakBlock(world, runtime.events(), inventory, toolSlot, target);
             if (!result.broken() || result.drops().isEmpty()) {
                 throw new IllegalStateException("Mining stone at " + target + " did not produce a drop");
             }
@@ -175,7 +181,7 @@ final class DemoCommand {
         DemoSupport.placeFromInventory(inventory, grid, 0, 0, logItem, 1);
         CraftingResult result = runtime.recipes().craft(grid)
                 .orElseThrow(() -> new IllegalStateException("No recipe matched a single oak_log"));
-        DemoSupport.expectRecipe(result, DemoSupport.id("oak_planks"));
+        DemoSupport.expectRecipe(result, DemoSupport.id(DemoSupport.WOOD, "oak_planks"));
         DemoSupport.insertAll(inventory, result.result());
         return result;
     }
@@ -186,7 +192,7 @@ final class DemoCommand {
         DemoSupport.placeFromInventory(inventory, grid, 1, 0, planksItem, 1);
         CraftingResult result = runtime.recipes().craft(grid)
                 .orElseThrow(() -> new IllegalStateException("No recipe matched two vertical planks"));
-        DemoSupport.expectRecipe(result, DemoSupport.id("stick_from_planks"));
+        DemoSupport.expectRecipe(result, DemoSupport.id(DemoSupport.BASE, "stick_from_planks"));
         DemoSupport.insertAll(inventory, result.result());
         return result;
     }
@@ -194,23 +200,22 @@ final class DemoCommand {
     private static CraftingResult craftPickaxe(
             GameRuntime runtime,
             Inventory inventory,
-            Registry<Item> items,
-            ResourceLocation stoneId,
+            Item cobblestoneItem,
             Item stickItem) {
-        Item stoneItem = items.getOrThrow(stoneId);
-        int stoneCount = DemoSupport.totalCount(inventory, stoneItem);
-        if (stoneCount < 3) {
-            throw new IllegalStateException("Expected 3 stone for the pickaxe recipe, found " + stoneCount);
+        int materialCount = DemoSupport.totalCount(inventory, cobblestoneItem);
+        if (materialCount < 3) {
+            throw new IllegalStateException(
+                    "Expected 3 cobblestone for the pickaxe recipe, found " + materialCount);
         }
         CraftingGrid grid = new CraftingGrid(3, 3);
-        DemoSupport.placeFromInventory(inventory, grid, 0, 0, stoneItem, 1);
-        DemoSupport.placeFromInventory(inventory, grid, 0, 1, stoneItem, 1);
-        DemoSupport.placeFromInventory(inventory, grid, 0, 2, stoneItem, 1);
+        DemoSupport.placeFromInventory(inventory, grid, 0, 0, cobblestoneItem, 1);
+        DemoSupport.placeFromInventory(inventory, grid, 0, 1, cobblestoneItem, 1);
+        DemoSupport.placeFromInventory(inventory, grid, 0, 2, cobblestoneItem, 1);
         DemoSupport.placeFromInventory(inventory, grid, 1, 1, stickItem, 1);
         DemoSupport.placeFromInventory(inventory, grid, 2, 1, stickItem, 1);
         CraftingResult result = runtime.recipes().craft(grid)
                 .orElseThrow(() -> new IllegalStateException("No recipe matched the stone pickaxe layout"));
-        DemoSupport.expectRecipe(result, DemoSupport.id("stone_pickaxe"));
+        DemoSupport.expectRecipe(result, DemoSupport.id(DemoSupport.EQUIPMENT, "stone_pickaxe"));
         DemoSupport.insertAll(inventory, result.result());
         return result;
     }

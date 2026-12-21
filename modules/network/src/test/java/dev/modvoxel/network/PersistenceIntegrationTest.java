@@ -100,10 +100,10 @@ class PersistenceIntegrationTest extends NetworkIntegrationTestBase {
             long aliceId = alice.state().playerId();
             int spawnY = (int) Math.floor(alice.state().spawnY());
             BlockPos chestPos = new BlockPos(10, spawnY, 10);
-            createContainer(server, chestPos, ResourceLocation.parse("modvoxel.base:chest"),
+            createContainer(server, chestPos, ResourceLocation.parse("modvoxel.workstations:chest"),
                     ResourceLocation.parse("modvoxel.base:chest"));
             Item serverStone = serverItem(server, STONE);
-            Item serverChestplate = serverItem(server, ResourceLocation.parse("modvoxel.base:iron_chestplate"));
+            Item serverChestplate = serverItem(server, ResourceLocation.parse("modvoxel.equipment:iron_chestplate"));
 
             alice.sendMove(12.5, alice.state().spawnY(), 9.5, 30.0f, 10.0f);
             assertTrue(server.awaitCondition(() -> {
@@ -172,9 +172,9 @@ class PersistenceIntegrationTest extends NetworkIntegrationTestBase {
                                 && snapshot.heldSlot() == 4
                                 && snapshot.survival().equals(expectedSurvival),
                         Duration.ofSeconds(10));
-                assertEquals("modvoxel.base:stone|12|0",
+                assertEquals("modvoxel.stone:stone|12|0",
                         itemDescriptor(clientRegistries(), aliceState.inventory().get(0)));
-                assertEquals("modvoxel.base:iron_chestplate|1|0",
+                assertEquals("modvoxel.equipment:iron_chestplate|1|0",
                         itemDescriptor(clientRegistries(), aliceState.equipment().get(EquipmentSlot.CHEST)));
                 long alice2Id = aliceState.playerId();
                 PlayerSnapshot restoredAlice = restarted.playerSnapshot(alice2Id);
@@ -185,7 +185,7 @@ class PersistenceIntegrationTest extends NetworkIntegrationTestBase {
                 assertEquals(4, restoredAlice.heldSlot());
                 assertEquals(aliceInventoryBefore,
                         inventoryDescriptor(restarted.registries(), restoredAlice.inventory()));
-                assertEquals("modvoxel.base:iron_chestplate|1|0",
+                assertEquals("modvoxel.equipment:iron_chestplate|1|0",
                         itemDescriptor(restarted.registries(), restoredAlice.equipment().get(EquipmentSlot.CHEST)));
                 assertEquals(13.5, restoredAlice.survival().health());
                 assertEquals(15, restoredAlice.survival().food());
@@ -197,7 +197,7 @@ class PersistenceIntegrationTest extends NetworkIntegrationTestBase {
                         && snapshot.survival().equals(bobSurvival)
                         && snapshot.inventory().size() == 36
                         && !snapshot.inventory().get(0).isEmpty(), Duration.ofSeconds(10));
-                assertEquals("modvoxel.base:stone|7|0",
+                assertEquals("modvoxel.stone:stone|7|0",
                         itemDescriptor(clientRegistries(), bobState.inventory().get(0)));
                 PlayerSnapshot restoredBob = restarted.playerSnapshot(bobState.playerId());
                 assertEquals(17.0, restoredBob.survival().health());

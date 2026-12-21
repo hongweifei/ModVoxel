@@ -137,8 +137,8 @@ class SurvivalIntegrationTest extends NetworkIntegrationTestBase {
             bob.await(snapshot -> snapshot.playerSurvival().get(aliceId).health() == 16.0, Duration.ofSeconds(10));
 
             // 通过 EquipRequest 装备盔甲；护甲可以减轻并增加耐久度。
-            Item serverChestplate = serverItem(server, ResourceLocation.parse("modvoxel.base:iron_chestplate"));
-            Item clientChestplate = clientItem(ResourceLocation.parse("modvoxel.base:iron_chestplate"));
+            Item serverChestplate = serverItem(server, ResourceLocation.parse("modvoxel.equipment:iron_chestplate"));
+            Item clientChestplate = clientItem(ResourceLocation.parse("modvoxel.equipment:iron_chestplate"));
             setServerSlotAndAwait(server, alice, aliceId, 5, ItemStack.of(serverChestplate, 1));
             long equipmentRevisionBefore = alice.state().equipmentRevision();
             alice.equip(EquipmentSlot.CHEST, 5);
@@ -154,7 +154,7 @@ class SurvivalIntegrationTest extends NetworkIntegrationTestBase {
                 return equipment != null && !equipment.get(EquipmentSlot.CHEST).isEmpty();
             }, Duration.ofSeconds(10)));
             ItemStack serverEquipped = server.equipment(aliceId).get(EquipmentSlot.CHEST);
-            assertEquals(ResourceLocation.parse("modvoxel.base:iron_chestplate"),
+            assertEquals(ResourceLocation.parse("modvoxel.equipment:iron_chestplate"),
                     server.registries().registry(Registries.ITEM).keyOfOrThrow(serverEquipped.item()).location());
 
             server.damagePlayer(aliceId, 10.0, "armor");
@@ -168,7 +168,7 @@ class SurvivalIntegrationTest extends NetworkIntegrationTestBase {
             // 损坏的头盔在下一个耐久度刻时破裂；胸甲也穿。
             server.setPlayerSurvival(aliceId, 20.0, 10, 5.0f, 0.0f, 300, false);
             alice.await(snapshot -> snapshot.survival().health() == 20.0, Duration.ofSeconds(10));
-            Item serverHelmet = serverItem(server, ResourceLocation.parse("modvoxel.base:iron_helmet"));
+            Item serverHelmet = serverItem(server, ResourceLocation.parse("modvoxel.equipment:iron_helmet"));
             setServerSlotAndAwait(server, alice, aliceId, 6,
                     ItemStack.of(serverHelmet, 1, serverHelmet.maxDamage()));
             alice.equip(EquipmentSlot.HEAD, 6);

@@ -104,7 +104,7 @@ class PrimitiveCodecTest extends ProtocolCodecTestBase {
 
     private void numericPositionAndIdentityPrimitivesRoundTrip() throws Exception {
         UUID uuid = UUID.fromString("12345678-9abc-def0-1234-56789abcdef0");
-        ResourceLocation location = ResourceLocation.parse("modvoxel.base:oak_log");
+        ResourceLocation location = ResourceLocation.parse("modvoxel.wood:oak_log");
         BlockPos[] positions = {
                 new BlockPos(0, 0, 0),
                 new BlockPos(-1, 63, -64),
