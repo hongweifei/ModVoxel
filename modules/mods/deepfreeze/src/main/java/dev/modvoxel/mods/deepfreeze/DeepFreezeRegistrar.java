@@ -54,6 +54,7 @@ final class DeepFreezeRegistrar {
     }
 
     DeepFreezeContent registerAll() {
+        DeepFreezeTables tables = DeepFreezeTables.load(context.resources());
         RegistryKey<BlockEntityType> jukeboxBe = registerBlockEntityType("jukebox",
                 new BlockEntitySettings(true, 1));
         RegistryKey<BlockEntityType> discChestBe = registerBlockEntityType("disc_chest",
@@ -240,32 +241,22 @@ final class DeepFreezeRegistrar {
         registerLootTable("blocks/disc_chest", "disc_chest", 1);
 
         // 配方。
-        registerRecipe("packed_ice_bricks", shapeless2x2("packed_ice", "packed_ice_bricks", 4));
-        registerRecipe("packed_ice_brick_slab", slabRecipe("packed_ice_bricks", "packed_ice_brick_slab"));
-        registerRecipe("packed_ice_brick_stairs",
-                stairsRecipe("packed_ice_bricks", "packed_ice_brick_stairs"));
-        registerRecipe("packed_ice_brick_wall", wallRecipe("packed_ice_bricks", "packed_ice_brick_wall"));
-        registerRecipe("chiseled_packed_ice", vertical2Recipe("packed_ice_brick_slab", "chiseled_packed_ice", 1));
-        registerRecipe("snow_bricks", shapeless2x2("snow_block", "snow_bricks", 4));
-        registerRecipe("snow_brick_slab", slabRecipe("snow_bricks", "snow_brick_slab"));
-        registerRecipe("snow_brick_stairs", stairsRecipe("snow_bricks", "snow_brick_stairs"));
-        registerRecipe("snow_brick_wall", wallRecipe("snow_bricks", "snow_brick_wall"));
-        registerRecipe("polished_calcite", shapeless2x2("calcite", "polished_calcite", 4));
-        registerRecipe("polished_calcite_slab", slabRecipe("polished_calcite", "polished_calcite_slab"));
-        registerRecipe("polished_calcite_stairs", stairsRecipe("polished_calcite", "polished_calcite_stairs"));
-        registerRecipe("polished_calcite_wall", wallRecipe("polished_calcite", "polished_calcite_wall"));
-        registerRecipe("polished_calcite_bricks", shapeless2x2("polished_calcite", "polished_calcite_bricks", 4));
-        registerRecipe("polished_calcite_brick_slab",
-                slabRecipe("polished_calcite_bricks", "polished_calcite_brick_slab"));
-        registerRecipe("polished_calcite_brick_stairs",
-                stairsRecipe("polished_calcite_bricks", "polished_calcite_brick_stairs"));
-        registerRecipe("polished_calcite_brick_wall",
-                wallRecipe("polished_calcite_bricks", "polished_calcite_brick_wall"));
-        registerRecipe("calcite_pillar", vertical2Recipe("calcite", "calcite_pillar", 2));
-        registerRecipe("calcite_slab", slabRecipe("calcite", "calcite_slab"));
-        registerRecipe("calcite_stairs", stairsRecipe("calcite", "calcite_stairs"));
-        registerRecipe("calcite_wall", wallRecipe("calcite", "calcite_wall"));
-        registerRecipe("chiseled_soulshale", vertical2Recipe("soulshale", "chiseled_soulshale", 1));
+        for (DeepFreezeTables.RecipeRow row : tables.recipes()) {
+            ResourceLocation ingredient = id(row.ingredient());
+            ResourceLocation result = id(row.result());
+            Recipe recipe = switch (row.kind()) {
+                case "shapeless_2x2" -> ContentRecipes.shapeless2x2(ingredient, result, row.count());
+                case "slab" -> ContentRecipes.shaped(List.of("BBB"), 'B', ingredient, result, row.count());
+                case "stairs" -> ContentRecipes.shaped(List.of("B  ", "BB ", "BBB"), 'B',
+                        ingredient, result, row.count());
+                case "wall" -> ContentRecipes.shaped(List.of("BBB", "BBB"), 'B',
+                        ingredient, result, row.count());
+                case "vertical_2" -> ContentRecipes.vertical2(ingredient, result, row.count());
+                default -> throw new IllegalStateException(
+                        "Unknown recipe template '" + row.kind() + "' for " + row.path());
+            };
+            registerRecipe(row.path(), recipe);
+        }
         registerRecipe("jukebox", new ShapedRecipe(
                 List.of("PPP", "PSP", "PPP"),
                 Map.of('P', new TagIngredient(ContentIds.PLANKS), 'S', new TagIngredient(ContentIds.STICKS)),
@@ -277,32 +268,17 @@ final class DeepFreezeRegistrar {
                 id("disc_chest"), 1));
 
         // 深度冷冻石料切割配方。
-        registerStonecutting("stonecut_packed_ice_bricks_slab", "packed_ice_bricks", "packed_ice_brick_slab", 2);
-        registerStonecutting("stonecut_packed_ice_bricks_stairs", "packed_ice_bricks", "packed_ice_brick_stairs", 1);
-        registerStonecutting("stonecut_packed_ice_bricks_wall", "packed_ice_bricks", "packed_ice_brick_wall", 1);
-        registerStonecutting("stonecut_packed_ice_bricks_chiseled", "packed_ice_bricks", "chiseled_packed_ice", 1);
-        registerStonecutting("stonecut_calcite_pillar", "calcite", "calcite_pillar", 1);
-        registerStonecutting("stonecut_calcite_slab", "calcite", "calcite_slab", 2);
-        registerStonecutting("stonecut_calcite_stairs", "calcite", "calcite_stairs", 1);
-        registerStonecutting("stonecut_calcite_wall", "calcite", "calcite_wall", 1);
-        registerStonecutting("stonecut_polished_calcite_slab", "polished_calcite", "polished_calcite_slab", 2);
-        registerStonecutting("stonecut_polished_calcite_stairs", "polished_calcite", "polished_calcite_stairs", 1);
-        registerStonecutting("stonecut_polished_calcite_wall", "polished_calcite", "polished_calcite_wall", 1);
-        registerStonecutting("stonecut_polished_calcite_bricks_slab", "polished_calcite_bricks",
-                "polished_calcite_brick_slab", 2);
-        registerStonecutting("stonecut_polished_calcite_bricks_stairs", "polished_calcite_bricks",
-                "polished_calcite_brick_stairs", 1);
-        registerStonecutting("stonecut_polished_calcite_bricks_wall", "polished_calcite_bricks",
-                "polished_calcite_brick_wall", 1);
+        for (DeepFreezeTables.StonecuttingRow row : tables.stonecutting()) {
+            registerStonecutting(row.path(), row.ingredient(), row.result(), row.count());
+        }
 
         // 实体类型，效果，方块实体类型。
-        RegistryKey<EntityType> frostbiteType = context.registries().register(Registries.ENTITY_TYPE,
-                id("frostbite"), new EntityType(new EntitySettings(
-                        24.0, 0.6, 1.95, 0.21, EntityCategory.HOSTILE, 3.0, 2.0, 30)));
-        RegistryKey<EntityType> iceBallType = context.registries().register(Registries.ENTITY_TYPE,
-                id("ice_ball"), new EntityType(new EntitySettings(
-                        1.0, 0.25, 0.25, 0.0, EntityCategory.MISC, 0.0, 0.0, 20)));
-        RegistryKey<MobEffect> freezingKey = context.registries().register(Registries.MOB_EFFECT,
+        RegistryKey<EntityType> frostbiteType = content.frostbite;
+        for (DeepFreezeTables.EntityRow row : tables.entities()) {
+            context.registries().register(Registries.ENTITY_TYPE, id(row.path()),
+                    new EntityType(row.settings()));
+        }
+        context.registries().register(Registries.MOB_EFFECT,
                 id("freezing"), new MobEffect(
                         new MobEffectSettings(0x8FB6E8, 0, false),
                         new FreezingBehavior(TAG_FREEZE_IMMUNE, TAG_FREEZE_VULNERABLE)));
@@ -324,33 +300,30 @@ final class DeepFreezeRegistrar {
         bindTag(TAG_FREEZE_IMMUNE, frostbiteType);
 
         // 生物群系。
-        RegistryKey<Biome> coldPeaksKey = context.registries().register(Registries.BIOME, id("cold_peaks"),
-                new Biome(BiomeSettings.builder()
-                        .surfaceBlock(snowBlockKey.location())
-                        .subsurfaceBlock(RegistryKey.of(Registries.BLOCK, ContentIds.base("stone")).location())
-                        .surfaceDepth(3)
-                        .temperature(-0.5)
-                        .humidity(0.4)
-                        .grassColor(0x8FB0C0)
-                        .fogColor(0xD8E8F5)
-                        .build()));
-        RegistryKey<Biome> iceCavesKey = context.registries().register(Registries.BIOME, id("ice_caves"),
-                new Biome(BiomeSettings.builder()
-                        .surfaceBlock(packedIceKey.location())
-                        .subsurfaceBlock(calciteKey.location())
-                        .surfaceDepth(2)
-                        .temperature(0.0)
-                        .humidity(0.1)
-                        .grassColor(0x7FA1FF)
-                        .fogColor(0x14559B)
-                        .build()));
+        for (DeepFreezeTables.BiomeRow row : tables.biomes()) {
+            context.registries().register(Registries.BIOME, id(row.path()),
+                    new Biome(BiomeSettings.builder()
+                            .surfaceBlock(row.surface())
+                            .subsurfaceBlock(row.subsurface())
+                            .surfaceDepth(row.depth())
+                            .temperature(row.temperature())
+                            .humidity(row.humidity())
+                            .grassColor(row.grassColor())
+                            .fogColor(row.fogColor())
+                            .build()));
+        }
 
         // 数据记录：自动点唱机歌曲和冷硫磺立方体原型。
-        RegistryKey<JukeboxSong> flurrySongKey = context.registries().register(JUKEBOX_SONG,
-                id("flurry"), new JukeboxSong(id("flurry"), 1200, 7));
-        RegistryKey<SulfurCubeArchetype> coldArchetypeKey = context.registries().register(
-                SULFUR_CUBE_ARCHETYPE, id("cold"),
-                new SulfurCubeArchetype(id("cold"), 0.6, true, TAG_SULFUR_CUBE_ARCHETYPE_COLD));
+        for (DeepFreezeTables.JukeboxSongRow row : tables.jukeboxSongs()) {
+            context.registries().register(JUKEBOX_SONG, id(row.path()),
+                    new JukeboxSong(id(row.path()), row.lengthTicks(), row.comparatorOutput()));
+        }
+        for (DeepFreezeTables.SulfurArchetypeRow row : tables.sulfurArchetypes()) {
+            context.registries().register(SULFUR_CUBE_ARCHETYPE, id(row.path()),
+                    new SulfurCubeArchetype(id(row.path()), row.movementFriction(),
+                            row.replacesWaterWithFrostedIce(),
+                            TagKey.of(Registries.ITEM, row.absorbableItems())));
+        }
 
         return content;
     }
@@ -428,23 +401,4 @@ final class DeepFreezeRegistrar {
         }
     }
 
-    private ShapelessRecipe shapeless2x2(String ingredientPath, String resultPath, int count) {
-        return ContentRecipes.shapeless2x2(id(ingredientPath), id(resultPath), count);
-    }
-
-    private ShapedRecipe slabRecipe(String ingredientPath, String resultPath) {
-        return ContentRecipes.slab(id(ingredientPath), id(resultPath));
-    }
-
-    private ShapedRecipe stairsRecipe(String ingredientPath, String resultPath) {
-        return ContentRecipes.stairs(id(ingredientPath), id(resultPath));
-    }
-
-    private ShapedRecipe wallRecipe(String ingredientPath, String resultPath) {
-        return ContentRecipes.wall(id(ingredientPath), id(resultPath));
-    }
-
-    private ShapedRecipe vertical2Recipe(String ingredientPath, String resultPath, int count) {
-        return ContentRecipes.vertical2(id(ingredientPath), id(resultPath), count);
-    }
 }

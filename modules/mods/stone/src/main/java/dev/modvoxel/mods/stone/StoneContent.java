@@ -55,16 +55,17 @@ final class StoneContent {
             ITEM_TAGS.put(tag, new ArrayList<>());
         }
 
+        StoneTables tables = StoneTables.load(catalog.context().resources());
         StoneSoilAndOreContent.registerSoil(catalog);
         StoneSoilAndOreContent.registerMineralBlocks(catalog);
-        StoneSoilAndOreContent.registerOres(catalog);
-        StoneFamilyContent.registerStoneFamilies(catalog);
-        StoneDeepslateContent.registerDeepslate(catalog);
+        StoneSoilAndOreContent.registerOres(catalog, tables);
+        StoneFamilyContent.registerStoneFamilies(catalog, tables);
+        StoneDeepslateContent.registerDeepslate(catalog, tables);
         StoneDeepslateContent.registerTuff(catalog);
         StoneMiscContent.registerDripstoneAndIce(catalog);
-        StoneMiscContent.registerBlackstoneBasalt(catalog);
-        StoneMiscContent.registerSandstone(catalog);
+        StoneMiscContent.registerBlackstoneBasalt(catalog, tables);
+        StoneMiscContent.registerSandstone(catalog, tables);
         StoneMiscContent.registerMiscStone(catalog);
-        StoneTagContent.bindTags(catalog);
+        StoneTagContent.bindTags(catalog, tables);
     }
 }

@@ -4,109 +4,144 @@ import dev.modvoxel.api.ResourceLocation;
 import dev.modvoxel.api.content.Biome;
 import dev.modvoxel.api.content.BiomeSettings;
 import dev.modvoxel.api.registry.Registries;
+import dev.modvoxel.api.resource.ResourceException;
 import dev.modvoxel.mods.kit.ContentCatalog;
-import dev.modvoxel.mods.kit.ContentIds;
+import dev.modvoxel.mods.kit.ResourceTsv;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * 官方路径主世界生物群系定义，包括由主世界内容系列驱动的表面、地下层、气候值、颜色和树种。
+ *
+ * <p>群系参数来自 {@code modvoxel.worldgen:data/biomes.tsv}，按文件顺序注册。</p>
  */
 final class OverworldBiomes {
+
+    private record BiomeRow(String path, String surface, String subsurface, int depth,
+                            double temperature, double humidity, int grassColor, int fogColor,
+                            String trunk, String leaves, double treeDensity) {
+
+        boolean hasTrees() {
+            return trunk != null;
+        }
+    }
 
     private OverworldBiomes() {
     }
 
     static void register(ContentCatalog catalog) {
         var registries = catalog.context().registries();
-        // ExpandedContent、BaseMod 和 DeepFreezeContent 注册的现有生物群系保持原样。
-        registerBiome(catalog, registries, "snowy_plains", "snow_block", "dirt", 2, -0.55, 0.35, 0x9FB8B0, 0xDCEAF4, null, null, 0.0);
-        registerBiome(catalog, registries, "snowy_taiga", "snow_block", "dirt", 2, -0.45, 0.55, 0x8FA89A, 0xC8DCE8,
-                "spruce_log", "spruce_leaves", 0.045);
-        registerBiome(catalog, registries, "snowy_slopes", "snow_block", "stone", 3, -0.8, 0.25, 0xA8B8BC, 0xD8E8F2, null, null, 0.0);
-        registerBiome(catalog, registries, "frozen_peaks", "snow_block", "stone", 3, -1.0, 0.15, 0x9FB0C2, 0xDCEAF6, null, null, 0.0);
-        registerBiome(catalog, registries, "jagged_peaks", "stone", "stone", 3, -0.88, 0.2, 0x8FA0A8, 0xCFE0EC, null, null, 0.0);
-        registerBiome(catalog, registries, "grove", "snow_block", "dirt", 2, -0.5, 0.65, 0x9FB4A6, 0xD3E4EE,
-                "spruce_log", "spruce_leaves", 0.05);
-        registerBiome(catalog, registries, "snowy_beach", "sand", "sandstone", 2, -0.45, 0.45, 0xA8B8A8, 0xDDEAF2, null, null, 0.0);
-        registerBiome(catalog, registries, "ice_spikes", "snow_block", "packed_ice", 2, -0.7, 0.3, 0x8FB0C0, 0xD8E8F5, null, null, 0.0);
-        registerBiome(catalog, registries, "old_growth_pine_taiga", "grass_block", "dirt", 3, -0.2, 0.65, 0x6E9A62, 0xB6CFD8,
-                "spruce_log", "spruce_leaves", 0.07);
-        registerBiome(catalog, registries, "birch_forest", "grass_block", "dirt", 3, 0.45, 0.62, 0x8FCF77, 0xC4DCE8,
-                "birch_log", "birch_leaves", 0.055);
-        registerBiome(catalog, registries, "old_growth_birch_forest", "grass_block", "dirt", 3, 0.45, 0.68, 0x86C471, 0xC0D8E4,
-                "birch_log", "birch_leaves", 0.075);
-        registerBiome(catalog, registries, "dark_forest", "grass_block", "dirt", 3, 0.55, 0.82, 0x4F7A3E, 0xAFC5D0,
-                "dark_oak_log", "dark_oak_leaves", 0.085);
-        registerBiome(catalog, registries, "flower_forest", "grass_block", "dirt", 3, 0.65, 0.72, 0x7FBF58, 0xC6D9F0,
-                "oak_log", "oak_leaves", 0.035);
-        registerBiome(catalog, registries, "pale_garden", "grass_block", "dirt", 3, 0.35, 0.6, 0x8FA88A, 0xC9D4D8,
-                "pale_oak_log", "pale_oak_leaves", 0.055);
-        registerBiome(catalog, registries, "windswept_hills", "grass_block", "dirt", 3, 0.25, 0.35, 0x7FA878, 0xBFD4E2, null, null, 0.0);
-        registerBiome(catalog, registries, "cherry_grove", "grass_block", "dirt", 3, 0.55, 0.72, 0x9FCB7E, 0xD6D4EC,
-                "cherry_log", "cherry_leaves", 0.075);
-        registerBiome(catalog, registries, "swamp", "mud", "dirt", 3, 0.75, 0.9, 0x5E8A4E, 0x9CB1A2,
-                "oak_log", "oak_leaves", 0.035);
-        registerBiome(catalog, registries, "mangrove_swamp", "mud", "mud", 3, 0.95, 0.92, 0x5F965B, 0xA7BFA8,
-                "mangrove_log", "mangrove_leaves", 0.065);
-        registerBiome(catalog, registries, "desert", "sand", "sandstone", 3, 1.9, 0.05, 0xB8A868, 0xE8D8A8, null, null, 0.0);
-        registerBiome(catalog, registries, "badlands", "red_sand", "terracotta", 4, 1.8, 0.08, 0xB87852, 0xE8C4A0, null, null, 0.0);
-        registerBiome(catalog, registries, "savanna", "grass_block", "dirt", 3, 1.15, 0.3, 0xB7B55E, 0xD9DDB8,
-                "acacia_log", "acacia_leaves", 0.025);
-        registerBiome(catalog, registries, "savanna_plateau", "grass_block", "dirt", 3, 1.2, 0.4, 0xB2AE55, 0xD8D4B0,
-                "acacia_log", "acacia_leaves", 0.025);
-        registerBiome(catalog, registries, "jungle", "grass_block", "dirt", 3, 0.95, 0.95, 0x5EBB46, 0xB7D4C2,
-                "jungle_log", "jungle_leaves", 0.1);
-        registerBiome(catalog, registries, "bamboo_jungle", "grass_block", "dirt", 3, 0.98, 0.9, 0x63B84B, 0xBBD4C0,
-                "jungle_log", "jungle_leaves", 0.075);
-        registerBiome(catalog, registries, "sparse_jungle", "grass_block", "dirt", 3, 0.98, 0.8, 0x69B44F, 0xC0D4C4,
-                "jungle_log", "jungle_leaves", 0.03);
-        registerBiome(catalog, registries, "beach", "sand", "sandstone", 2, 0.75, 0.45, 0xB8B878, 0xD5E4EE, null, null, 0.0);
-        registerBiome(catalog, registries, "river", "sand", "dirt", 2, 0.6, 0.72, 0x7FBF68, 0xC2D8E8, null, null, 0.0);
-        registerBiome(catalog, registries, "ocean", "gravel", "stone", 2, 0.5, 0.82, 0x7FAF78, 0xB8D0E0, null, null, 0.0);
-        registerBiome(catalog, registries, "warm_ocean", "sand", "sandstone", 2, 0.98, 0.88, 0x7FB578, 0xB6D6E2, null, null, 0.0);
-        registerBiome(catalog, registries, "frozen_ocean", "gravel", "stone", 2, -0.42, 0.5, 0x8FA8A8, 0xD2E4EE, null, null, 0.0);
-        registerBiome(catalog, registries, "stony_shore", "stone", "stone", 2, 0.5, 0.45, 0x8FA084, 0xC8D6DE, null, null, 0.0);
-        registerBiome(catalog, registries, "lush_caves", "moss_block", "stone", 2, 0.7, 0.8, 0x5EAA5A, 0xA8C8B8, null, null, 0.0);
-        registerBiome(catalog, registries, "dripstone_caves", "dripstone_block", "stone", 2, 0.7, 0.3, 0xA89A78, 0xD4C8B0, null, null, 0.0);
+        ResourceLocation resource = ResourceLocation.of(catalog.namespace(), "data/biomes.tsv");
+        for (BiomeRow row : loadBiomes(catalog, resource, registries)) {
+            registerBiome(catalog, registries, row);
+        }
     }
 
-    private static void registerBiome(
-            ContentCatalog catalog,
-            dev.modvoxel.api.registry.RegistryAccess registries,
-            String path,
-            String surfaceBlock,
-            String subsurfaceBlock,
-            int depth,
-            double temperature,
-            double humidity,
-            int grassColor,
-            int fogColor,
-            String trunk,
-            String leaves,
-            double treeDensity) {
-        ResourceLocation id = catalog.id(path);
+    private static List<BiomeRow> loadBiomes(ContentCatalog catalog, ResourceLocation resource,
+                                             dev.modvoxel.api.registry.RegistryAccess registries) {
+        List<BiomeRow> rows = new ArrayList<>();
+        for (ResourceTsv.Row row : ResourceTsv.load(catalog.context().resources(), resource, 11)) {
+            String path = validatePath(catalog, resource, row, row.column(0));
+            String surface = validatePath(catalog, resource, row, row.column(1));
+            String subsurface = validatePath(catalog, resource, row, row.column(2));
+            int depth = parseInt(resource, row, row.column(3), "surface_depth");
+            double temperature = parseDouble(resource, row, row.column(4), "temperature");
+            double humidity = parseDouble(resource, row, row.column(5), "humidity");
+            int grass = parseHex(resource, row, row.column(6), "grass_color");
+            int fog = parseHex(resource, row, row.column(7), "fog_color");
+            String trunkText = row.column(8);
+            String leavesText = row.column(9);
+            double density = parseDouble(resource, row, row.column(10), "tree_density");
+            boolean noTrees = "-".equals(trunkText);
+            if (noTrees != "-".equals(leavesText)) {
+                throw invalid(resource, row, "tree columns must both be '-' or both be paths");
+            }
+            String trunk = noTrees ? null : validatePath(catalog, resource, row, trunkText);
+            String leaves = noTrees ? null : validatePath(catalog, resource, row, leavesText);
+            requireRange(resource, row, "surface_depth", depth, 1, 16);
+            requireRange(resource, row, "temperature", temperature, -2.0, 2.0);
+            requireRange(resource, row, "humidity", humidity, 0.0, 1.0);
+            requireRange(resource, row, "tree_density", density, 0.0, 1.0);
+            rows.add(new BiomeRow(path, surface, subsurface, depth, temperature, humidity,
+                    grass, fog, trunk, leaves, density));
+        }
+        return List.copyOf(rows);
+    }
+
+    private static void registerBiome(ContentCatalog catalog,
+                                      dev.modvoxel.api.registry.RegistryAccess registries,
+                                      BiomeRow row) {
+        ResourceLocation id = catalog.id(row.path());
         if (registries.registry(Registries.BIOME).contains(id)) {
             return;
         }
-        if (!registries.registry(Registries.BLOCK).contains(catalog.id(surfaceBlock))
-                || !registries.registry(Registries.BLOCK).contains(catalog.id(subsurfaceBlock))) {
+        if (!registries.registry(Registries.BLOCK).contains(catalog.id(row.surface()))
+                || !registries.registry(Registries.BLOCK).contains(catalog.id(row.subsurface()))) {
             return;
         }
         BiomeSettings.Builder builder = BiomeSettings.builder()
-                .surfaceBlock(catalog.id(surfaceBlock))
-                .subsurfaceBlock(catalog.id(subsurfaceBlock))
-                .surfaceDepth(depth)
-                .temperature(temperature)
-                .humidity(humidity)
-                .grassColor(grassColor)
-                .fogColor(fogColor);
-        if (trunk != null && leaves != null
-                && registries.registry(Registries.BLOCK).contains(catalog.id(trunk))
-                && registries.registry(Registries.BLOCK).contains(catalog.id(leaves))) {
-            builder.trees(catalog.id(trunk), catalog.id(leaves), treeDensity);
+                .surfaceBlock(catalog.id(row.surface()))
+                .subsurfaceBlock(catalog.id(row.subsurface()))
+                .surfaceDepth(row.depth())
+                .temperature(row.temperature())
+                .humidity(row.humidity())
+                .grassColor(row.grassColor())
+                .fogColor(row.fogColor());
+        if (row.hasTrees()
+                && registries.registry(Registries.BLOCK).contains(catalog.id(row.trunk()))
+                && registries.registry(Registries.BLOCK).contains(catalog.id(row.leaves()))) {
+            builder.trees(catalog.id(row.trunk()), catalog.id(row.leaves()), row.treeDensity());
         }
         registries.register(Registries.BIOME, id, new Biome(builder.build()));
+    }
+
+    private static String validatePath(ContentCatalog catalog, ResourceLocation resource,
+                                       ResourceTsv.Row row, String value) {
+        try {
+            ResourceLocation.of(catalog.namespace(), value);
+        } catch (IllegalArgumentException failure) {
+            throw invalid(resource, row, "invalid path '" + value + "': " + failure.getMessage());
+        }
+        return value;
+    }
+
+    private static int parseInt(ResourceLocation resource, ResourceTsv.Row row, String value, String column) {
+        try {
+            return Integer.parseInt(value);
+        } catch (NumberFormatException failure) {
+            throw invalid(resource, row, "invalid integer column '" + column + "': '" + value + "'");
+        }
+    }
+
+    private static double parseDouble(ResourceLocation resource, ResourceTsv.Row row, String value, String column) {
+        try {
+            return Double.parseDouble(value);
+        } catch (NumberFormatException failure) {
+            throw invalid(resource, row, "invalid number column '" + column + "': '" + value + "'");
+        }
+    }
+
+    private static int parseHex(ResourceLocation resource, ResourceTsv.Row row, String value, String column) {
+        if (!value.startsWith("0x") || value.length() != 8) {
+            throw invalid(resource, row, "column '" + column + "' must be 0xRRGGBB, got '" + value + "'");
+        }
+        try {
+            return Integer.parseInt(value.substring(2), 16);
+        } catch (NumberFormatException failure) {
+            throw invalid(resource, row, "column '" + column + "' must be 0xRRGGBB, got '" + value + "'");
+        }
+    }
+
+    private static void requireRange(ResourceLocation resource, ResourceTsv.Row row, String column,
+                                     double value, double min, double max) {
+        if (!Double.isFinite(value) || value < min || value > max) {
+            throw invalid(resource, row, "column '" + column + "' must be finite and in ["
+                    + min + ", " + max + "], got " + value);
+        }
+    }
+
+    private static ResourceException invalid(ResourceLocation resource, ResourceTsv.Row row, String detail) {
+        return ResourceTsv.invalid(resource, row.lineNumber(), detail);
     }
 }

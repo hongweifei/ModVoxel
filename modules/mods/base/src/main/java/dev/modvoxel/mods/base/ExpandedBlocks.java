@@ -32,7 +32,7 @@ final class ExpandedBlocks {
     record Tags(List<RegistryKey<Block>> stoneOres, List<RegistryKey<Block>> deepslateOres, List<RegistryKey<Block>> allOres) {
     }
 
-    static Tags register(ModContext context) {
+    static Tags register(ModContext context, ExpandedTables tables) {
         RegistryKey<BlockEntityType> chestType = context.registries().register(
                 Registries.BLOCK_ENTITY_TYPE, id("chest"),
                 new BlockEntityType(new BlockEntitySettings(false, 27)));
@@ -75,53 +75,38 @@ final class ExpandedBlocks {
         loot(context, "chest", "chest");
         loot(context, "furnace", "furnace");
 
-        String[][] ores = {
-                {"coal_ore", "coal"},
-                {"iron_ore", "raw_iron"},
-                {"copper_ore", "raw_copper"},
-                {"gold_ore", "raw_gold"},
-                {"diamond_ore", "diamond"},
-                {"redstone_ore", "redstone"},
-                {"lapis_ore", "lapis_lazuli"}
-        };
         List<RegistryKey<Block>> stoneOres = new ArrayList<>();
         List<RegistryKey<Block>> deepslateOres = new ArrayList<>();
         List<RegistryKey<Block>> allOres = new ArrayList<>();
-        for (String[] ore : ores) {
-            String stonePath = ore[0];
-            String deepslatePath = "deepslate_" + ore[0];
+        for (ExpandedTables.OreRow ore : tables.ores()) {
+            String stonePath = ore.stoneOre();
+            String deepslatePath = ore.deepslateOre();
             RegistryKey<Block> stoneOre = block(context, stonePath, BlockSettings.builder()
-                    .hardness(3.0f).requiredTool(ToolClass.PICKAXE)
+                    .hardness(ore.stoneHardness()).requiredTool(ore.tool())
                     .lootTable(id("blocks/" + stonePath)).build());
             RegistryKey<Block> deepslateOre = block(context, deepslatePath, BlockSettings.builder()
-                    .hardness(4.5f).requiredTool(ToolClass.PICKAXE)
+                    .hardness(ore.deepslateHardness()).requiredTool(ore.tool())
                     .lootTable(id("blocks/" + deepslatePath)).build());
             blockItem(context, stonePath, stoneOre);
             blockItem(context, deepslatePath, deepslateOre);
-            loot(context, stonePath, ore[1]);
-            loot(context, deepslatePath, ore[1]);
+            loot(context, stonePath, ore.dropItem());
+            loot(context, deepslatePath, ore.dropItem());
             stoneOres.add(stoneOre);
             deepslateOres.add(deepslateOre);
             allOres.add(stoneOre);
             allOres.add(deepslateOre);
         }
 
-        item(context, "coal", ItemSettings.builder().fuelTicks(1600).build());
-        item(context, "charcoal", ItemSettings.builder().fuelTicks(1600).build());
-        item(context, "raw_iron", ItemSettings.builder().build());
-        item(context, "raw_copper", ItemSettings.builder().build());
-        item(context, "raw_gold", ItemSettings.builder().build());
-        item(context, "iron_ingot", ItemSettings.builder().build());
-        item(context, "copper_ingot", ItemSettings.builder().build());
-        item(context, "gold_ingot", ItemSettings.builder().build());
-        item(context, "diamond", ItemSettings.builder().build());
-        item(context, "redstone", ItemSettings.builder().build());
-        item(context, "lapis_lazuli", ItemSettings.builder().build());
-
-        item(context, "apple", ItemSettings.builder().food(4, 2.4f, 32).build());
-        item(context, "bread", ItemSettings.builder().food(5, 6.0f, 32).build());
-        item(context, "beef", ItemSettings.builder().food(3, 1.8f, 32).build());
-        item(context, "cooked_beef", ItemSettings.builder().food(8, 12.8f, 32).build());
+        for (ExpandedTables.ItemRow row : tables.items()) {
+            ItemSettings.Builder builder = ItemSettings.builder();
+            if (row.fuelTicks() > 0) {
+                builder.fuelTicks(row.fuelTicks());
+            }
+            if (row.nutrition() > 0) {
+                builder.food(row.nutrition(), row.saturation(), row.useDurationTicks());
+            }
+            item(context, row.path(), builder.build());
+        }
 
         return new Tags(List.copyOf(stoneOres), List.copyOf(deepslateOres), List.copyOf(allOres));
     }

@@ -1,0 +1,5 @@
+# 食物烹饪配方：配方路径、原料、成品与耗时刻。
+baked_potato	potato	baked_potato	200
+cooked_porkchop	porkchop	cooked_porkchop	200
+cooked_chicken	chicken	cooked_chicken	200
+cooked_cod	cod	cooked_cod	200

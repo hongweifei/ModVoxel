@@ -1,0 +1,23 @@
+# Deep Freeze 模板配方：路径、模板种类、原料、成品与产出数量。
+packed_ice_bricks	shapeless_2x2	packed_ice	packed_ice_bricks	4
+packed_ice_brick_slab	slab	packed_ice_bricks	packed_ice_brick_slab	6
+packed_ice_brick_stairs	stairs	packed_ice_bricks	packed_ice_brick_stairs	4
+packed_ice_brick_wall	wall	packed_ice_bricks	packed_ice_brick_wall	6
+chiseled_packed_ice	vertical_2	packed_ice_brick_slab	chiseled_packed_ice	1
+snow_bricks	shapeless_2x2	snow_block	snow_bricks	4
+snow_brick_slab	slab	snow_bricks	snow_brick_slab	6
+snow_brick_stairs	stairs	snow_bricks	snow_brick_stairs	4
+snow_brick_wall	wall	snow_bricks	snow_brick_wall	6
+polished_calcite	shapeless_2x2	calcite	polished_calcite	4
+polished_calcite_slab	slab	polished_calcite	polished_calcite_slab	6
+polished_calcite_stairs	stairs	polished_calcite	polished_calcite_stairs	4
+polished_calcite_wall	wall	polished_calcite	polished_calcite_wall	6
+polished_calcite_bricks	shapeless_2x2	polished_calcite	polished_calcite_bricks	4
+polished_calcite_brick_slab	slab	polished_calcite_bricks	polished_calcite_brick_slab	6
+polished_calcite_brick_stairs	stairs	polished_calcite_bricks	polished_calcite_brick_stairs	4
+polished_calcite_brick_wall	wall	polished_calcite_bricks	polished_calcite_brick_wall	6
+calcite_pillar	vertical_2	calcite	calcite_pillar	2
+calcite_slab	slab	calcite	calcite_slab	6
+calcite_stairs	stairs	calcite	calcite_stairs	4
+calcite_wall	wall	calcite	calcite_wall	6
+chiseled_soulshale	vertical_2	soulshale	chiseled_soulshale	1

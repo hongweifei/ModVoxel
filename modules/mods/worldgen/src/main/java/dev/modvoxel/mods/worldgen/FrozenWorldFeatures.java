@@ -14,6 +14,7 @@ import dev.modvoxel.api.registry.Registries;
 import dev.modvoxel.api.registry.Registry;
 import dev.modvoxel.api.registry.RegistryKey;
 import dev.modvoxel.api.registry.TagKey;
+import dev.modvoxel.mods.kit.ResourceTsv;
 import dev.modvoxel.engine.action.BlockPlaceEvent;
 import dev.modvoxel.engine.block.BlockScheduledTickEvent;
 import dev.modvoxel.engine.block.BlockStateChangeFastEvent;
@@ -24,7 +25,9 @@ import dev.modvoxel.engine.world.World;
 import dev.modvoxel.engine.worldgen.ChunkGeneratedEvent;
 import dev.modvoxel.mods.kit.ContentIds;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -61,6 +64,10 @@ final class FrozenWorldFeatures {
     private static final TagKey<EntityType> TAG_DOES_NOT_BREAK_BRITTLE_ICE =
             ContentIds.entityTag("does_not_break_brittle_ice");
 
+    private record OrePair(String stoneOre, String deepslateOre) {
+    }
+
+    private final List<OrePair> orePairs;
     private final Set<BlockPos> pendingCracks = new HashSet<>();
     private Block icicleBlock;
     private Block brittleIceBlock;
@@ -72,11 +79,12 @@ final class FrozenWorldFeatures {
     private BlockState[] deepslateOreStates;
     private Biome desertBiome;
 
-    private FrozenWorldFeatures() {
+    private FrozenWorldFeatures(List<OrePair> orePairs) {
+        this.orePairs = List.copyOf(orePairs);
     }
 
     static void registerEvents(ModContext context) {
-        FrozenWorldFeatures features = new FrozenWorldFeatures();
+        FrozenWorldFeatures features = new FrozenWorldFeatures(loadOres(context));
         context.events().subscribe(ChunkGeneratedEvent.class,
                 event -> features.generateChunkFeatures(event.world(), event.chunk()));
         context.events().subscribe(BlockPlaceEvent.class,
@@ -105,15 +113,6 @@ final class FrozenWorldFeatures {
 
     // ------------------------------------------------------------------ 冰洞穴
 
-    private static final String[] STONE_ORE_PATHS = {
-            "coal_ore", "iron_ore", "copper_ore", "gold_ore", "diamond_ore", "redstone_ore", "lapis_ore",
-            "emerald_ore"
-    };
-    private static final String[] DEEPSLATE_ORE_PATHS = {
-            "deepslate_coal_ore", "deepslate_iron_ore", "deepslate_copper_ore", "deepslate_gold_ore",
-            "deepslate_diamond_ore", "deepslate_redstone_ore", "deepslate_lapis_ore",
-            "deepslate_emerald_ore"
-    };
     private static final int[][] ORE_VEIN_OFFSETS = {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {1, 1, 0}};
     private static final int[][] ICE_CAVE_ORE_OFFSETS = {{0, 0, 0}, {1, 0, 0}, {0, -1, 0}, {0, 0, 1}};
 
@@ -130,8 +129,8 @@ final class FrozenWorldFeatures {
         Registry<Block> blocks = world.registries().registry(Registries.BLOCK);
         cactusState = resolveState(world, blocks, "cactus");
         stoneState = resolveState(world, blocks, "stone");
-        stoneOreStates = resolveStates(world, blocks, STONE_ORE_PATHS);
-        deepslateOreStates = resolveStates(world, blocks, DEEPSLATE_ORE_PATHS);
+        stoneOreStates = resolveOreStates(world, blocks, false);
+        deepslateOreStates = resolveOreStates(world, blocks, true);
         ResourceLocation desertId = ContentIds.locateBiome(world.registries(), "desert");
         desertBiome = desertId == null
                 ? null
@@ -148,10 +147,33 @@ final class FrozenWorldFeatures {
         return block == null ? null : block.defaultState();
     }
 
-    private static BlockState[] resolveStates(World world, Registry<Block> blocks, String[] paths) {
-        BlockState[] states = new BlockState[paths.length];
-        for (int index = 0; index < paths.length; index++) {
-            states[index] = resolveState(world, blocks, paths[index]);
+    private static List<OrePair> loadOres(ModContext context) {
+        ResourceLocation resource = ResourceLocation.of(context.modId(), "data/ores.tsv");
+        List<OrePair> pairs = new ArrayList<>();
+        for (ResourceTsv.Row row : ResourceTsv.load(context.resources(), resource, 2)) {
+            String stone = validatePath(context.modId(), resource, row, row.column(0));
+            String deepslate = validatePath(context.modId(), resource, row, row.column(1));
+            pairs.add(new OrePair(stone, deepslate));
+        }
+        return List.copyOf(pairs);
+    }
+
+    private static String validatePath(String namespace, ResourceLocation resource,
+                                       ResourceTsv.Row row, String value) {
+        try {
+            ResourceLocation.of(namespace, value);
+        } catch (IllegalArgumentException failure) {
+            throw ResourceTsv.invalid(resource, row.lineNumber(),
+                    "invalid ore path '" + value + "': " + failure.getMessage());
+        }
+        return value;
+    }
+
+    private BlockState[] resolveOreStates(World world, Registry<Block> blocks, boolean deepslate) {
+        BlockState[] states = new BlockState[orePairs.size()];
+        for (int index = 0; index < orePairs.size(); index++) {
+            OrePair pair = orePairs.get(index);
+            states[index] = resolveState(world, blocks, deepslate ? pair.deepslateOre() : pair.stoneOre());
         }
         return states;
     }
@@ -349,14 +371,14 @@ final class FrozenWorldFeatures {
         if (stone == null) {
             return;
         }
-        for (int index = 0; index < STONE_ORE_PATHS.length; index++) {
+        for (int index = 0; index < orePairs.size(); index++) {
             int worldY = STONE_ORE_MIN_Y + random.nextInt(STONE_ORE_SPAN);
             BlockState ore = stoneOreStates[index];
             if (ore != null) {
                 placeOreVein(chunk, dimension, random, stone, ore, worldY);
             }
         }
-        for (int index = 0; index < DEEPSLATE_ORE_PATHS.length; index++) {
+        for (int index = 0; index < orePairs.size(); index++) {
             int worldY = DEEPSLATE_ORE_MIN_Y + random.nextInt(DEEPSLATE_ORE_SPAN);
             BlockState ore = deepslateOreStates[index];
             if (ore != null) {

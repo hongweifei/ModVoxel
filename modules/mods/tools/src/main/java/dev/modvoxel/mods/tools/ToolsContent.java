@@ -25,12 +25,13 @@ final class ToolsContent {
     }
 
     static void register(ContentCatalog catalog) {
+        ToolsTables tables = ToolsTables.load(catalog.context().resources());
         ToolsTags.reset();
-        ToolsFoodContent.registerFoodItems(catalog);
+        ToolsFoodContent.registerFoodItems(catalog, tables);
         ToolsPlantContent.registerCrops(catalog);
-        ToolsPlantContent.registerPlants(catalog);
+        ToolsPlantContent.registerPlants(catalog, tables);
         ToolsStationContent.registerStations(catalog);
-        ToolsEquipmentContent.registerToolsAndArmor(catalog);
+        ToolsEquipmentContent.registerToolsAndArmor(catalog, tables);
         ToolsTags.bindTags(catalog);
     }
 }

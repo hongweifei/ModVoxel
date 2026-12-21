@@ -30,23 +30,13 @@ final class StoneDeepslateContent {
     private StoneDeepslateContent() {
     }
 
-    static void registerDeepslate(ContentCatalog catalog) {
+    static void registerDeepslate(ContentCatalog catalog, StoneTables tables) {
         float hardness = 3.0f;
-        String[][] families = {
-                {"cobbled_deepslate", "cobbled_deepslate_slab", "cobbled_deepslate_stairs",
-                        "cobbled_deepslate_wall"},
-                {"polished_deepslate", "polished_deepslate_slab", "polished_deepslate_stairs",
-                        "polished_deepslate_wall"},
-                {"deepslate_bricks", "deepslate_brick_slab", "deepslate_brick_stairs",
-                        "deepslate_brick_wall"},
-                {"deepslate_tiles", "deepslate_tile_slab", "deepslate_tile_stairs",
-                        "deepslate_tile_wall"}
-        };
-        for (String[] family : families) {
-            String base = family[0];
-            String slab = family[1];
-            String stairs = family[2];
-            String wall = family[3];
+        for (StoneTables.DeepslateFamilyRow family : tables.deepslateFamilies()) {
+            String base = family.base();
+            String slab = family.slab();
+            String stairs = family.stairs();
+            String wall = family.wall();
             registerSimpleBlock(catalog, base, hardness + 0.5f, ToolClass.PICKAXE, base);
             registerSimpleBlock(catalog, slab, hardness + 0.5f, ToolClass.PICKAXE, slab);
             registerSimpleBlock(catalog, stairs, hardness + 0.5f, ToolClass.PICKAXE, stairs);

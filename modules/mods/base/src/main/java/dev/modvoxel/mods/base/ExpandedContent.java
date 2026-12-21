@@ -20,8 +20,9 @@ final class ExpandedContent {
     }
 
     static void register(ModContext context) {
-        ExpandedBlocks.Tags blocks = ExpandedBlocks.register(context);
-        ExpandedEquipment.register(context);
-        ExpandedWorld.register(context, blocks);
+        ExpandedTables tables = ExpandedTables.load(context.resources());
+        ExpandedBlocks.Tags blocks = ExpandedBlocks.register(context, tables);
+        ExpandedEquipment.register(context, tables);
+        ExpandedWorld.register(context, blocks, tables);
     }
 }

@@ -1,5 +1,7 @@
 package dev.modvoxel.mods.copper;
 
+import dev.modvoxel.api.ResourceLocation;
+import dev.modvoxel.api.content.BlockSettings;
 import dev.modvoxel.api.content.ItemIngredient;
 import dev.modvoxel.api.content.ShapedRecipe;
 import dev.modvoxel.api.content.ShapelessRecipe;
@@ -7,6 +9,7 @@ import dev.modvoxel.api.content.ToolClass;
 import dev.modvoxel.mods.kit.BaseBlockShapes;
 import dev.modvoxel.mods.kit.ContentCatalog;
 import dev.modvoxel.mods.kit.ContentIds;
+import dev.modvoxel.mods.kit.ResourceTsv;
 import dev.modvoxel.mods.kit.Shapes;
 
 import java.util.ArrayList;
@@ -18,8 +21,11 @@ import java.util.Map;
  */
 final class CopperContent {
 
-    private static final String[] STAGE_PREFIX = {"", "exposed_", "weathered_", "oxidized_"};
-    private static final String[] WAXED_PREFIX = {"waxed_", "waxed_exposed_", "waxed_weathered_", "waxed_oxidized_"};
+    private record Stage(String plain, String waxed) {
+    }
+
+    private record BlockKind(String suffix, String shape) {
+    }
 
     private static final List<String> ALL_COPPER_BLOCKS = new ArrayList<>();
 
@@ -28,67 +34,149 @@ final class CopperContent {
 
     static void register(ContentCatalog catalog) {
         ALL_COPPER_BLOCKS.clear();
+        List<Stage> stages = loadStages(catalog);
+        List<BlockKind> blockKinds = loadBlockKinds(catalog);
+        List<String> waxedSuffixes = loadWaxedSuffixes(catalog);
         catalog.ensureItem("honeycomb", null);
         catalog.ensureItem("copper_nugget", null);
         // 基础铜锭方块及其装饰性切割。
-        registerStage(catalog, 0, false);
-        registerRecipesForStage(catalog, 0, false);
+        registerStage(catalog, 0, false, stages, blockKinds);
+        registerRecipesForStage(catalog, 0, false, stages);
         registerBaseCopperRecipes(catalog);
-        for (int stage = 1; stage < STAGE_PREFIX.length; stage++) {
-            registerStage(catalog, stage, false);
-            registerRecipesForStage(catalog, stage, false);
+        for (int stage = 1; stage < stages.size(); stage++) {
+            registerStage(catalog, stage, false, stages, blockKinds);
+            registerRecipesForStage(catalog, stage, false, stages);
         }
-        for (int stage = 0; stage < WAXED_PREFIX.length; stage++) {
-            registerStage(catalog, stage, true);
-            registerWaxedRecipes(catalog, stage);
+        for (int stage = 0; stage < stages.size(); stage++) {
+            registerStage(catalog, stage, true, stages, blockKinds);
+            registerWaxedRecipes(catalog, stage, stages, waxedSuffixes);
         }
         bindTags(catalog);
     }
 
-    private static String prefix(int stage, boolean waxed) {
-        return waxed ? WAXED_PREFIX[stage] : STAGE_PREFIX[stage];
-    }
-
-    private static String baseBlockName(int stage, boolean waxed) {
-        String prefix = prefix(stage, waxed);
-        if (waxed && stage == 0) {
-            return "waxed_copper_block";
+    private static List<Stage> loadStages(ContentCatalog catalog) {
+        ResourceLocation location = ResourceLocation.of(catalog.namespace(), "data/oxidation_stages.tsv");
+        List<ResourceTsv.Row> rows = ResourceTsv.load(catalog.context().resources(), location, 3);
+        List<Stage> stages = new ArrayList<>(rows.size());
+        for (int index = 0; index < rows.size(); index++) {
+            ResourceTsv.Row row = rows.get(index);
+            int declared;
+            try {
+                declared = Integer.parseInt(row.key());
+            } catch (NumberFormatException failure) {
+                throw ResourceTsv.invalid(location, row.lineNumber(), "ordinal must be an integer");
+            }
+            if (declared != index) {
+                throw ResourceTsv.invalid(location, row.lineNumber(),
+                        "expected ordinal " + index + ", got " + declared);
+            }
+            String plain = prefixValue(location, row, row.column(1), "plain_prefix");
+            String waxed = prefixValue(location, row, row.column(2), "waxed_prefix");
+            if (waxed.isEmpty()) {
+                throw ResourceTsv.invalid(location, row.lineNumber(), "waxed_prefix must not be empty");
+            }
+            stages.add(new Stage(plain, waxed));
         }
-        return prefix + "copper";
+        return List.copyOf(stages);
     }
 
-    private static String typeName(int stage, boolean waxed, String suffix) {
-        return prefix(stage, waxed) + suffix;
+    private static List<BlockKind> loadBlockKinds(ContentCatalog catalog) {
+        ResourceLocation location = ResourceLocation.of(catalog.namespace(), "data/block_kinds.tsv");
+        List<ResourceTsv.Row> rows = ResourceTsv.load(catalog.context().resources(), location, 2);
+        List<BlockKind> kinds = new ArrayList<>(rows.size());
+        for (ResourceTsv.Row row : rows) {
+            String suffix = row.column(0);
+            if (!suffix.matches("[a-z][a-z0-9_]*")) {
+                throw ResourceTsv.invalid(location, row.lineNumber(), "invalid suffix '" + suffix + "'");
+            }
+            String shape = row.column(1);
+            if (!switch (shape) {
+                case "full", "slab", "stairs", "bulb", "door", "trapdoor", "chain", "pane", "rod" -> true;
+                default -> false;
+            }) {
+                throw ResourceTsv.invalid(location, row.lineNumber(), "unknown shape '" + shape + "'");
+            }
+            kinds.add(new BlockKind(suffix, shape));
+        }
+        return List.copyOf(kinds);
     }
 
-    private static void registerStage(ContentCatalog catalog, int stage, boolean waxed) {
-        String p = prefix(stage, waxed);
+    private static List<String> loadWaxedSuffixes(ContentCatalog catalog) {
+        ResourceLocation location = ResourceLocation.of(catalog.namespace(), "data/waxed_suffixes.tsv");
+        List<ResourceTsv.Row> rows = ResourceTsv.load(catalog.context().resources(), location, 2);
+        List<String> suffixes = new ArrayList<>(rows.size());
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (int index = 0; index < rows.size(); index++) {
+            ResourceTsv.Row row = rows.get(index);
+            int declared;
+            try {
+                declared = Integer.parseInt(row.key());
+            } catch (NumberFormatException failure) {
+                throw ResourceTsv.invalid(location, row.lineNumber(), "ordinal must be an integer");
+            }
+            if (declared != index) {
+                throw ResourceTsv.invalid(location, row.lineNumber(),
+                        "expected ordinal " + index + ", got " + declared);
+            }
+            String suffix = row.column(1);
+            if (!suffix.matches("[a-z0-9_]+")) {
+                throw ResourceTsv.invalid(location, row.lineNumber(), "invalid suffix '" + suffix + "'");
+            }
+            if (!seen.add(suffix)) {
+                throw ResourceTsv.invalid(location, row.lineNumber(), "duplicate suffix '" + suffix + "'");
+            }
+            suffixes.add(suffix);
+        }
+        return List.copyOf(suffixes);
+    }
+
+    private static String prefixValue(
+            ResourceLocation location, ResourceTsv.Row row, String value, String column) {
+        if (value.equals("-")) {
+            return "";
+        }
+        if (!value.matches("[a-z0-9_]+")) {
+            throw ResourceTsv.invalid(location, row.lineNumber(),
+                    "column '" + column + "' has invalid prefix '" + value + "'");
+        }
+        return value;
+    }
+
+    private static String prefix(List<Stage> stages, int stage, boolean waxed) {
+        Stage value = stages.get(stage);
+        return waxed ? value.waxed() : value.plain();
+    }
+
+    private static void registerStage(ContentCatalog catalog, int stage, boolean waxed,
+                                      List<Stage> stages, List<BlockKind> blockKinds) {
+        String p = prefix(stages, stage, waxed);
         float hardness = 3.0f;
         ToolClass pickaxe = ToolClass.PICKAXE;
         String base = waxed && stage == 0 ? "waxed_copper_block" : (stage == 0 ? "copper_block" : p + "copper");
         registerCopperBlock(catalog, base, () -> Shapes.full(hardness, pickaxe), base);
-        String cut = p + "cut_copper";
-        registerCopperBlock(catalog, cut, () -> Shapes.full(hardness, pickaxe), cut);
-        String slab = cut + "_slab";
-        registerCopperBlock(catalog, slab, () -> Shapes.slab(hardness, pickaxe), slab);
-        String stairs = cut + "_stairs";
-        registerCopperBlock(catalog, stairs, () -> Shapes.stairs(hardness, pickaxe), stairs);
-        String chiseled = p + "chiseled_copper";
-        registerCopperBlock(catalog, chiseled, () -> Shapes.full(hardness, pickaxe), chiseled);
-        String grate = p + "copper_grate";
-        registerCopperBlock(catalog, grate, () -> Shapes.full(hardness, pickaxe), grate);
-        String bulb = p + "copper_bulb";
-        registerCopperBlock(catalog, bulb, () -> Shapes.bulb(hardness, pickaxe), bulb);
-        String door = p + "copper_door";
-        registerCopperBlock(catalog, door, () -> Shapes.door(3.0f, pickaxe), door);
-        String trapdoor = p + "copper_trapdoor";
-        registerCopperBlock(catalog, trapdoor, () -> Shapes.trapdoor(3.0f, pickaxe), trapdoor);
-        String chain = p + "copper_chain";
-        registerCopperBlock(catalog, chain, () -> Shapes.copperChain(hardness, pickaxe), chain);
-        String bars = p + "copper_bars";
-        registerCopperBlock(catalog, bars, () -> Shapes.pane(hardness, pickaxe), bars);
-        String lightning = p + "lightning_rod";
-        registerCopperBlock(catalog, lightning, () -> Shapes.lightningRod(hardness, pickaxe), lightning);
+        for (BlockKind kind : blockKinds) {
+            String path = p + kind.suffix();
+            registerCopperBlock(catalog, path, shape(kind.shape(), hardness, pickaxe), path);
+        }
+    }
+
+    private static ContentCatalog.BlockSettingsBuilder shape(String shape, float hardness, ToolClass tool) {
+        return () -> copperShape(shape, hardness, tool);
+    }
+
+    private static BlockSettings.Builder copperShape(String shape, float hardness, ToolClass tool) {
+        return switch (shape) {
+            case "full" -> Shapes.full(hardness, tool);
+            case "slab" -> Shapes.slab(hardness, tool);
+            case "stairs" -> Shapes.stairs(hardness, tool);
+            case "bulb" -> Shapes.bulb(hardness, tool);
+            case "door" -> Shapes.door(3.0f, tool);
+            case "trapdoor" -> Shapes.trapdoor(3.0f, tool);
+            case "chain" -> Shapes.copperChain(hardness, tool);
+            case "pane" -> Shapes.pane(hardness, tool);
+            case "rod" -> Shapes.lightningRod(hardness, tool);
+            default -> throw new IllegalStateException("Unknown copper block shape '" + shape + "'");
+        };
     }
 
     private static void registerCopperBlock(
@@ -120,8 +208,8 @@ final class CopperContent {
                 catalog.id("copper_nugget"), 9));
     }
 
-    private static void registerRecipesForStage(ContentCatalog catalog, int stage, boolean waxed) {
-        String p = prefix(stage, waxed);
+    private static void registerRecipesForStage(ContentCatalog catalog, int stage, boolean waxed, List<Stage> stages) {
+        String p = prefix(stages, stage, waxed);
         String base = waxed && stage == 0 ? "waxed_copper_block" : (stage == 0 ? "copper_block" : p + "copper");
         if (!catalog.hasItem(base)) {
             return;
@@ -198,11 +286,11 @@ final class CopperContent {
         }
     }
 
-    private static void registerWaxedRecipes(ContentCatalog catalog, int stage) {
-        String wax = WAXED_PREFIX[stage];
-        String plain = STAGE_PREFIX[stage];
-        String[] suffixes = {"copper_grate", "copper_bulb", "copper_door", "copper_trapdoor",
-                "copper_chain", "copper_bars", "lightning_rod"};
+    private static void registerWaxedRecipes(ContentCatalog catalog, int stage, List<Stage> stages,
+                                             List<String> suffixes) {
+        Stage current = stages.get(stage);
+        String wax = current.waxed();
+        String plain = current.plain();
         String plainBase = stage == 0 ? "copper_block" : plain + "copper";
         String waxBase = stage == 0 ? "waxed_copper_block" : wax + "copper";
         waxRecipe(catalog, waxBase, plainBase);

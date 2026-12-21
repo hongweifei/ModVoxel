@@ -1,5 +1,7 @@
 package dev.modvoxel.mods.color;
 
+import dev.modvoxel.api.ResourceLocation;
+import dev.modvoxel.api.content.BlockSettings;
 import dev.modvoxel.api.content.CookingMethod;
 import dev.modvoxel.api.content.CookingRecipe;
 import dev.modvoxel.api.content.Ingredient;
@@ -11,6 +13,7 @@ import dev.modvoxel.api.content.ToolClass;
 import dev.modvoxel.mods.kit.BaseBlockShapes;
 import dev.modvoxel.mods.kit.ContentCatalog;
 import dev.modvoxel.mods.kit.ContentIds;
+import dev.modvoxel.mods.kit.ResourceTsv;
 import dev.modvoxel.mods.kit.Shapes;
 
 import java.util.ArrayList;
@@ -23,9 +26,10 @@ import java.util.Map;
  */
 final class ColorContent {
 
-    static final List<String> COLORS = List.of(
-            "white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray",
-            "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black");
+    private record ColorBlockRow(String key, String suffix, String shape, float hardness,
+                                 ToolClass tool, ResourceLocation blockEntity, int maxStack,
+                                 String wallOf, List<String> blockTags, List<String> itemTags) {
+    }
 
     private static final Map<String, List<String>> BLOCK_TAGS = new LinkedHashMap<>();
     private static final Map<String, List<String>> ITEM_TAGS = new LinkedHashMap<>();
@@ -38,21 +42,180 @@ final class ColorContent {
         BLOCK_TAGS.clear();
         ITEM_TAGS.clear();
         ALL_DYES.clear();
-        for (String tag : List.of("wool", "wool_carpets", "carpets", "concrete", "concrete_powders",
-                "concrete_slabs", "concrete_stairs", "terracotta", "glazed_terracotta", "candles",
-                "banners", "beds", "shulker_boxes", "wool_slabs", "wool_stairs", "impermeable")) {
+        for (String tag : loadTagNames(catalog)) {
             BLOCK_TAGS.put(tag, new ArrayList<>());
-        }
-        for (String tag : List.of("wool", "wool_carpets", "carpets", "concrete", "concrete_powders",
-                "concrete_slabs", "concrete_stairs", "terracotta", "glazed_terracotta", "candles",
-                "banners", "beds", "shulker_boxes", "wool_slabs", "wool_stairs", "impermeable")) {
             ITEM_TAGS.put(tag, new ArrayList<>());
         }
         ensureBaseMaterials(catalog);
-        for (String color : COLORS) {
-            registerColor(catalog, color);
+        List<ColorBlockRow> colorBlocks = loadColorBlocks(catalog);
+        for (String color : loadColors(catalog)) {
+            registerColor(catalog, color, colorBlocks);
         }
         bindTags(catalog);
+    }
+
+    private static List<ColorBlockRow> loadColorBlocks(ContentCatalog catalog) {
+        ResourceLocation location = ResourceLocation.of(catalog.namespace(), "data/color_blocks.tsv");
+        List<ResourceTsv.Row> rows = ResourceTsv.load(catalog.context().resources(), location, 10);
+        List<ColorBlockRow> blocks = new ArrayList<>(rows.size());
+        java.util.Set<String> shapes = java.util.Set.of("full", "carpet", "transparent_full",
+                "pane", "candle", "banner", "wall_banner", "bed", "slab", "stairs");
+        for (ResourceTsv.Row row : rows) {
+            String key = row.column(0);
+            String suffix = row.column(1);
+            String shape = row.column(2);
+            if (!shapes.contains(shape)) {
+                throw ResourceTsv.invalid(location, row.lineNumber(), "unknown shape '" + shape + "'");
+            }
+            float hardness = parseFloat(location, row, row.column(3), "hardness");
+            if (!Float.isFinite(hardness) || hardness < 0.0f) {
+                throw ResourceTsv.invalid(location, row.lineNumber(),
+                        "hardness must be finite and non-negative, got " + row.column(3));
+            }
+            ToolClass tool = parseTool(location, row, row.column(4));
+            ResourceLocation blockEntity = row.column(5).equals("-")
+                    ? null : parseLocation(location, row, row.column(5));
+            int maxStack = row.column(6).equals("-") ? 0 : parseInt(location, row, row.column(6), "max_stack");
+            if (row.column(6).equals("-") == false && maxStack != 1) {
+                throw ResourceTsv.invalid(location, row.lineNumber(),
+                        "max_stack must be 1 or -");
+            }
+            String wallOf = row.column(7).equals("-") ? null : row.column(7);
+            List<String> blockTags = parseTags(location, row, row.column(8), key);
+            List<String> itemTags = parseTags(location, row, row.column(9), key);
+            if (!suffix.startsWith("_") || suffix.length() < 2) {
+                throw ResourceTsv.invalid(location, row.lineNumber(),
+                        "suffix must start with '_' and have content, got '" + suffix + "'");
+            }
+            blocks.add(new ColorBlockRow(key, suffix, shape, hardness, tool, blockEntity, maxStack,
+                    wallOf, blockTags, itemTags));
+        }
+        return List.copyOf(blocks);
+    }
+
+    private static List<String> parseTags(ResourceLocation location, ResourceTsv.Row row,
+                                          String field, String key) {
+        if (field.equals("-")) {
+            return List.of();
+        }
+        List<String> tags = new ArrayList<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (String tag : field.split("\\|", -1)) {
+            if (tag.isBlank()) {
+                throw ResourceTsv.invalid(location, row.lineNumber(),
+                        "empty tag in row '" + key + "'");
+            }
+            if (!seen.add(tag)) {
+                throw ResourceTsv.invalid(location, row.lineNumber(),
+                        "duplicate tag '" + tag + "' for '" + key + "'");
+            }
+            tags.add(tag);
+        }
+        return List.copyOf(tags);
+    }
+
+    private static float parseFloat(ResourceLocation location, ResourceTsv.Row row,
+                                    String value, String column) {
+        try {
+            return Float.parseFloat(value);
+        } catch (NumberFormatException failure) {
+            throw ResourceTsv.invalid(location, row.lineNumber(),
+                    "invalid number column '" + column + "': '" + value + "'");
+        }
+    }
+
+    private static int parseInt(ResourceLocation location, ResourceTsv.Row row,
+                                String value, String column) {
+        try {
+            return Integer.parseInt(value);
+        } catch (NumberFormatException failure) {
+            throw ResourceTsv.invalid(location, row.lineNumber(),
+                    "invalid integer column '" + column + "': '" + value + "'");
+        }
+    }
+
+    private static ToolClass parseTool(ResourceLocation location, ResourceTsv.Row row, String value) {
+        if (value.equals("-")) {
+            return null;
+        }
+        try {
+            return ToolClass.valueOf(value);
+        } catch (IllegalArgumentException failure) {
+            throw ResourceTsv.invalid(location, row.lineNumber(), "unknown tool '" + value + "'");
+        }
+    }
+
+    private static ResourceLocation parseLocation(ResourceLocation location, ResourceTsv.Row row, String value) {
+        try {
+            return ResourceLocation.parse(value);
+        } catch (IllegalArgumentException failure) {
+            throw ResourceTsv.invalid(location, row.lineNumber(),
+                    "invalid resource location '" + value + "': " + failure.getMessage());
+        }
+    }
+
+    private static List<String> loadTagNames(ContentCatalog catalog) {
+        ResourceLocation location = ResourceLocation.of(catalog.namespace(), "data/tag_names.tsv");
+        List<ResourceTsv.Row> rows = ResourceTsv.load(catalog.context().resources(), location, 2);
+        List<String> tags = new ArrayList<>(rows.size());
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (int index = 0; index < rows.size(); index++) {
+            ResourceTsv.Row row = rows.get(index);
+            int declared;
+            try {
+                declared = Integer.parseInt(row.key());
+            } catch (NumberFormatException failure) {
+                throw ResourceTsv.invalid(location, row.lineNumber(), "ordinal must be an integer");
+            }
+            if (declared != index) {
+                throw ResourceTsv.invalid(location, row.lineNumber(),
+                        "expected ordinal " + index + ", got " + declared);
+            }
+            String tag = row.column(1);
+            try {
+                ResourceLocation.of(catalog.namespace(), tag);
+            } catch (IllegalArgumentException failure) {
+                throw ResourceTsv.invalid(location, row.lineNumber(),
+                        "invalid tag path '" + tag + "': " + failure.getMessage());
+            }
+            if (!seen.add(tag)) {
+                throw ResourceTsv.invalid(location, row.lineNumber(), "duplicate tag '" + tag + "'");
+            }
+            tags.add(tag);
+        }
+        return List.copyOf(tags);
+    }
+
+    private static List<String> loadColors(ContentCatalog catalog) {
+        ResourceLocation location = ResourceLocation.of(catalog.namespace(), "data/colors.tsv");
+        List<ResourceTsv.Row> rows = ResourceTsv.load(catalog.context().resources(), location, 2);
+        List<String> colors = new ArrayList<>(rows.size());
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (int index = 0; index < rows.size(); index++) {
+            ResourceTsv.Row row = rows.get(index);
+            int declared;
+            try {
+                declared = Integer.parseInt(row.key());
+            } catch (NumberFormatException failure) {
+                throw ResourceTsv.invalid(location, row.lineNumber(), "ordinal must be an integer");
+            }
+            if (declared != index) {
+                throw ResourceTsv.invalid(location, row.lineNumber(),
+                        "expected ordinal " + index + ", got " + declared);
+            }
+            String color = row.column(1);
+            try {
+                ResourceLocation.of(catalog.namespace(), color);
+            } catch (IllegalArgumentException failure) {
+                throw ResourceTsv.invalid(location, row.lineNumber(),
+                        "invalid color path '" + color + "': " + failure.getMessage());
+            }
+            if (!seen.add(color)) {
+                throw ResourceTsv.invalid(location, row.lineNumber(), "duplicate color '" + color + "'");
+            }
+            colors.add(color);
+        }
+        return List.copyOf(colors);
     }
 
     private static void ensureBaseMaterials(ContentCatalog catalog) {
@@ -74,92 +237,68 @@ final class ColorContent {
                 catalog.id("shulker_box"), 1));
     }
 
-    private static void registerColor(ContentCatalog catalog, String color) {
+    private static void registerColor(ContentCatalog catalog, String color, List<ColorBlockRow> blocks) {
         catalog.ensureItem(color + "_dye", null);
         ALL_DYES.add(color + "_dye");
-
-        String wool = color + "_wool";
-        catalog.ensureBlock(wool, () -> Shapes.full(0.8f, null), null, wool, 1);
-        BLOCK_TAGS.get("wool").add(wool);
-        ITEM_TAGS.get("wool").add(wool);
-
-        String carpet = color + "_carpet";
-        catalog.ensureBlock(carpet, () -> Shapes.carpet(0.1f), null, carpet, 1);
-        BLOCK_TAGS.get("carpets").add(carpet);
-        BLOCK_TAGS.get("wool_carpets").add(carpet);
-        ITEM_TAGS.get("carpets").add(carpet);
-        ITEM_TAGS.get("wool_carpets").add(carpet);
-
-        String concrete = color + "_concrete";
-        catalog.ensureBlock(concrete, () -> Shapes.full(1.8f, ToolClass.PICKAXE), null, concrete, 1);
-        BLOCK_TAGS.get("concrete").add(concrete);
-        ITEM_TAGS.get("concrete").add(concrete);
-
-        String powder = color + "_concrete_powder";
-        catalog.ensureBlock(powder, () -> Shapes.full(0.5f, ToolClass.SHOVEL), null, powder, 1);
-        BLOCK_TAGS.get("concrete_powders").add(powder);
-        ITEM_TAGS.get("concrete_powders").add(powder);
-
-        String terracotta = color + "_terracotta";
-        catalog.ensureBlock(terracotta, () -> Shapes.full(1.25f, ToolClass.PICKAXE), null, terracotta, 1);
-        BLOCK_TAGS.get("terracotta").add(terracotta);
-        ITEM_TAGS.get("terracotta").add(terracotta);
-
-        String glazed = color + "_glazed_terracotta";
-        catalog.ensureBlock(glazed, () -> Shapes.full(1.4f, ToolClass.PICKAXE), null, glazed, 1);
-        BLOCK_TAGS.get("glazed_terracotta").add(glazed);
-        ITEM_TAGS.get("glazed_terracotta").add(glazed);
-
-        String glass = color + "_stained_glass";
-        catalog.ensureBlock(glass, () -> Shapes.transparentFull(0.3f, null), null, glass, 1);
-        String pane = color + "_stained_glass_pane";
-        catalog.ensureBlock(pane, () -> Shapes.pane(0.3f), null, pane, 1);
-
-        String candle = color + "_candle";
-        catalog.ensureBlock(candle, () -> Shapes.candle(0.1f), null, candle, 1);
-        BLOCK_TAGS.get("candles").add(candle);
-        ITEM_TAGS.get("candles").add(candle);
-
-        String banner = color + "_banner";
-        catalog.ensureBlock(banner, () -> Shapes.banner(0.1f), null, banner, 1);
-        String wallBanner = color + "_wall_banner";
-        catalog.ensureWallBlock(wallBanner, () -> Shapes.wallBanner(0.1f), banner);
-        BLOCK_TAGS.get("banners").add(banner);
-        BLOCK_TAGS.get("banners").add(wallBanner);
-        ITEM_TAGS.get("banners").add(banner);
-
-        String bed = color + "_bed";
-        catalog.ensureBlock(bed, () -> Shapes.bed(0.2f).blockEntityType(ContentIds.base("bed")),
-                builder -> builder.maxStackSize(1), bed, 1);
-        BLOCK_TAGS.get("beds").add(bed);
-        ITEM_TAGS.get("beds").add(bed);
-
-        String shulker = color + "_shulker_box";
-        catalog.ensureBlock(shulker, () -> Shapes.full(2.0f, null)
-                .blockEntityType(ContentIds.base("shulker_box")),
-                builder -> builder.maxStackSize(1), shulker, 1);
-        BLOCK_TAGS.get("shulker_boxes").add(shulker);
-        ITEM_TAGS.get("shulker_boxes").add(shulker);
-
-        String woolSlab = color + "_wool_slab";
-        String woolStairs = color + "_wool_stairs";
-        catalog.ensureBlock(woolSlab, () -> Shapes.slab(0.8f, null), null, woolSlab, 1);
-        catalog.ensureBlock(woolStairs, () -> Shapes.stairs(0.8f, null), null, woolStairs, 1);
-        BLOCK_TAGS.get("wool_slabs").add(woolSlab);
-        ITEM_TAGS.get("wool_slabs").add(woolSlab);
-        BLOCK_TAGS.get("wool_stairs").add(woolStairs);
-        ITEM_TAGS.get("wool_stairs").add(woolStairs);
-
-        String concreteSlab = color + "_concrete_slab";
-        String concreteStairs = color + "_concrete_stairs";
-        catalog.ensureBlock(concreteSlab, () -> Shapes.slab(1.8f, ToolClass.PICKAXE), null, concreteSlab, 1);
-        catalog.ensureBlock(concreteStairs, () -> Shapes.stairs(1.8f, ToolClass.PICKAXE), null, concreteStairs, 1);
-        BLOCK_TAGS.get("concrete_slabs").add(concreteSlab);
-        ITEM_TAGS.get("concrete_slabs").add(concreteSlab);
-        BLOCK_TAGS.get("concrete_stairs").add(concreteStairs);
-        ITEM_TAGS.get("concrete_stairs").add(concreteStairs);
-
+        for (ColorBlockRow row : blocks) {
+            registerColorBlock(catalog, color, row);
+        }
         registerRecipes(catalog, color);
+    }
+
+    private static void registerColorBlock(ContentCatalog catalog, String color, ColorBlockRow row) {
+        String path = color + row.suffix();
+        for (String tag : row.blockTags()) {
+            if (!BLOCK_TAGS.containsKey(tag)) {
+                throw new IllegalStateException("Unknown block tag '" + tag + "' in color_blocks.tsv row '"
+                        + row.key() + "'");
+            }
+        }
+        for (String tag : row.itemTags()) {
+            if (!ITEM_TAGS.containsKey(tag)) {
+                throw new IllegalStateException("Unknown item tag '" + tag + "' in color_blocks.tsv row '"
+                        + row.key() + "'");
+            }
+        }
+        if (row.maxStack() > 0 && row.itemTags().isEmpty() && row.wallOf() == null) {
+            throw new IllegalStateException("Item max stack without item row in color_blocks.tsv: " + row.key());
+        }
+        if (row.wallOf() != null) {
+            String drop = color + row.wallOf();
+            catalog.ensureWallBlock(path, () -> shapeFor(row, row.hardness()), drop);
+        } else {
+            java.util.function.Consumer<dev.modvoxel.api.content.ItemSettings.Builder> customizer =
+                    row.maxStack() > 0 ? builder -> builder.maxStackSize(row.maxStack()) : null;
+            catalog.ensureBlock(path, () -> shapeFor(row, row.hardness()), customizer, path, 1);
+        }
+        for (String tag : row.blockTags()) {
+            BLOCK_TAGS.get(tag).add(path);
+        }
+        if (row.wallOf() == null) {
+            for (String tag : row.itemTags()) {
+                ITEM_TAGS.get(tag).add(path);
+            }
+        }
+    }
+
+    private static BlockSettings.Builder shapeFor(ColorBlockRow row, float hardness) {
+        BlockSettings.Builder builder = switch (row.shape()) {
+            case "full" -> Shapes.full(hardness, row.tool());
+            case "carpet" -> Shapes.carpet(hardness);
+            case "transparent_full" -> Shapes.transparentFull(hardness, row.tool());
+            case "pane" -> Shapes.pane(hardness, row.tool());
+            case "candle" -> Shapes.candle(hardness);
+            case "banner" -> Shapes.banner(hardness);
+            case "wall_banner" -> Shapes.wallBanner(hardness);
+            case "bed" -> Shapes.bed(hardness);
+            case "slab" -> Shapes.slab(hardness, row.tool());
+            case "stairs" -> Shapes.stairs(hardness, row.tool());
+            default -> throw new IllegalStateException("Unknown color block shape '" + row.shape() + "'");
+        };
+        if (row.blockEntity() != null) {
+            builder.blockEntityType(row.blockEntity());
+        }
+        return builder;
     }
 
     private static void registerRecipes(ContentCatalog catalog, String color) {

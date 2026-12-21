@@ -1,0 +1,14 @@
+# 木材家族名称与生成类别（OVERWORLD、NETHER、BAMBOO、POPLAR）。
+oak	OVERWORLD
+spruce	OVERWORLD
+birch	OVERWORLD
+jungle	OVERWORLD
+acacia	OVERWORLD
+dark_oak	OVERWORLD
+mangrove	OVERWORLD
+cherry	OVERWORLD
+pale_oak	OVERWORLD
+crimson	NETHER
+warped	NETHER
+bamboo	BAMBOO
+poplar	POPLAR

@@ -1,0 +1,17 @@
+# 花卉路径与合成得到的染料路径。
+dandelion	yellow_dye
+poppy	red_dye
+blue_orchid	light_blue_dye
+allium	magenta_dye
+azure_bluet	light_gray_dye
+red_tulip	red_dye
+orange_tulip	orange_dye
+white_tulip	white_dye
+pink_tulip	pink_dye
+oxeye_daisy	white_dye
+cornflower	blue_dye
+lily_of_the_valley	white_dye
+sunflower	yellow_dye
+lilac	magenta_dye
+rose_bush	red_dye
+peony	pink_dye

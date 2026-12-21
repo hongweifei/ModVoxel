@@ -53,27 +53,21 @@ final class StoneMiscContent {
         ALL_STONE_LIKE.addAll(catalog.existingBlocks("dripstone_block", "ice", "blue_ice", "frosted_ice"));
     }
 
-    static void registerBlackstoneBasalt(ContentCatalog catalog) {
+    static void registerBlackstoneBasalt(ContentCatalog catalog, StoneTables tables) {
         float hardness = 1.5f;
         registerSimpleBlock(catalog, "blackstone", hardness, ToolClass.PICKAXE, "blackstone");
         registerSimpleBlock(catalog, "blackstone_slab", hardness, ToolClass.PICKAXE, "blackstone_slab");
         registerSimpleBlock(catalog, "blackstone_stairs", hardness, ToolClass.PICKAXE, "blackstone_stairs");
         registerSimpleBlock(catalog, "blackstone_wall", hardness, ToolClass.PICKAXE, "blackstone_wall");
-        String[][] families = {
-                {"polished_blackstone", "polished_blackstone_slab", "polished_blackstone_stairs",
-                        "polished_blackstone_wall"},
-                {"polished_blackstone_bricks", "polished_blackstone_brick_slab",
-                        "polished_blackstone_brick_stairs", "polished_blackstone_brick_wall"}
-        };
-        for (String[] family : families) {
-            String base = family[0];
-            String slab = family[1];
-            String stairs = family[2];
-            String wall = family[3];
-            registerSimpleBlock(catalog, base, hardness, ToolClass.PICKAXE, base);
-            registerSimpleBlock(catalog, slab, hardness, ToolClass.PICKAXE, slab);
-            registerSimpleBlock(catalog, stairs, hardness, ToolClass.PICKAXE, stairs);
-            registerSimpleBlock(catalog, wall, hardness, ToolClass.PICKAXE, wall);
+        for (StoneTables.BlackstoneFamilyRow family : tables.blackstoneFamilies()) {
+            String base = family.base();
+            String slab = family.slab();
+            String stairs = family.stairs();
+            String wall = family.wall();
+            registerSimpleBlock(catalog, base, family.hardness(), family.tool(), base);
+            registerSimpleBlock(catalog, slab, family.hardness(), family.tool(), slab);
+            registerSimpleBlock(catalog, stairs, family.hardness(), family.tool(), stairs);
+            registerSimpleBlock(catalog, wall, family.hardness(), family.tool(), wall);
             ALL_SLABS.add(slab);
             ALL_STAIRS.add(stairs);
             ALL_WALLS.add(wall);
@@ -118,21 +112,23 @@ final class StoneMiscContent {
                 "polished_blackstone_bricks", "basalt", "polished_basalt", "smooth_basalt"));
     }
 
-    static void registerSandstone(ContentCatalog catalog) {
-        for (String prefix : List.of("sandstone", "red_sandstone")) {
-            String red = prefix.startsWith("red_") ? "red_sand" : "sand";
-            float hardness = 0.8f;
-            registerSimpleBlock(catalog, prefix, hardness, ToolClass.PICKAXE, prefix);
-            registerSimpleBlock(catalog, prefix + "_slab", hardness, ToolClass.PICKAXE, prefix + "_slab");
-            registerSimpleBlock(catalog, prefix + "_stairs", hardness, ToolClass.PICKAXE, prefix + "_stairs");
-            registerSimpleBlock(catalog, prefix + "_wall", hardness, ToolClass.PICKAXE, prefix + "_wall");
-            registerSimpleBlock(catalog, "chiseled_" + prefix, hardness, ToolClass.PICKAXE, "chiseled_" + prefix);
-            registerSimpleBlock(catalog, "cut_" + prefix, hardness, ToolClass.PICKAXE, "cut_" + prefix);
-            registerSimpleBlock(catalog, "cut_" + prefix + "_slab", hardness, ToolClass.PICKAXE, "cut_" + prefix + "_slab");
-            registerSimpleBlock(catalog, "smooth_" + prefix, hardness, ToolClass.PICKAXE, "smooth_" + prefix);
-            registerSimpleBlock(catalog, "smooth_" + prefix + "_slab", hardness, ToolClass.PICKAXE,
+    static void registerSandstone(ContentCatalog catalog, StoneTables tables) {
+        for (StoneTables.SandstoneFamilyRow family : tables.sandstoneFamilies()) {
+            String prefix = family.prefix();
+            String red = family.baseMaterial();
+            float hardness = family.hardness();
+            ToolClass tool = family.tool();
+            registerSimpleBlock(catalog, prefix, hardness, tool, prefix);
+            registerSimpleBlock(catalog, prefix + "_slab", hardness, tool, prefix + "_slab");
+            registerSimpleBlock(catalog, prefix + "_stairs", hardness, tool, prefix + "_stairs");
+            registerSimpleBlock(catalog, prefix + "_wall", hardness, tool, prefix + "_wall");
+            registerSimpleBlock(catalog, "chiseled_" + prefix, hardness, tool, "chiseled_" + prefix);
+            registerSimpleBlock(catalog, "cut_" + prefix, hardness, tool, "cut_" + prefix);
+            registerSimpleBlock(catalog, "cut_" + prefix + "_slab", hardness, tool, "cut_" + prefix + "_slab");
+            registerSimpleBlock(catalog, "smooth_" + prefix, hardness, tool, "smooth_" + prefix);
+            registerSimpleBlock(catalog, "smooth_" + prefix + "_slab", hardness, tool,
                     "smooth_" + prefix + "_slab");
-            registerSimpleBlock(catalog, "smooth_" + prefix + "_stairs", hardness, ToolClass.PICKAXE,
+            registerSimpleBlock(catalog, "smooth_" + prefix + "_stairs", hardness, tool,
                     "smooth_" + prefix + "_stairs");
             ALL_SLABS.add(prefix + "_slab");
             ALL_SLABS.add("cut_" + prefix + "_slab");

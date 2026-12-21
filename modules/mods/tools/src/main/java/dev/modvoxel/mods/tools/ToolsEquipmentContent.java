@@ -28,23 +28,20 @@ final class ToolsEquipmentContent {
     private ToolsEquipmentContent() {
     }
 
-    static void registerToolsAndArmor(ContentCatalog catalog) {
+    static void registerToolsAndArmor(ContentCatalog catalog, ToolsTables tables) {
         catalog.ensureItem("leather", null);
         catalog.ensureItem("iron_nugget", null);
         // 材料工具组。现有的石/铁/铜工具由幂等配方保留。
-        toolSet(catalog, "wooden", 60, 2.0f, 2.0f, 2.0f, 2.0f, 1.0f, "planks");
-        toolSet(catalog, "golden", 32, 12.0f, 12.0f, 12.0f, 12.0f, 4.0f, "gold_ingot");
-        toolSet(catalog, "diamond", 1561, 8.0f, 8.0f, 8.0f, 8.0f, 4.0f, "diamond");
-        toolSet(catalog, "netherite", 2031, 9.0f, 9.0f, 9.0f, 9.0f, 4.0f, "netherite_ingot");
-        toolSet(catalog, "stone_extra", 131, 4.0f, 3.0f, 2.5f, 2.0f, 1.5f, "cobblestone");
-        toolSet(catalog, "iron_extra", 250, 6.0f, 5.0f, 4.0f, 2.0f, 1.5f, "iron_ingot");
-        toolSet(catalog, "copper_extra", 190, 5.0f, 4.0f, 3.0f, 2.0f, 1.2f, "copper_ingot");
-
-        armorSet(catalog, "leather", 55, 80, 75, 65, 1, 3, 2, 1, 0.0, "leather");
-        armorSet(catalog, "chainmail", 165, 240, 225, 195, 2, 5, 4, 1, 0.0, "iron_ingot");
-        armorSet(catalog, "golden", 77, 112, 105, 91, 2, 5, 3, 1, 0.0, "gold_ingot");
-        armorSet(catalog, "diamond", 363, 528, 495, 429, 3, 8, 6, 3, 2.0, "diamond");
-        armorSet(catalog, "netherite", 407, 592, 555, 481, 3, 8, 6, 3, 3.0, "netherite_ingot");
+        for (ToolsTables.ToolSetRow row : tables.toolSets()) {
+            toolSet(catalog, row.material(), row.durability(), row.pickaxeSpeed(),
+                    row.axeSpeed(), row.shovelSpeed(), row.hoeSpeed(), row.swordSpeed(), row.ingredient());
+        }
+        for (ToolsTables.ArmorSetRow row : tables.armorSets()) {
+            armorSet(catalog, row.material(), row.helmetDurability(), row.chestDurability(),
+                    row.legsDurability(), row.bootsDurability(), row.helmetPoints(),
+                    row.chestPoints(), row.legsPoints(), row.bootsPoints(), row.toughness(),
+                    row.ingredient());
+        }
 
         catalog.ensureItem("shears", item -> item.maxStackSize(1).maxDamage(238));
         catalog.registerRecipe("shears", new ShapedRecipe(

@@ -125,20 +125,21 @@ final class StoneSoilAndOreContent {
         unblockRecipe(catalog, "emerald_block", "emerald");
     }
 
-    static void registerOres(ContentCatalog catalog) {
-        catalog.ensureBlock("emerald_ore", () -> Shapes.full(3.0f, ToolClass.PICKAXE), null, "emerald", 1);
-        catalog.ensureBlock("deepslate_emerald_ore", () -> Shapes.full(4.5f, ToolClass.PICKAXE), null, "emerald", 1);
-        for (String ore : List.of("coal_ore", "iron_ore", "copper_ore", "gold_ore", "diamond_ore",
-                "redstone_ore", "lapis_ore")) {
-            ALL_STONE_ORES.add(ore);
-            ALL_DEEPSLATE_ORES.add("deepslate_" + ore);
-            ALL_ORES.add(ore);
-            ALL_ORES.add("deepslate_" + ore);
+    static void registerOres(ContentCatalog catalog, StoneTables tables) {
+        for (StoneTables.OreRow row : tables.ores()) {
+            if (row.ensureDrop() != null) {
+                if (row.stoneOre().equals("emerald_ore")) {
+                    catalog.ensureBlock("emerald_ore", () -> Shapes.full(3.0f, ToolClass.PICKAXE),
+                            null, row.ensureDrop(), 1);
+                    catalog.ensureBlock("deepslate_emerald_ore", () -> Shapes.full(4.5f, ToolClass.PICKAXE),
+                            null, row.ensureDrop(), 1);
+                }
+            }
+            ALL_STONE_ORES.add(row.stoneOre());
+            ALL_DEEPSLATE_ORES.add(row.deepslateOre());
+            ALL_ORES.add(row.stoneOre());
+            ALL_ORES.add(row.deepslateOre());
         }
-        ALL_STONE_ORES.add("emerald_ore");
-        ALL_DEEPSLATE_ORES.add("deepslate_emerald_ore");
-        ALL_ORES.add("emerald_ore");
-        ALL_ORES.add("deepslate_emerald_ore");
         catalog.registerRecipe("smelt_emerald_ore", new CookingRecipe(
                 ItemIngredient.of(catalog.id("emerald_ore")), catalog.id("emerald"), 1, 200,
                 CookingMethod.SMELTING));

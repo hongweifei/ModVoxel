@@ -23,16 +23,22 @@ import java.util.Map;
 final class ExpandedEquipment {
 
     private static final String NS = BaseMod.NAMESPACE;
-    private static final int SMELT_COOK_TICKS = 200;
 
     private ExpandedEquipment() {
     }
 
-    static void register(ModContext context) {
-        registerToolSet(context, "iron", 250, 6.0f, 5.0f, 4.0f, 1.5f);
-        registerToolSet(context, "copper", 190, 5.0f, 4.0f, 3.0f, 1.2f);
-        registerArmorSet(context, "iron", 165, 240, 225, 195, 2, 6, 5, 2);
-        registerArmorSet(context, "copper", 100, 140, 125, 90, 2, 5, 4, 1);
+    static void register(ModContext context, ExpandedTables tables) {
+        for (ExpandedTables.ToolRow row : tables.tools()) {
+            registerToolSet(context, row.material(), row.durability(),
+                    row.pickaxeSpeed(), row.axeSpeed(), row.shovelSpeed(), row.swordSpeed());
+        }
+        for (ExpandedTables.ArmorRow row : tables.armor()) {
+            registerArmorSet(context, row.material(),
+                    row.helmetDurability(), row.chestplateDurability(),
+                    row.leggingsDurability(), row.bootsDurability(),
+                    row.helmetPoints(), row.chestplatePoints(),
+                    row.leggingsPoints(), row.bootsPoints());
+        }
 
         ContentRegistrations.recipe(context, NS, "chest", new ShapedRecipe(
                 List.of("PPP", "P P", "PPP"),
@@ -75,21 +81,9 @@ final class ExpandedEquipment {
                     Map.of('X', ingot), id(material + "_boots"), 1));
         }
 
-        cooking(context, "smelt_raw_iron", "raw_iron", "iron_ingot", SMELT_COOK_TICKS, CookingMethod.SMELTING);
-        cooking(context, "smelt_iron_ore", "iron_ore", "iron_ingot", SMELT_COOK_TICKS, CookingMethod.SMELTING);
-        cooking(context, "smelt_deepslate_iron_ore", "deepslate_iron_ore", "iron_ingot", SMELT_COOK_TICKS, CookingMethod.SMELTING);
-        cooking(context, "blast_iron_ore", "iron_ore", "iron_ingot", 100, CookingMethod.BLASTING);
-        cooking(context, "smelt_raw_copper", "raw_copper", "copper_ingot", SMELT_COOK_TICKS, CookingMethod.SMELTING);
-        cooking(context, "smelt_copper_ore", "copper_ore", "copper_ingot", SMELT_COOK_TICKS, CookingMethod.SMELTING);
-        cooking(context, "smelt_deepslate_copper_ore", "deepslate_copper_ore", "copper_ingot", SMELT_COOK_TICKS, CookingMethod.SMELTING);
-        cooking(context, "smelt_raw_gold", "raw_gold", "gold_ingot", SMELT_COOK_TICKS, CookingMethod.SMELTING);
-        cooking(context, "smelt_gold_ore", "gold_ore", "gold_ingot", SMELT_COOK_TICKS, CookingMethod.SMELTING);
-        cooking(context, "smelt_deepslate_gold_ore", "deepslate_gold_ore", "gold_ingot", SMELT_COOK_TICKS, CookingMethod.SMELTING);
-        cooking(context, "smelt_sand_glass", "sand", "glass", SMELT_COOK_TICKS, CookingMethod.SMELTING);
-        cooking(context, "smelt_cobblestone_stone", "cobblestone", "stone", SMELT_COOK_TICKS, CookingMethod.SMELTING);
-        cooking(context, "smelt_log_charcoal", "oak_log", "charcoal", SMELT_COOK_TICKS, CookingMethod.SMELTING);
-        cooking(context, "cooked_beef", "beef", "cooked_beef", SMELT_COOK_TICKS, CookingMethod.SMELTING);
-        cooking(context, "smoke_beef", "beef", "cooked_beef", 100, CookingMethod.SMOKING);
+        for (ExpandedTables.CookingRow row : tables.cooking()) {
+            cooking(context, row.path(), row.ingredient(), row.result(), row.ticks(), row.method());
+        }
     }
 
     private static void registerToolSet(

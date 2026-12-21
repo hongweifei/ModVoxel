@@ -1,0 +1,18 @@
+# 颜色方块模板：键、路径后缀、形状、硬度、工具、方块实体、物品堆叠、墙体掉落后缀与标签。
+wool	_wool	full	0.8	-	-	-	-	wool	wool
+carpet	_carpet	carpet	0.1	-	-	-	-	carpets|wool_carpets	carpets|wool_carpets
+concrete	_concrete	full	1.8	PICKAXE	-	-	-	concrete	concrete
+concrete_powder	_concrete_powder	full	0.5	SHOVEL	-	-	-	concrete_powders	concrete_powders
+terracotta	_terracotta	full	1.25	PICKAXE	-	-	-	terracotta	terracotta
+glazed_terracotta	_glazed_terracotta	full	1.4	PICKAXE	-	-	-	glazed_terracotta	glazed_terracotta
+stained_glass	_stained_glass	transparent_full	0.3	-	-	-	-	-	-
+stained_glass_pane	_stained_glass_pane	pane	0.3	-	-	-	-	-	-
+candle	_candle	candle	0.1	-	-	-	-	candles	candles
+banner	_banner	banner	0.1	-	-	-	-	banners	banners
+wall_banner	_wall_banner	wall_banner	0.1	-	-	-	_banner	banners	-
+bed	_bed	bed	0.2	-	modvoxel.base:bed	1	-	beds	beds
+shulker_box	_shulker_box	full	2.0	-	modvoxel.base:shulker_box	1	-	shulker_boxes	shulker_boxes
+wool_slab	_wool_slab	slab	0.8	-	-	-	-	wool_slabs	wool_slabs
+wool_stairs	_wool_stairs	stairs	0.8	-	-	-	-	wool_stairs	wool_stairs
+concrete_slab	_concrete_slab	slab	1.8	PICKAXE	-	-	-	concrete_slabs	concrete_slabs
+concrete_stairs	_concrete_stairs	stairs	1.8	PICKAXE	-	-	-	concrete_stairs	concrete_stairs

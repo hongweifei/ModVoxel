@@ -1,6 +1,6 @@
 package dev.modvoxel.mods.base;
 
-import static dev.modvoxel.mods.base.ParityContent.*;
+import static dev.modvoxel.mods.base.ParityContent.id;
 
 import dev.modvoxel.api.ResourceLocation;
 import dev.modvoxel.api.content.Biome;
@@ -50,17 +50,14 @@ final class ParityBlocks {
     private ParityBlocks() {
     }
 
-    static void registerBlocksAndItems(ModContext context) {
+    static void registerBlocksAndItems(ModContext context, ParityTables tables) {
         Registry<Block> blocks = context.registries().registry(Registries.BLOCK);
         Registry<Item> items = context.registries().registry(Registries.ITEM);
         Registry<LootTable> lootTables = context.registries().registry(Registries.LOOT_TABLE);
         Registry<BlockEntityType> blockEntityTypes =
                 context.registries().registry(Registries.BLOCK_ENTITY_TYPE);
-        Set<String> missingItems = new HashSet<>();
-        for (String item : ITEMS) {
-            missingItems.add(item);
-        }
-        for (String path : BLOCKS) {
+        Set<String> missingItems = new HashSet<>(tables.items());
+        for (String path : tables.blocks()) {
             ResourceLocation location = id(path);
             if (blocks.contains(location)) {
                 continue;
@@ -84,7 +81,7 @@ final class ParityBlocks {
                 context.registries().register(Registries.LOOT_TABLE, lootTable, LootTable.single(location, 1));
             }
         }
-        for (String path : ITEMS) {
+        for (String path : tables.items()) {
             ResourceLocation location = id(path);
             if (items.contains(location)) {
                 continue;

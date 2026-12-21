@@ -14,9 +14,12 @@ import dev.modvoxel.engine.block.BlockScheduledTickEvent;
 import dev.modvoxel.engine.block.BlockStateChangeFastEvent;
 import dev.modvoxel.engine.block.BlockUseEvent;
 import dev.modvoxel.engine.entity.EntityStepEvent;
+import dev.modvoxel.api.ResourceLocation;
 import dev.modvoxel.engine.world.World;
 import dev.modvoxel.mods.kit.ContentIds;
+import dev.modvoxel.mods.kit.ResourceTsv;
 
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.Set;
 
@@ -27,14 +30,10 @@ import java.util.Set;
  */
 final class OverworldBlockBehaviors {
 
-    private static final Set<String> SUPPORT_PLANTS = Set.of(
-            "short_grass", "fern", "tall_grass", "dead_bush", "dandelion", "poppy", "blue_orchid",
-            "allium", "azure_bluet", "red_tulip", "orange_tulip", "white_tulip", "pink_tulip",
-            "oxeye_daisy", "cornflower", "lily_of_the_valley", "sunflower", "lilac", "rose_bush",
-            "peony", "brown_mushroom", "red_mushroom", "seagrass", "kelp", "kelp_plant", "lily_pad",
-            "vine", "sugar_cane", "cactus", "sweet_berry_bush");
-    private static final Set<String> AQUATIC_PLANTS = Set.of("seagrass", "kelp", "kelp_plant", "lily_pad");
-    private static final Set<String> GRAVITY_BLOCKS = Set.of("sand", "red_sand", "gravel", "pointed_dripstone");
+    private record BehaviorSets(Set<String> supportPlants, Set<String> aquaticPlants,
+                                Set<String> gravityBlocks) {
+    }
+
     private static final TagKey<Block> CROPS_TAG =
             TagKey.of(Registries.BLOCK, ContentIds.NAMESPACE, "crops");
     private static final TagKey<Block> SAPLINGS_TAG =
@@ -51,17 +50,52 @@ final class OverworldBlockBehaviors {
     private static final int RANDOM_SAPLING = 3;
 
     private final IdentityHashMap<Block, Behavior> behaviors = new IdentityHashMap<>();
+    private final Set<String> supportPlants;
+    private final Set<String> aquaticPlants;
+    private final Set<String> gravityBlocks;
 
-    private OverworldBlockBehaviors() {
+    private OverworldBlockBehaviors(BehaviorSets sets) {
+        this.supportPlants = sets.supportPlants();
+        this.aquaticPlants = sets.aquaticPlants();
+        this.gravityBlocks = sets.gravityBlocks();
     }
 
     static void registerEvents(ModContext context) {
-        OverworldBlockBehaviors behaviors = new OverworldBlockBehaviors();
+        OverworldBlockBehaviors behaviors = new OverworldBlockBehaviors(loadBehaviorSets(context));
         context.events().subscribe(BlockUseEvent.class, behaviors::onUse);
         context.events().subscribe(BlockStateChangeFastEvent.class, behaviors::onStateChanged);
         context.events().subscribe(BlockScheduledTickEvent.class, behaviors::onScheduledTick);
         context.events().subscribe(EntityStepEvent.class, behaviors::onEntityStep);
         context.events().subscribe(BlockRandomTickEvent.class, behaviors::onRandomTick);
+    }
+
+    private static BehaviorSets loadBehaviorSets(ModContext context) {
+        ResourceLocation resource = ResourceLocation.of(context.modId(), "data/block_behavior_sets.tsv");
+        Set<String> support = new HashSet<>();
+        Set<String> aquatic = new HashSet<>();
+        Set<String> gravity = new HashSet<>();
+        for (ResourceTsv.Row row : ResourceTsv.load(context.resources(), resource, 3)) {
+            String group = row.column(1);
+            String path = row.column(2);
+            try {
+                ResourceLocation.of(context.modId(), path);
+            } catch (IllegalArgumentException failure) {
+                throw ResourceTsv.invalid(resource, row.lineNumber(),
+                        "invalid block path '" + path + "': " + failure.getMessage());
+            }
+            Set<String> target = switch (group) {
+                case "support_plants" -> support;
+                case "aquatic_plants" -> aquatic;
+                case "gravity_blocks" -> gravity;
+                default -> throw ResourceTsv.invalid(resource, row.lineNumber(),
+                        "unknown behavior set '" + group + "'");
+            };
+            if (!target.add(path)) {
+                throw ResourceTsv.invalid(resource, row.lineNumber(),
+                        "duplicate path '" + path + "' in set '" + group + "'");
+            }
+        }
+        return new BehaviorSets(Set.copyOf(support), Set.copyOf(aquatic), Set.copyOf(gravity));
     }
 
     private static final class Behavior {
@@ -195,9 +229,9 @@ final class OverworldBlockBehaviors {
                 poweredProperty,
                 path.endsWith("_button"),
                 path.endsWith("_pressure_plate"),
-                SUPPORT_PLANTS.contains(path) || cropTag || saplingTag || flowerTag,
-                AQUATIC_PLANTS.contains(path),
-                GRAVITY_BLOCKS.contains(path),
+                supportPlants.contains(path) || cropTag || saplingTag || flowerTag,
+                aquaticPlants.contains(path),
+                gravityBlocks.contains(path),
                 randomKind,
                 ageProperty,
                 stageProperty,

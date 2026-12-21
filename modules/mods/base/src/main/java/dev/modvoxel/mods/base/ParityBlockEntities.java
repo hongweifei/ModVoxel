@@ -1,6 +1,6 @@
 package dev.modvoxel.mods.base;
 
-import static dev.modvoxel.mods.base.ParityContent.*;
+import static dev.modvoxel.mods.base.ParityContent.id;
 
 import dev.modvoxel.api.ResourceLocation;
 import dev.modvoxel.api.content.Biome;
@@ -47,35 +47,26 @@ final class ParityBlockEntities {
     private ParityBlockEntities() {
     }
 
-    static void registerBlockEntities(ModContext context) {
+    static void registerBlockEntities(ModContext context, ParityTables tables) {
         Registry<BlockEntityType> types = context.registries().registry(Registries.BLOCK_ENTITY_TYPE);
         Registry<BlockEntityFactory> factories = context.registries().registry(BlockEntityFactory.REGISTRY_TYPE);
-        for (String path : BLOCK_ENTITIES) {
+        for (ParityTables.BlockEntityRow row : tables.blockEntities()) {
+            String path = row.path();
             ResourceLocation location = id(path);
             if (types.contains(location)) {
                 continue;
             }
-            boolean ticking = path.equals("furnace") || path.equals("blast_furnace")
-                    || path.equals("smoker") || path.equals("brewing_stand") || path.equals("hopper")
-                    || path.equals("beehive") || path.equals("chiseled_bookshelf");
-            int slots = switch (path) {
-                case "hopper" -> 5;
-                case "dispenser", "dropper" -> 9;
-                case "chest", "trapped_chest", "ender_chest", "barrel", "shulker_box" -> 27;
-                case "furnace", "blast_furnace", "smoker" -> 3;
-                case "brewing_stand" -> 5;
-                case "beacon" -> 1;
-                default -> 0;
-            };
-            BlockEntityFactory factory = switch (path) {
-                case "chest", "trapped_chest", "ender_chest", "barrel", "shulker_box",
-                     "hopper", "dispenser", "dropper" -> chestFactory();
-                case "furnace", "blast_furnace", "smoker" -> furnaceFactory();
-                case "sign", "hanging_sign" -> signFactory();
-                default -> null;
+            BlockEntityFactory factory = switch (row.factory()) {
+                case "chest" -> chestFactory();
+                case "furnace" -> furnaceFactory();
+                case "sign" -> signFactory();
+                case "none" -> null;
+                default -> throw new IllegalStateException(
+                        "Unknown block entity factory '" + row.factory() + "' for " + path);
             };
             ContentRegistrations.blockEntityType(
-                    context, BaseMod.NAMESPACE, path, new BlockEntitySettings(ticking, slots));
+                    context, BaseMod.NAMESPACE, path,
+                    new BlockEntitySettings(row.ticking(), row.inventorySlots()));
             if (factory != null && !factories.contains(location)) {
                 context.registries().register(BlockEntityFactory.REGISTRY_TYPE, location, factory);
             }

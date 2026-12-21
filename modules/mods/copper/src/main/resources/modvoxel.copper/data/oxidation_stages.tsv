@@ -1,0 +1,5 @@
+# 铜氧化阶段顺序；- 表示空前缀，第一列为声明序号。
+0	-	waxed_
+1	exposed_	waxed_exposed_
+2	weathered_	waxed_weathered_
+3	oxidized_	waxed_oxidized_

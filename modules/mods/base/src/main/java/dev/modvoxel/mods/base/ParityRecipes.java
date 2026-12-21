@@ -1,6 +1,6 @@
 package dev.modvoxel.mods.base;
 
-import static dev.modvoxel.mods.base.ParityContent.*;
+import static dev.modvoxel.mods.base.ParityContent.id;
 
 import dev.modvoxel.api.ResourceLocation;
 import dev.modvoxel.api.content.Biome;
@@ -49,10 +49,10 @@ final class ParityRecipes {
     private ParityRecipes() {
     }
 
-    static void registerRecipes(ModContext context) {
+    static void registerRecipes(ModContext context, ParityTables tables) {
         Registry<Item> items = context.registries().registry(Registries.ITEM);
         Registry<Recipe> recipes = context.registries().registry(Registries.RECIPE);
-        for (String path : BLOCKS) {
+        for (String path : tables.blocks()) {
             String base = null;
             int count = 1;
             if (path.endsWith("_slab")) {
@@ -80,30 +80,18 @@ final class ParityRecipes {
             context.registries().register(Registries.RECIPE, result, new ShapedRecipe(
                     pattern, Map.of('B', ItemIngredient.of(input)), result, count));
         }
-        addCooking(context, "ancient_debris_smelting", "ancient_debris", "netherite_scrap", 200, CookingMethod.SMELTING);
-        addCooking(context, "ancient_debris_blasting", "ancient_debris", "netherite_scrap", 100, CookingMethod.BLASTING);
-        addCooking(context, "nether_gold_ore_smelting", "nether_gold_ore", "gold_ingot", 200, CookingMethod.SMELTING);
-        addCooking(context, "nether_gold_ore_blasting", "nether_gold_ore", "gold_ingot", 100, CookingMethod.BLASTING);
-        addCooking(context, "nether_quartz_ore_smelting", "nether_quartz_ore", "quartz", 200, CookingMethod.SMELTING);
-        addCooking(context, "nether_quartz_ore_blasting", "nether_quartz_ore", "quartz", 100, CookingMethod.BLASTING);
-    }
-
-    private static void addCooking(
-            ModContext context,
-            String recipePath,
-            String ingredientPath,
-            String resultPath,
-            int ticks,
-            CookingMethod method) {
-        Registry<Item> items = context.registries().registry(Registries.ITEM);
-        Registry<Recipe> recipes = context.registries().registry(Registries.RECIPE);
-        ResourceLocation ingredient = id(ingredientPath);
-        ResourceLocation result = id(resultPath);
-        ResourceLocation recipeId = id(recipePath);
-        if (recipes.contains(recipeId) || !items.contains(ingredient) || !items.contains(result)) {
-            return;
+        for (ParityTables.CookingRow row : tables.cooking()) {
+            Registry<Item> cookingItems = context.registries().registry(Registries.ITEM);
+            Registry<Recipe> cookingRecipes = context.registries().registry(Registries.RECIPE);
+            ResourceLocation ingredient = id(row.ingredient());
+            ResourceLocation result = id(row.result());
+            ResourceLocation recipeId = id(row.path());
+            if (cookingRecipes.contains(recipeId) || !cookingItems.contains(ingredient)
+                    || !cookingItems.contains(result)) {
+                continue;
+            }
+            context.registries().register(Registries.RECIPE, recipeId, new CookingRecipe(
+                    ItemIngredient.of(ingredient), result, 1, row.ticks(), row.method()));
         }
-        context.registries().register(Registries.RECIPE, recipeId, new CookingRecipe(
-                ItemIngredient.of(ingredient), result, 1, ticks, method));
     }
 }

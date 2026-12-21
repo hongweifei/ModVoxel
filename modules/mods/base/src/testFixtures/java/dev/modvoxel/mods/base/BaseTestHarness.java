@@ -14,6 +14,8 @@ import dev.modvoxel.api.registry.Registry;
 import dev.modvoxel.api.registry.RegistryAccess;
 import dev.modvoxel.api.registry.RegistryKey;
 import dev.modvoxel.api.registry.RegistryType;
+import dev.modvoxel.api.resource.ClasspathResourceManager;
+import dev.modvoxel.api.resource.ResourceManager;
 import dev.modvoxel.api.version.SemanticVersion;
 import dev.modvoxel.engine.crafting.RecipeManager;
 import dev.modvoxel.engine.world.World;
@@ -38,6 +40,8 @@ public final class BaseTestHarness {
 
     public final GameRegistry registries = new GameRegistry();
     public final SimpleEventBus events = new SimpleEventBus();
+    public final ResourceManager resources =
+            new ClasspathResourceManager("modvoxel-base-tests", BaseTestHarness.class.getClassLoader());
     public final RecipeManager recipes;
     public final World world;
 
@@ -80,6 +84,11 @@ public final class BaseTestHarness {
             @Override
             public ModLog logger() {
                 return ModLogs.stderr(modId + ".tests");
+            }
+
+            @Override
+            public ResourceManager resources() {
+                return resources;
             }
         };
         try {

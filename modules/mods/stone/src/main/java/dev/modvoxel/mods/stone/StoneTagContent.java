@@ -30,7 +30,7 @@ final class StoneTagContent {
     private StoneTagContent() {
     }
 
-    static void bindTags(ContentCatalog catalog) {
+    static void bindTags(ContentCatalog catalog, StoneTables tables) {
         BLOCK_TAGS.get("stone_bricks").addAll(catalog.existingBlocks("stone_bricks", "mossy_stone_bricks",
                 "cracked_stone_bricks", "chiseled_stone_bricks"));
         BLOCK_TAGS.get("base_stone_overworld").addAll(catalog.existingBlocks("stone", "granite", "diorite",
@@ -44,10 +44,10 @@ final class StoneTagContent {
         catalog.bindBlockTag("deepslate_ores", ALL_DEEPSLATE_ORES);
         catalog.bindItemTag("stone_ores", ALL_STONE_ORES);
         catalog.bindItemTag("deepslate_ores", ALL_DEEPSLATE_ORES);
-        for (String ore : List.of("coal_ore", "iron_ore", "copper_ore", "gold_ore", "diamond_ore",
-                "redstone_ore", "lapis_ore", "emerald_ore")) {
+        for (StoneTables.OreRow oreRow : tables.ores()) {
+            String ore = oreRow.stoneOre();
             String tagPrefix = ore.substring(0, ore.length() - "_ore".length());
-            List<String> ores = List.of(ore, "deepslate_" + ore);
+            List<String> ores = List.of(ore, oreRow.deepslateOre());
             BLOCK_TAGS.get(tagPrefix + "_ores").addAll(catalog.existingBlocks(ores.toArray(String[]::new)));
             ITEM_TAGS.get(tagPrefix + "_ores").addAll(catalog.existingBlocks(ores.toArray(String[]::new)));
         }

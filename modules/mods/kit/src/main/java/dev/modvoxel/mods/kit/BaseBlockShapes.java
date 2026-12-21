@@ -13,9 +13,7 @@ import java.util.Map;
  */
 public final class BaseBlockShapes {
 
-    private static final VoxelShape PLANT_OUTLINE = VoxelShape.pixels(4, 0, 4, 12, 14, 12);
-    private static final VoxelShape CARPET = VoxelShape.pixels(0, 0, 0, 16, 1, 16);
-    private static final VoxelShape CORAL_LIKE = VoxelShape.pixels(2, 0, 2, 14, 10, 14);
+    private static final ShapeTable SHAPES = ShapeTable.loadBundled();
 
     private BaseBlockShapes() {
     }
@@ -29,7 +27,7 @@ public final class BaseBlockShapes {
     }
 
     static VoxelShape plantOutline(BlockState state) {
-        return PLANT_OUTLINE;
+        return SHAPES.shape("plant_outline");
     }
 
     public static VoxelShape slab(BlockState state) {
@@ -339,11 +337,11 @@ public final class BaseBlockShapes {
     }
 
     static VoxelShape bed(BlockState state) {
-        return VoxelShape.box(0, 0, 0, 1, 0.5625, 1);
+        return SHAPES.shape("bed");
     }
 
     static VoxelShape carpet(BlockState state) {
-        return CARPET;
+        return SHAPES.shape("carpet");
     }
 
     static VoxelShape chain(BlockState state) {
@@ -390,11 +388,11 @@ public final class BaseBlockShapes {
     }
 
     static VoxelShape campfire(BlockState state) {
-        return VoxelShape.box(0, 0, 0, 1, 7.0 / 16.0, 1);
+        return SHAPES.shape("campfire");
     }
 
     static VoxelShape farmland(BlockState state) {
-        return VoxelShape.box(0, 0, 0, 1, 15.0 / 16.0, 1);
+        return SHAPES.shape("farmland");
     }
 
     static VoxelShape snowLayer(BlockState state) {
@@ -403,45 +401,35 @@ public final class BaseBlockShapes {
     }
 
     public static VoxelShape cactus(BlockState state) {
-        return VoxelShape.box(0.0625, 0, 0.0625, 0.9375, 1, 0.9375);
+        return SHAPES.shape("cactus");
     }
 
     public static VoxelShape bamboo(BlockState state) {
-        return VoxelShape.box(0.1875, 0, 0.1875, 0.8125, 1, 0.8125);
+        return SHAPES.shape("bamboo");
     }
 
     public static VoxelShape anvil(BlockState state) {
-        return VoxelShape.builder()
-                .box(0.125, 0, 0.125, 0.875, 0.25, 0.875)
-                .box(0.25, 0.25, 0.25, 0.75, 0.625, 0.75)
-                .box(0.125, 0.625, 0.125, 0.875, 1, 0.875)
-                .build();
+        return SHAPES.shape("anvil");
     }
 
     public static VoxelShape chest(BlockState state) {
-        return VoxelShape.box(0.0625, 0, 0.0625, 0.9375, 0.875, 0.9375);
+        return SHAPES.shape("chest");
     }
 
     public static VoxelShape cake(BlockState state) {
-        return VoxelShape.box(0.0625, 0, 0.0625, 0.9375, 0.5, 0.9375);
+        return SHAPES.shape("cake");
     }
 
     public static VoxelShape composter(BlockState state) {
-        return VoxelShape.builder()
-                .box(0, 0, 0, 1, 0.125, 1)
-                .box(0, 0, 0, 0.125, 1, 1)
-                .box(0.875, 0, 0, 1, 1, 1)
-                .box(0, 0, 0, 1, 1, 0.125)
-                .box(0, 0, 0.875, 1, 1, 1)
-                .build();
+        return SHAPES.shape("composter");
     }
 
     public static VoxelShape grindstone(BlockState state) {
-        return VoxelShape.box(0.125, 0, 0.375, 0.875, 0.75, 0.625);
+        return SHAPES.shape("grindstone");
     }
 
     public static VoxelShape torchOutline(BlockState state) {
-        return VoxelShape.box(0.4375, 0, 0.4375, 0.5625, 0.625, 0.5625);
+        return SHAPES.shape("torch_outline");
     }
 
     public static VoxelShape icicle(BlockState state) {
@@ -455,12 +443,12 @@ public final class BaseBlockShapes {
     }
 
     public static VoxelShape crystal(BlockState state) {
-        return VoxelShape.box(0.25, 0, 0.25, 0.75, 0.95, 0.75);
+        return SHAPES.shape("crystal");
     }
 
     /** 灵魂沙般的全足迹，碰撞高度为 14/16。 */
     public static VoxelShape soulSand(BlockState state) {
-        return VoxelShape.box(0, 0, 0, 1, 14.0 / 16.0, 1);
+        return SHAPES.shape("soul_sand");
     }
 
     /** 粉雪状方块：无实体碰撞，轮廓完整，可瞄准。 */
@@ -474,37 +462,27 @@ public final class BaseBlockShapes {
     }
 
     public static VoxelShape cobwebOutline(BlockState state) {
-        return VoxelShape.box(0, 0, 0, 1, 1, 1);
+        return SHAPES.shape("cobweb_outline");
     }
 
     /** 脚手架顶板；实体可以从下面爬上去。 */
     public static VoxelShape scaffolding(BlockState state) {
-        return VoxelShape.box(0, 14.0 / 16.0, 0, 1, 1, 1);
+        return SHAPES.shape("scaffolding");
     }
 
     /** 空心釜壁和底座。 */
     public static VoxelShape cauldron(BlockState state) {
-        return VoxelShape.builder()
-                .box(0, 0, 0, 1, 0.125, 1)
-                .box(0, 0, 0, 0.125, 1, 1)
-                .box(0.875, 0, 0, 1, 1, 1)
-                .box(0, 0, 0, 1, 1, 0.125)
-                .box(0, 0, 0.875, 1, 1, 1)
-                .build();
+        return SHAPES.shape("cauldron");
     }
 
     /** 料斗顶部边缘、漏斗体和喷嘴。 */
     public static VoxelShape hopper(BlockState state) {
-        return VoxelShape.builder()
-                .box(0, 0.625, 0, 1, 1, 1)
-                .box(0.125, 0.25, 0.125, 0.875, 0.625, 0.875)
-                .box(0.375, 0, 0.375, 0.625, 0.25, 0.625)
-                .build();
+        return SHAPES.shape("hopper");
     }
 
     /** 钢轨般的扁平轮廓，无碰撞。 */
     public static VoxelShape rail(BlockState state) {
-        return VoxelShape.box(0, 0, 0, 1, 0.0625, 1);
+        return SHAPES.shape("rail");
     }
 
     private static String text(BlockState state, String key, String fallback) {

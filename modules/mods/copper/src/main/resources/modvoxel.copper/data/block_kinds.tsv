@@ -1,0 +1,12 @@
+# 铜阶段方块模板：路径后缀（接在前缀后）与形状种类；硬度固定为 3.0、工具为镐且掉落自身。
+cut_copper	full
+cut_copper_slab	slab
+cut_copper_stairs	stairs
+chiseled_copper	full
+copper_grate	full
+copper_bulb	bulb
+copper_door	door
+copper_trapdoor	trapdoor
+copper_chain	chain
+copper_bars	pane
+lightning_rod	rod

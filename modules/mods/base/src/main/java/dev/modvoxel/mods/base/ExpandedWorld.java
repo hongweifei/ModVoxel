@@ -21,7 +21,7 @@ final class ExpandedWorld {
     private ExpandedWorld() {
     }
 
-    static void register(ModContext context, ExpandedBlocks.Tags blocks) {
+    static void register(ModContext context, ExpandedBlocks.Tags blocks, ExpandedTables tables) {
         ContentRegistrations.bind(context, ExpandedContent.TAG_ORES, blocks.allOres());
         ContentRegistrations.bind(context, ExpandedContent.TAG_STONE_ORES, blocks.stoneOres());
         ContentRegistrations.bind(context, ExpandedContent.TAG_DEEPSLATE_ORES, blocks.deepslateOres());
@@ -32,42 +32,20 @@ final class ExpandedWorld {
                 RegistryKey.of(Registries.ITEM, id("oak_planks")),
                 RegistryKey.of(Registries.ITEM, id("stick")));
 
-        context.registries().register(Registries.BIOME, ClimateBiomeSource.PLAINS,
-                new Biome(BiomeSettings.builder()
-                        .surfaceBlock(id("grass_block"))
-                        .subsurfaceBlock(id("dirt"))
-                        .surfaceDepth(3)
-                        .temperature(0.8)
-                        .humidity(0.3)
-                        .grassColor(0x8FBF6A)
-                        .fogColor(0xC6D9F0)
-                        .trees(id("oak_log"),
-                                id("oak_leaves"), 0.008)
-                        .build()));
-        context.registries().register(Registries.BIOME, ClimateBiomeSource.FOREST,
-                new Biome(BiomeSettings.builder()
-                        .surfaceBlock(id("grass_block"))
-                        .subsurfaceBlock(id("dirt"))
-                        .surfaceDepth(3)
-                        .temperature(0.6)
-                        .humidity(0.75)
-                        .grassColor(0x5DA94E)
-                        .fogColor(0xB8D4E8)
-                        .trees(id("oak_log"),
-                                id("oak_leaves"), 0.06)
-                        .build()));
-        context.registries().register(Registries.BIOME, ClimateBiomeSource.TAIGA,
-                new Biome(BiomeSettings.builder()
-                        .surfaceBlock(ContentIds.id(ContentIds.DEEP_FREEZE, "snow_block"))
-                        .subsurfaceBlock(id("dirt"))
-                        .surfaceDepth(2)
-                        .temperature(0.1)
-                        .humidity(0.6)
-                        .grassColor(0x8FA89A)
-                        .fogColor(0xC8DCE8)
-                        .trees(id("oak_log"),
-                                id("oak_leaves"), 0.04)
-                        .build()));
+        for (ExpandedTables.BiomeRow row : tables.biomes()) {
+            BiomeSettings.Builder builder = BiomeSettings.builder()
+                    .surfaceBlock(row.surface())
+                    .subsurfaceBlock(row.subsurface())
+                    .surfaceDepth(row.depth())
+                    .temperature(row.temperature())
+                    .humidity(row.humidity())
+                    .grassColor(row.grassColor())
+                    .fogColor(row.fogColor());
+            if (row.hasTrees()) {
+                builder.trees(row.treeLog(), row.treeLeaves(), row.treeDensity());
+            }
+            context.registries().register(Registries.BIOME, id(row.path()), new Biome(builder.build()));
+        }
 
         context.registries().register(Registries.ENTITY_TYPE, id("item"),
                 new EntityType(new EntitySettings(

@@ -82,22 +82,14 @@ final class ToolsPlantContent {
         ToolsTags.ALL_PLANTS.add(path);
     }
 
-    static void registerPlants(ContentCatalog catalog) {
+    static void registerPlants(ContentCatalog catalog, ToolsTables tables) {
         catalog.ensureBlock("short_grass", () -> Shapes.plant(0.0f), null, "short_grass", 1);
         catalog.ensureBlock("fern", () -> Shapes.plant(0.0f), null, "fern", 1);
         catalog.ensureBlock("tall_grass", () -> Shapes.plant(0.0f), null, "tall_grass", 1);
         catalog.ensureBlock("dead_bush", () -> Shapes.plant(0.0f), null, "dead_bush", 1);
         ToolsTags.ALL_PLANTS.addAll(List.of("short_grass", "fern", "tall_grass", "dead_bush"));
-        String[][] flowers = {
-                {"dandelion", "yellow_dye"}, {"poppy", "red_dye"}, {"blue_orchid", "light_blue_dye"},
-                {"allium", "magenta_dye"}, {"azure_bluet", "light_gray_dye"}, {"red_tulip", "red_dye"},
-                {"orange_tulip", "orange_dye"}, {"white_tulip", "white_dye"}, {"pink_tulip", "pink_dye"},
-                {"oxeye_daisy", "white_dye"}, {"cornflower", "blue_dye"}, {"lily_of_the_valley", "white_dye"},
-                {"sunflower", "yellow_dye"}, {"lilac", "magenta_dye"}, {"rose_bush", "red_dye"},
-                {"peony", "pink_dye"}
-        };
-        for (String[] flower : flowers) {
-            String name = flower[0];
+        for (ToolsTables.FlowerRow flower : tables.flowers()) {
+            String name = flower.flower();
             catalog.ensureBlock(name, () -> Shapes.plant(0.0f), null, name, 1);
             ToolsTags.ALL_FLOWERS.add(name);
             ToolsTags.ALL_PLANTS.add(name);
@@ -107,10 +99,10 @@ final class ToolsPlantContent {
                 ToolsTags.ALL_SMALL_FLOWERS.add(name);
             }
             ToolsTags.ITEM_TAGS.get("flowers").add(name);
-            if (catalog.hasItem(flower[1])) {
-                catalog.registerRecipe(flower[1] + "_from_" + name, new ShapelessRecipe(
+            if (catalog.hasItem(flower.dye())) {
+                catalog.registerRecipe(flower.dye() + "_from_" + name, new ShapelessRecipe(
                         List.of(ItemIngredient.of(catalog.id(name))),
-                        catalog.id(flower[1]), 1));
+                        catalog.id(flower.dye()), 1));
             }
         }
         catalog.ensureBlock("brown_mushroom", () -> Shapes.plant(0.0f), null, "brown_mushroom", 1);

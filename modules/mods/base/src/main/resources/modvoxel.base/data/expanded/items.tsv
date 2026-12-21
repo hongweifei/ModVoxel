@@ -1,0 +1,16 @@
+# 基础材料与食物物品；燃料刻与食物营养为零表示未声明该属性。
+coal	1600	0	0.0	0
+charcoal	1600	0	0.0	0
+raw_iron	0	0	0.0	0
+raw_copper	0	0	0.0	0
+raw_gold	0	0	0.0	0
+iron_ingot	0	0	0.0	0
+copper_ingot	0	0	0.0	0
+gold_ingot	0	0	0.0	0
+diamond	0	0	0.0	0
+redstone	0	0	0.0	0
+lapis_lazuli	0	0	0.0	0
+apple	0	4	2.4	32
+bread	0	5	6.0	32
+beef	0	3	1.8	32
+cooked_beef	0	8	12.8	32

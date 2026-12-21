@@ -1,0 +1,4 @@
+# 基础世界生物群系参数；方块引用为完整资源位置。
+plains	modvoxel.base:grass_block	modvoxel.base:dirt	3	0.8	0.3	0x8FBF6A	0xC6D9F0	modvoxel.base:oak_log	modvoxel.base:oak_leaves	0.008
+forest	modvoxel.base:grass_block	modvoxel.base:dirt	3	0.6	0.75	0x5DA94E	0xB8D4E8	modvoxel.base:oak_log	modvoxel.base:oak_leaves	0.06
+taiga	modvoxel.deepfreeze:snow_block	modvoxel.base:dirt	2	0.1	0.6	0x8FA89A	0xC8DCE8	modvoxel.base:oak_log	modvoxel.base:oak_leaves	0.04

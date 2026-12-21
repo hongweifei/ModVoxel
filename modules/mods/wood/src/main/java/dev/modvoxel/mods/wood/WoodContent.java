@@ -11,6 +11,7 @@ import dev.modvoxel.api.content.ToolClass;
 import dev.modvoxel.mods.kit.BaseBlockShapes;
 import dev.modvoxel.mods.kit.ContentCatalog;
 import dev.modvoxel.mods.kit.ContentIds;
+import dev.modvoxel.mods.kit.ResourceTsv;
 import dev.modvoxel.mods.kit.Shapes;
 
 import java.util.ArrayList;
@@ -32,21 +33,6 @@ final class WoodContent {
 
     record Wood(String name, Kind kind) {
     }
-
-    static final List<Wood> WOODS = List.of(
-            new Wood("oak", Kind.OVERWORLD),
-            new Wood("spruce", Kind.OVERWORLD),
-            new Wood("birch", Kind.OVERWORLD),
-            new Wood("jungle", Kind.OVERWORLD),
-            new Wood("acacia", Kind.OVERWORLD),
-            new Wood("dark_oak", Kind.OVERWORLD),
-            new Wood("mangrove", Kind.OVERWORLD),
-            new Wood("cherry", Kind.OVERWORLD),
-            new Wood("pale_oak", Kind.OVERWORLD),
-            new Wood("crimson", Kind.NETHER),
-            new Wood("warped", Kind.NETHER),
-            new Wood("bamboo", Kind.BAMBOO),
-            new Wood("poplar", Kind.POPLAR));
 
     private static final Map<String, List<String>> LOGS = new LinkedHashMap<>();
     private static final List<String> ALL_LOGS = new ArrayList<>();
@@ -93,13 +79,73 @@ final class WoodContent {
         ALL_HANGING_SIGNS.clear();
         ALL_WALL_HANGING_SIGNS.clear();
         ALL_FUELS.clear();
-        for (Wood wood : WOODS) {
-            registerWood(catalog, wood);
+        List<String> poplarLeafColors = loadPoplarLeafColors(catalog);
+        for (Wood wood : loadWoods(catalog)) {
+            registerWood(catalog, wood, poplarLeafColors);
         }
         bindTags(catalog);
     }
 
-    private static void registerWood(ContentCatalog catalog, Wood wood) {
+    private static List<Wood> loadWoods(ContentCatalog catalog) {
+        ResourceLocation location = ResourceLocation.of(catalog.namespace(), "data/woods.tsv");
+        List<Wood> woods = new ArrayList<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (ResourceTsv.Row row : ResourceTsv.load(catalog.context().resources(), location, 2)) {
+            String name = row.key();
+            try {
+                ResourceLocation.of(catalog.namespace(), name);
+            } catch (IllegalArgumentException failure) {
+                throw ResourceTsv.invalid(location, row.lineNumber(),
+                        "invalid wood name '" + name + "': " + failure.getMessage());
+            }
+            if (!seen.add(name)) {
+                throw ResourceTsv.invalid(location, row.lineNumber(), "duplicate wood '" + name + "'");
+            }
+            Kind kind;
+            try {
+                kind = Kind.valueOf(row.column(1));
+            } catch (IllegalArgumentException failure) {
+                throw ResourceTsv.invalid(location, row.lineNumber(),
+                        "unknown wood kind '" + row.column(1) + "'");
+            }
+            woods.add(new Wood(name, kind));
+        }
+        return List.copyOf(woods);
+    }
+
+    private static List<String> loadPoplarLeafColors(ContentCatalog catalog) {
+        ResourceLocation location = ResourceLocation.of(catalog.namespace(), "data/poplar_leaves.tsv");
+        List<ResourceTsv.Row> rows = ResourceTsv.load(catalog.context().resources(), location, 2);
+        List<String> colors = new ArrayList<>(rows.size());
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (int index = 0; index < rows.size(); index++) {
+            ResourceTsv.Row row = rows.get(index);
+            int declared;
+            try {
+                declared = Integer.parseInt(row.key());
+            } catch (NumberFormatException failure) {
+                throw ResourceTsv.invalid(location, row.lineNumber(), "ordinal must be an integer");
+            }
+            if (declared != index) {
+                throw ResourceTsv.invalid(location, row.lineNumber(),
+                        "expected ordinal " + index + ", got " + declared);
+            }
+            String color = row.column(1);
+            try {
+                ResourceLocation.of(catalog.namespace(), color);
+            } catch (IllegalArgumentException failure) {
+                throw ResourceTsv.invalid(location, row.lineNumber(),
+                        "invalid color '" + color + "': " + failure.getMessage());
+            }
+            if (!seen.add(color)) {
+                throw ResourceTsv.invalid(location, row.lineNumber(), "duplicate color '" + color + "'");
+            }
+            colors.add(color);
+        }
+        return List.copyOf(colors);
+    }
+
+    private static void registerWood(ContentCatalog catalog, Wood wood, List<String> poplarLeafColors) {
         String woodName = wood.name;
         List<String> woodLogs = new ArrayList<>();
         LOGS.put(woodName, woodLogs);
@@ -109,7 +155,7 @@ final class WoodContent {
         } else if (wood.kind == Kind.NETHER) {
             registerNether(catalog, woodName, woodLogs);
         } else {
-            registerOverworldLike(catalog, wood, woodLogs);
+            registerOverworldLike(catalog, wood, woodLogs, poplarLeafColors);
         }
 
         String planks = woodName + "_planks";
@@ -119,7 +165,8 @@ final class WoodContent {
         registerStandardRecipes(catalog, wood, woodLogs.get(0), planks);
     }
 
-    private static void registerOverworldLike(ContentCatalog catalog, Wood wood, List<String> woodLogs) {
+    private static void registerOverworldLike(ContentCatalog catalog, Wood wood, List<String> woodLogs,
+                                              List<String> poplarLeafColors) {
         String w = wood.name;
         String log = w + "_log";
         String bark = w + "_wood";
@@ -147,7 +194,7 @@ final class WoodContent {
         } else if (w.equals("poplar")) {
             register(catalog, "poplar_sapling", () -> Shapes.sapling(0.0f), null, true, "poplar_sapling");
             ALL_SAPLINGS.add("poplar_sapling");
-            for (String color : List.of("orange", "red", "yellow")) {
+            for (String color : poplarLeafColors) {
                 String leaves = color + "_poplar_leaves";
                 catalog.ensureBlock(leaves, () -> Shapes.leaves(0.2f), item -> item.fuelTicks(100),
                         "poplar_sapling", 1);

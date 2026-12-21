@@ -30,18 +30,13 @@ final class StoneFamilyContent {
     private StoneFamilyContent() {
     }
 
-    static void registerStoneFamilies(ContentCatalog catalog) {
-        registerFamily(catalog, "stone", 1.5f, ToolClass.PICKAXE,
-                List.of("stone_slab", "stone_stairs", "smooth_stone", "smooth_stone_slab", "stone_bricks",
-                        "stone_brick_slab", "stone_brick_stairs", "stone_brick_wall", "mossy_stone_bricks",
-                        "mossy_stone_brick_slab", "mossy_stone_brick_stairs", "mossy_stone_brick_wall",
-                        "cracked_stone_bricks", "chiseled_stone_bricks", "stone_button", "stone_pressure_plate"));
-        registerFamily(catalog, "cobblestone", 2.0f, ToolClass.PICKAXE,
-                List.of("cobblestone_slab", "cobblestone_stairs", "cobblestone_wall", "mossy_cobblestone",
-                        "mossy_cobblestone_slab", "mossy_cobblestone_stairs", "mossy_cobblestone_wall"));
-        registerGraniteFamily(catalog, "granite");
-        registerGraniteFamily(catalog, "diorite");
-        registerGraniteFamily(catalog, "andesite");
+    static void registerStoneFamilies(ContentCatalog catalog, StoneTables tables) {
+        for (StoneTables.StoneFamilyRow family : tables.stoneFamilies()) {
+            registerFamily(catalog, family.family(), family.hardness(), family.tool(), family.members());
+        }
+        for (StoneTables.GraniteFamilyRow family : tables.graniteFamilies()) {
+            registerGraniteFamily(catalog, family.base(), family.hardness(), family.tool());
+        }
         registerSimpleBlock(catalog, "bricks", 2.0f, ToolClass.PICKAXE, "bricks");
         registerSimpleBlock(catalog, "brick_slab", 2.0f, ToolClass.PICKAXE, "brick_slab");
         registerSimpleBlock(catalog, "brick_stairs", 2.0f, ToolClass.PICKAXE, "brick_stairs");
@@ -101,16 +96,15 @@ final class StoneFamilyContent {
                 "mossy_stone_brick_wall");
     }
 
-    static void registerGraniteFamily(ContentCatalog catalog, String base) {
-        float hardness = 1.5f;
-        registerSimpleBlock(catalog, base, hardness, ToolClass.PICKAXE, base);
-        registerSimpleBlock(catalog, base + "_slab", hardness, ToolClass.PICKAXE, base + "_slab");
-        registerSimpleBlock(catalog, base + "_stairs", hardness, ToolClass.PICKAXE, base + "_stairs");
-        registerSimpleBlock(catalog, base + "_wall", hardness, ToolClass.PICKAXE, base + "_wall");
+    static void registerGraniteFamily(ContentCatalog catalog, String base, float hardness, ToolClass tool) {
+        registerSimpleBlock(catalog, base, hardness, tool, base);
+        registerSimpleBlock(catalog, base + "_slab", hardness, tool, base + "_slab");
+        registerSimpleBlock(catalog, base + "_stairs", hardness, tool, base + "_stairs");
+        registerSimpleBlock(catalog, base + "_wall", hardness, tool, base + "_wall");
         String polished = "polished_" + base;
-        registerSimpleBlock(catalog, polished, hardness, ToolClass.PICKAXE, polished);
-        registerSimpleBlock(catalog, polished + "_slab", hardness, ToolClass.PICKAXE, polished + "_slab");
-        registerSimpleBlock(catalog, polished + "_stairs", hardness, ToolClass.PICKAXE, polished + "_stairs");
+        registerSimpleBlock(catalog, polished, hardness, tool, polished);
+        registerSimpleBlock(catalog, polished + "_slab", hardness, tool, polished + "_slab");
+        registerSimpleBlock(catalog, polished + "_stairs", hardness, tool, polished + "_stairs");
         ALL_SLABS.add(base + "_slab");
         ALL_SLABS.add(polished + "_slab");
         ALL_STAIRS.add(base + "_stairs");
