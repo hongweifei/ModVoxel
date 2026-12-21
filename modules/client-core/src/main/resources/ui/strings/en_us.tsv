@@ -1,0 +1,415 @@
+# ModVoxel UI strings (en_us); key<TAB>value
+common.back	Back
+common.cancel	Cancel
+common.confirm	Confirm
+common.close	Close
+common.done	Done
+common.apply	Apply
+common.reset	Reset
+common.on	ON
+common.off	OFF
+common.save	Save
+common.delete	Delete
+common.edit	Edit
+common.loading	Loading…
+common.unavailable	Unavailable
+common.enabled	Enabled
+common.disabled	Disabled
+common.gamepaused	GAME PAUSED
+app.title	MODVOXEL
+title.tagline	A voxel sandbox built on a live mod runtime
+title.singleplayer	Singleplayer
+title.continue	Continue
+title.world_select	Worlds
+title.multiplayer	Multiplayer
+title.multiplayer.reason	No client networking layer is available yet
+title.settings	Settings
+title.quit	Quit
+title.seed	Seed {0}
+title.mods_loaded	{0} mods loaded
+title.version	ModVoxel {0} · {1}
+title.ui	UI
+title.play.subtitle.new	Start a fresh world with the current seed
+title.play.subtitle.current	Jump back into your current world
+title.worlds.subtitle	Create, load, rename, duplicate or delete saves
+title.settings.subtitle	Video, controls, audio, language, accessibility, mods, about
+title.quit.subtitle	Close the client
+title.language.tip	Switch language
+title.language.current	Language
+title.theme.tip	Switch theme
+title.theme.current	Theme
+title.hints	Enter select · Tab focus · F3 debug · Gamepad ready
+title.world_card.title	CURRENT WORLD
+title.world_card.seed	Seed
+title.world_card.mods	Loaded mods
+title.world_card.detail	Saves live in the saves directory as binary .mvw worlds.
+title.news.title	WHAT'S NEW · UI 2.0
+title.news.line1	Procedural isometric block icons and 2D item sprites from the atlas.
+title.news.line2	Drag-and-drop inventory with recipe book, search, sort and equipment preview.
+title.news.line3	Full keyboard, mouse, gamepad and touch parity on every screen.
+title.news.line4	High-contrast theme, 1.5x–2x scaling and English / 简体中文.
+title.mods.detail	Loaded from the mods directory with real metadata in Settings → Mods.
+toast.picked_up	Picked up {0} x{1}
+worlds.title	WORLDS
+worlds.rename	Rename
+worlds.duplicate	Duplicate
+worlds.rename.title	Rename world
+worlds.rename.body	Enter a new name for this save.
+worlds.rename.action	Rename
+worlds.rename.current_reason	The active world cannot be renamed while loaded
+worlds.duplicate.title	Duplicate world
+worlds.duplicate.body	Create a copy of this save under a new name.
+worlds.duplicate.action	Duplicate
+worlds.modified	Modified {0}
+worlds.renamed	Renamed {0} to {1}
+worlds.duplicated	Duplicated world as {0}
+toast.world_renamed	World renamed
+toast.world_duplicated	World duplicated
+worlds.subtitle	Create a new world or manage saves in the saves directory
+worlds.empty.title	No saved worlds yet
+worlds.empty.body	Create a world below. It starts in the current runtime and can be saved from the pause menu.
+worlds.create.title	CREATE NEW WORLD
+worlds.name	World name
+worlds.name.placeholder	My World
+worlds.seed	Seed
+worlds.seed.hint	Leave blank for a random seed
+worlds.create	Create
+worlds.play	Play
+worlds.play_current	Current world
+worlds.load	Load
+worlds.delete	Delete
+worlds.delete.confirm.title	DELETE WORLD?
+worlds.delete.confirm.body	Delete "{0}" permanently? This cannot be undone.
+worlds.delete.confirm.action	Delete forever
+worlds.back	Back to title
+worlds.error	Error
+worlds.name.required	Name must not be empty
+worlds.seed.invalid	Seed must be a whole number
+worlds.name.invalid	Name must be 1-48 characters
+worlds.name.exists	A saved world already uses that name
+worlds.size.kb	{0} KB
+worlds.unsaved	Unsaved
+worlds.current	Active
+worlds.load_unavailable	Restart the client to load a saved world
+worlds.delete.current_reason	The active world cannot be deleted
+worlds.created	World ready
+pause.title	PAUSED
+pause.subtitle	Game menu
+pause.resume	Resume Game
+pause.resume.subtitle	Return to the world · Esc
+pause.hints	Tab focus · Enter select · Esc resume · Gamepad ready
+pause.settings	Settings
+pause.screenshot	Screenshot
+pause.save_quit	Save & Quit
+pause.quit	Quit
+pause.quit_confirm.title	QUIT WITHOUT SAVING?
+pause.quit_confirm.body	Unsaved changes in the current world will be lost.
+pause.quit_confirm.action	Quit anyway
+pause.fly_toggle	Toggle Flight
+pause.world_info	WORLD
+pause.seed	Seed
+pause.position	Position
+pause.playtime	Playtime
+pause.mode	Mode
+pause.mode.fly	Free flight
+pause.mode.walk	On foot
+pause.chunks	Chunks
+pause.dimension	Dimension
+settings.title	SETTINGS
+settings.tab.video	Video
+settings.tab.controls	Controls
+settings.tab.audio	Audio
+settings.tab.language	Language
+settings.tab.accessibility	Accessibility
+settings.tab.mods	Mods
+settings.tab.about	About
+settings.video.render_distance	Render distance
+settings.video.render_distance.desc	Chunk radius meshed around the camera (applies on restart)
+settings.video.fov	Field of view
+settings.video.gui_scale	GUI scale
+settings.video.ui_scale	UI scale
+settings.video.ui_scale.desc	Auto targets a ~1280x720 virtual canvas; presets fix the scale
+settings.ui_scale.auto	Auto
+settings.ui_scale.1	1x
+settings.ui_scale.1_5	1.5x
+settings.ui_scale.2	2x
+settings.ui_scale.3	3x
+settings.video.window_mode	Window mode
+settings.video.window_mode.desc	Windowed, borderless fullscreen or exclusive fullscreen (F11 toggles)
+settings.video.window_mode.windowed	Windowed
+settings.video.window_mode.borderless	Borderless Fullscreen
+settings.video.window_mode.fullscreen	Fullscreen
+settings.video.resolution	Resolution
+settings.video.resolution.desc	Windowed size; fullscreen picks the nearest monitor video mode
+settings.video.resolution.native	Monitor native ({0})
+settings.video.resolution.reason	Resolution changes are unavailable on this platform
+toast.ui_scale_changed	UI scale: {0}
+toast.window_mode_changed	Window mode: {0}
+toast.resolution_changed	Resolution: {0}
+settings.video.theme	Theme
+settings.video.vsync	VSync
+settings.video.vsync.desc	Synchronize buffer swaps with the display
+settings.video.backend	Graphics backend
+settings.video.fullscreen	Fullscreen
+settings.video.particles	Particles
+settings.video.smooth_lighting	Smooth lighting
+settings.video.smooth_lighting.desc	Not exposed by the current renderer
+settings.video.unsupported	This option is read-only in the current build
+settings.video.fullscreen.reason	Not exposed by the current window backend
+settings.video.particles.reason	Particle density is fixed by the current particle system
+settings.controls.sensitivity	Mouse sensitivity
+settings.controls.invert_y	Invert Y axis
+settings.controls.touch	Touch controls
+settings.controls.touch.desc	On-screen controls are provided by the platform layer
+settings.controls.wheel	Scroll direction
+settings.controls.wheel.desc	Hotbar cycling uses the platform scroll convention
+settings.controls.wheel.standard	Standard (down = next slot)
+settings.controls.keybinds	KEY BINDINGS
+settings.controls.rebind_hint	Select Rebind, then press a key. Esc cancels.
+settings.controls.rebind	Rebind
+settings.controls.rebind.waiting	Press a key…
+settings.controls.movement	Movement
+settings.controls.interaction	Interaction
+settings.controls.ui	Interface
+controls.forward	Move forward
+controls.back	Move backward
+controls.left	Strafe left
+controls.right	Strafe right
+controls.jump	Jump / fly up
+controls.sneak	Sneak / fly down
+controls.sprint	Sprint
+controls.inventory	Open inventory
+controls.drop	Drop item
+controls.chat	Open chat
+controls.command	Open command
+controls.debug	Toggle debug overlay
+controls.pause	Pause / back
+settings.audio.desc	Volumes apply immediately; master, music, effects and ambient are mixed by the procedural audio engine.
+settings.audio.master	Master volume
+settings.audio.music	Music
+settings.audio.effects	Sound effects
+settings.audio.ambient	Ambient & weather
+settings.audio.muted	Mute all audio
+settings.audio.muted.desc	Silences output without changing saved volume levels
+settings.language.title	INTERFACE LANGUAGE
+settings.language.desc	Applies immediately to all ModVoxel screens.
+settings.a11y.scale	UI scale
+settings.a11y.scale.desc	Scales every UI element from the virtual canvas
+settings.a11y.high_contrast	High contrast
+settings.a11y.high_contrast.desc	Use the maximum-contrast theme
+settings.a11y.reduced_motion	Reduced motion
+settings.a11y.reduced_motion.desc	Disable slides, scales and fades
+settings.a11y.subtitles	Subtitles
+settings.a11y.subtitles.desc	No audio cues are available to caption
+settings.mods.title	LOADED MODS
+settings.mods.readonly	Mods are loaded at startup; enable or disable them through the mods directory
+settings.mods.none	No mods loaded
+settings.mods.id	ID {0}
+settings.mods.state	State: {0}
+settings.mods.dependencies	Requires: {0}
+settings.mods.version	Version {0}
+about.title	ABOUT MODVOXEL
+about.version	Client version
+about.jdk	Java runtime
+about.gpu	Renderer
+about.backend	Backend
+about.mods	Loaded mods
+about.licenses	Licenses
+about.licenses.body	ModVoxel is an original educational voxel engine. Bundled fonts and procedural art are generated or licensed permissively; no third-party game assets are included.
+settings.footer	Changes apply immediately unless noted
+settings.video.restart	Applies on next launch
+theme.dark	Dark
+theme.light	Light
+theme.high_contrast	High contrast
+settings.controls.reset	Reset defaults
+settings.reset	Reset to defaults
+settings.reset.done	Settings restored to defaults
+settings.search.placeholder	Search settings…
+settings.search.clear	Clear search
+settings.no_matches	No settings match your search
+settings.controls.conflict	Key {0} is already bound to {1}
+settings.controls.fly	Toggle flight
+settings.video.particles.off	Off
+settings.video.particles.low	Low
+settings.video.particles.medium	Medium
+settings.video.particles.high	High
+worlds.loaded	World loaded: {0}
+worlds.created_named	World created: {0}
+inv.cursor_remaining	Inventory full; items remain on the cursor
+container.position	Block {0}, {1}, {2}
+inv.title	INVENTORY
+inv.tab.inventory	Inventory
+inv.tab.crafting	Crafting
+inv.tab.equipment	Equipment
+inv.crafting	CRAFTING
+inv.result	Result
+inv.recipe_hint	Place ingredients in the 3x3 grid
+inv.no_recipe	No matching recipe
+inv.equipment	EQUIPMENT
+inv.storage	STORAGE
+inv.hotbar	HOTBAR
+inv.hint	Drag to move · RMB split/one · Shift quick move · Double-click collect · E/Esc close
+inv.hint.touch	Tap pick/place · hold-drag move · double-tap collect
+inv.search.placeholder	Search items…
+inv.search.clear	Clear search
+inv.sort	Sort
+inv.sort.slot	Slot order
+inv.sort.name	Name
+inv.sort.count	Stack count
+inv.filter	Filter
+inv.filter.all	All items
+inv.filter.blocks	Blocks only
+inv.filter.items	Items only
+inv.no_matches	No items match the current search/filter.
+inv.storage.filtered	STORAGE ({0} / {1} shown)
+inv.item_count	{0} stacks
+inv.preview	Ready: {0} x{1}
+inv.clear_grid	Clear grid
+inv.craft_all	Craft all
+inv.recipe_book	RECIPE BOOK ({0})
+inv.recipe_book.empty	No crafting recipes are registered.
+inv.recipe_book.tooltip	Click to fill the grid · Double-click to fill and craft all
+inv.recipe.search.placeholder	Search recipes…
+inv.recipe.search.clear	Clear recipe search
+inv.recipe.category	Category
+inv.recipe.category.all	All recipes
+inv.recipe.category.building	Building
+inv.recipe.category.decoration	Decoration
+inv.recipe.category.equipment	Equipment
+inv.recipe.category.misc	Misc
+inv.recipe.category.craftable	Craftable now
+inv.recipe.page	Page {0} / {1}
+inv.recipe.prev	Previous
+inv.recipe.next	Next
+inv.recipe.empty_filtered	No recipes match the current search or filter.
+inv.recipe.missing_ingredients	Missing ingredients in inventory
+inv.recipe.tooltip.result	Result: {0} x{1}
+inv.recipe.tooltip.ingredients	Ingredients:
+inv.recipe.tooltip.ingredient	{0} x{1}
+inv.recipe.tooltip.shaped	Shaped recipe
+inv.recipe.tooltip.shapeless	Shapeless recipe
+inv.recipe.tooltip.hint	Click: fill grid · Double-click: fill + craft all
+inv.footer.keys	Tab focus · Esc close
+icon.gallery.title	ICON GALLERY
+icon.gallery.subtitle	Semantic procedural icons across block and item families
+icon.gallery.count	{0} icons · {1} per page
+icon.gallery.block	Block
+icon.gallery.item	Item
+icon.gallery.page	Page {0} / {1}
+icon.gallery.prev	Previous
+icon.gallery.next	Next
+icon.gallery.empty	No items to display.
+inv.preview.title	CHARACTER
+inv.stats.title	STATS
+inv.stats.armor	Armor
+inv.stats.toughness	Toughness
+inv.stats.equipped	Equipped
+inv.stats.slots	Slots
+inv.stats.hint	Equip armor in the matching slot; stats update from item metadata.
+inv.collected	Collected {0} x{1}
+inv.desc.armor	Armor +{0} · Toughness {1}
+inv.desc.tool	Durability {0}
+inv.desc.fuel	Furnace fuel ({0} ticks)
+inv.desc.food	Restores {0} hunger
+inv.desc.block	Placeable block
+rarity.common	Common
+rarity.uncommon	Uncommon
+rarity.rare	Rare
+rarity.epic	Epic
+inv.hint.touch	Tap to pick/place · long-press to split
+inv.slot.empty	Empty slot
+inv.tooltip.count	Count {0} / {1}
+inv.tooltip.durability	Durability {0} / {1}
+inv.tooltip.placeable	Places {0}
+inv.tooltip.id	ID {0}
+inv.equipment.head	Head
+inv.equipment.chest	Chest
+inv.equipment.legs	Legs
+inv.equipment.feet	Feet
+inv.equipment.offhand	Offhand
+inv.crafted	Crafted {0}x
+container.title	CONTAINER
+container.inventory	INVENTORY
+container.chest	Chest
+container.furnace	Furnace
+container.sign	Sign
+container.unavailable	Container view unavailable
+container.unavailable.reason	This block entity does not expose an item or cooking interface to the client yet.
+container.input	Input
+container.fuel	Fuel
+container.output	Output
+container.progress	Cooking progress
+container.readonly	Read-only preview
+chat.title	CHAT & COMMANDS
+chat.placeholder	Type a message or /command…
+chat.send	Send
+chat.empty	No messages yet. Try /help for available commands.
+chat.commands	Commands
+chat.no_commands	No commands registered
+chat.hint	Enter send · Tab complete · Esc close
+chat.you	You
+chat.system	System
+chat.unknown_command	Unknown command: /{0}
+chat.command_help	Available commands: {0}
+death.title	YOU DIED
+death.message	The world keeps running without you.
+death.respawn	Respawn
+death.title_action	Return to Title
+death.score	Playtime {0}
+loading.title	GENERATING WORLD
+loading.subtitle	Preparing chunks and meshing terrain
+loading.tip	Tip: press F3 for frame timing, chunks, memory and position details.
+loading.tip2	Tip: drag stacks in the inventory, right-click to split, Shift-click to move quickly.
+loading.tip3	Tip: Tab moves focus, Enter activates and Esc closes the top menu.
+loading.stage.preparing	Preparing world
+loading.stage.generating	Generating chunks
+loading.stage.finalizing	Finalizing meshes
+loading.progress	Ready {0} / {1} chunks
+disconnect.title	DISCONNECTED
+disconnect.default_reason	The connection was closed.
+disconnect.back	Back to Title
+disconnect.retry	Retry
+death.cause	Cause: {0}
+hud.health	Health
+hud.hunger	Hunger
+hud.air	Air
+hud.armor	Armor
+hud.xp	Experience level {0}
+hud.offhand	Offhand
+hud.boss	Boss
+hud.hotbar	Hotbar slot {0}
+hud.minimal	Minimal HUD
+debug.title	DEBUG
+debug.performance	PERFORMANCE
+debug.world	WORLD
+debug.renderer	RENDERER
+debug.system	SYSTEM
+debug.fps	FPS
+debug.frame	Frame time
+debug.frames	Frames
+debug.memory	Memory
+debug.position	Position
+debug.chunk	Chunk
+debug.biome	Biome
+debug.target	Target
+debug.entities	Entities
+debug.chunks	Chunks
+debug.visible	Visible chunks
+debug.triangles	Triangles
+debug.time	Time of day
+debug.seed	Seed
+debug.backend	Backend
+debug.renderer	Renderer
+debug.graph.fps	FPS history
+debug.graph.frame	Frame time history
+debug.graph.particles	Particle budget history
+toast.screenshot.saved	Screenshot saved
+toast.screenshot.failed	Screenshot failed
+toast.setting_changed	Setting updated
+toast.theme_changed	Theme: {0}
+toast.language_changed	Language: {0}
+toast.world_saved	World saved
+toast.world_deleted	World deleted
+toast.world_created	World ready: {0}
+toast.world_save_failed	Could not save world: {0}
+toast.respawn	Respawned at spawn
