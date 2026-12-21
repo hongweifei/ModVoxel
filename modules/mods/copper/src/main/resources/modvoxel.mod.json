@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "modvoxel.copper",
+  "name": "ModVoxel Copper Family",
+  "version": "0.1.0",
+  "description": "Original copper oxidation stages and waxed decorative family.",
+  "entrypoints": [
+    "dev.modvoxel.mods.copper.CopperMod"
+  ],
+  "dependencies": [
+    {"id": "modvoxel.base", "version": "*"}
+  ],
+  "optionalDependencies": []
+}

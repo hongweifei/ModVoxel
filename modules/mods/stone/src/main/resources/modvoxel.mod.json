@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "modvoxel.stone",
+  "name": "ModVoxel Stone Families",
+  "version": "0.1.0",
+  "description": "Original stone, deepslate, tuff, blackstone, basalt, sandstone, prismarine, purpur, amethyst, sculk, mineral and soil families.",
+  "entrypoints": [
+    "dev.modvoxel.mods.stone.StoneMod"
+  ],
+  "dependencies": [
+    {"id": "modvoxel.base", "version": "*"},
+    {"id": "modvoxel.color", "version": "*"}
+  ],
+  "optionalDependencies": []
+}

@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "modvoxel.color",
+  "name": "ModVoxel Colour Families",
+  "version": "0.1.0",
+  "description": "Original sixteen-colour wool, carpet, concrete, terracotta, glass, candle, banner, bed and shulker content.",
+  "entrypoints": [
+    "dev.modvoxel.mods.color.ColorMod"
+  ],
+  "dependencies": [
+    {"id": "modvoxel.base", "version": "*"}
+  ],
+  "optionalDependencies": []
+}

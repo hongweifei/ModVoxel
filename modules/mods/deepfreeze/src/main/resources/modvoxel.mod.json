@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "modvoxel.deepfreeze",
+  "name": "ModVoxel Deep Freeze Content",
+  "version": "0.1.0",
+  "description": "Original Deep Freeze content: ice families, Frostbite, freezing and jukebox playlist.",
+  "entrypoints": [
+    "dev.modvoxel.mods.deepfreeze.DeepFreezeMod"
+  ],
+  "dependencies": [
+    {"id": "modvoxel.base", "version": "*"}
+  ],
+  "optionalDependencies": []
+}

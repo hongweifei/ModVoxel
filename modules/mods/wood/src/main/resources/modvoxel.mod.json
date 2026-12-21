@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "modvoxel.wood",
+  "name": "ModVoxel Wood Families",
+  "version": "0.1.0",
+  "description": "Original overworld and nether wood families with recipes, loot and tags.",
+  "entrypoints": [
+    "dev.modvoxel.mods.wood.WoodMod"
+  ],
+  "dependencies": [
+    {"id": "modvoxel.base", "version": "*"}
+  ],
+  "optionalDependencies": []
+}
