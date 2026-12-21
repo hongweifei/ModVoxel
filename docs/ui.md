@@ -7,6 +7,7 @@
 - 所有 UI 都以**虚拟单位**绘制到 `UiCanvas`，并暴露为 `UiMesh`：HUD `position(2)+rgba(4)` 布局中的实体几何，加上按页划分的 Unicode 文本网格。`SceneRenderer` 和 `HudOverlaySource` 无需为各个界面添加特殊处理。
 - `TextRenderer`（系统字体 Unicode 布局）是唯一的文本路径。字形尺寸以帧缓冲像素为单位测量，再换算回虚拟单位，因此按 1.5x/2x UI 缩放排版的文本仍占用与其测量结果相同的虚拟空间。
 - 多行文本换行高度基于实际字体物理度量计算，确保标题、tooltip 与列表行在主题、语言、DPI 与缩放变化下完整显示；`UiTextClippingTest` 覆盖缩放换行高度、tooltip 多行正文、标题副标题/提示以及列表行边界。
+- 文本管线在实心网格之后绘制，因此瞬态浮层（提示框、Toast、下拉弹层）通过 `UiCanvas`/`UiPainter` 多区域文本遮挡（虚拟单位矩形转换为帧缓冲区物理像素）将下层 HUD/界面/弹层文本分割剔除；`TextRenderer` 按遮挡矩形递归分割并剔除字形四边形，`UiOverlayPainter`/`UiHostPainter`/`UiOverlayComposer` 统一 Toast/提示框布局、遮挡与裁剪，提示框和 Toast 背景使用不透明主题底色并保留圆角、边框与阴影，长文本按物理字号换行、裁剪并保持在视口安全边界内。`UiOverlayOcclusionTest`（4 项）覆盖前景文本保留、底层文本排除、HUD 路径、背景不透明度与长文本边界裁切。
 - `UiOverlayComposer` 每帧使用固定的绘制顺序：
   1. 叠加式 HUD 元素（`HudOverlayRenderer`）
   2. `UiRegistry` 中模组注册的 HUD 元素
@@ -50,7 +51,7 @@ UI 的主题、默认值、布局、语言、字体、字形与图标颜色全�
 
 `UiJson` 是主题、默认值、布局与字形共用的严格 RFC 8259 解析器：拒绝重复对象键、尾随内容、非法转义、未转义控制字符、非标准数字（前导加号、前导零、缺失整数位、NaN/Infinity）与非法字面量；解析错误携带资源标识与 `$` 字段路径。图标、视觉与液体配置通过 `StrictJson` 执行同样的严格校验，缺失资源、非法 UTF-8 与字段/值域错误在加载时快速失败，错误携带资源位置与字段路径；解析结果缓存为不可变快照，绘制与布局算法保留在代码中。
 
-核心 UI 资源当前共 **23 个文件**(6 个 TSV、15 个 JSON、2 个 TXT),均位于 `modules/client-core/src/main/resources/modvoxel/ui/`;Android APK 最终资源包含 134 个条目(587,135 B),其中 73 个模组数据 TSV 与 23 个 UI 资源,22 个模组描述符汇总的 `assets/modvoxel/bundled-mods.json` 为 10,672 B。完整资源统计以 [`resources.md`](resources.md) 与最终验证记录为准。
+核心 UI 资源当前共 **23 个文件**（6 个 TSV、15 个 JSON、2 个 TXT），均位于 `modules/client-core/src/main/resources/modvoxel/ui/`；Android APK 最终资源包含 134 个条目（587,499 B），其中 73 个模组数据 TSV 与 23 个 UI 资源，22 个模组描述符汇总的 `assets/modvoxel/bundled-mods.json` 为 10,672 B。完整资源统计以 [`resources.md`](resources.md) 与最终验证记录为准。
 
 ## 视口、DPI 与响应式布局（`UiViewport`）
 
@@ -123,7 +124,7 @@ UI 的主题、默认值、布局、语言、字体、字形与图标颜色全�
 - **断开连接**（`DisconnectScreen`）：原因文本、可选重试操作和返回标题。桌面本地会话不自动触发致命网络断开界面；平台可在需要时推入该界面。
 - **告示牌编辑器**：`SignEditorRenderer` 与 `SignEditor` 模型支持 IME/拼音输入；桌面端使用 GLFW 预编辑/插入符管线和 `SignEditorInput` 驱动它们。
 - **HUD 增补**（`HudOverlayRenderer` + `HudState`）：选中槽位脉冲轮廓、每槽耐久度条、副手槽（提供时）、生命/饥饿/氧气/盔甲分段条和 XP 条/等级（提供时）、Boss 条、动作栏、上下文准星标记（攻击/交互）以及无状态 HUD 面板;Toast 由常驻 `UiHost` 在界面栈之上绘制。基础天空/快捷栏/准星仍位于 `SceneRenderer` 内的 `HudBuilder`；叠加层增补镜像其物理快捷栏几何，并通过视口缩放进行转换。桌面生产会话当前提供真实快捷栏/耐久度数据，Android 提供真实生命、氧气与副手数据；未由平台提供的状态条保持隐藏。`--screen hud` 演示会提供仅用于演示的状态条/副手/Boss/动作栏/攻击准星，用于截图展示。最小 HUD 模式（`HudState.minimal`）会抑制叠加式 HUD 元素（包括可选的模组元素），同时保留由 `SceneRenderer` 绘制的基础快捷栏/准星。
-- **Toast 与瞬态覆盖层**:`UiHost.toast(message, status[, durationMs][, icon])` 将消息加入 `UiHostOverlays` 的有界队列(最多保留 4 条,超限淘汰最旧条目),默认时长取自当前主题 `motion().toastMs()`;`UiHost.clearToasts()` 可由平台/测试重置。`UiOverlayPainter.drawToasts` 在 `TOAST` 层绘制于界面栈与模态之上:右上角安全区内堆叠,支持自动换行、状态色条、可选 28 单位图标、弹出/退出缓动与滑入位移;减少动态效果时跳过过渡并保持静态透明显示。桌面 `UiSession` 在切换快捷栏物品时显示带真实物品图标的 INFO Toast,拾取物品时显示 SUCCESS Toast;`ToastAccumulator` 在 900 ms 内合并相同拾取消息,避免快速拾取刷屏。工具提示仍遵循悬停延迟并在按下/视口变化时隐藏;`UiFrameworkTest` 与 `UiExtrasTest` 覆盖 Toast 计时、队列限量、图标/状态绘制、减少动态效果和本地化键。
+- **Toast 与瞬态覆盖层**:`UiHost.toast(message, status[, durationMs][, icon])` 将消息加入 `UiHostOverlays` 的有界队列(最多保留 4 条,超限淘汰最旧条目),默认时长取自当前主题 `motion().toastMs()`;`UiHost.clearToasts()` 可由平台/测试重置。`UiOverlayPainter.drawToasts` 在 `TOAST` 层绘制于界面栈与模态之上:右上角安全区内堆叠,支持自动换行、状态色条、可选 28 单位图标、弹出/退出缓动与滑入位移;减少动态效果时跳过过渡并保持静态不透明显示；提示框/Toast 背景使用不透明主题底色，其布局区域同步加入文本遮挡集合。桌面 `UiSession` 在切换快捷栏物品时显示带真实物品图标的 INFO Toast,拾取物品时显示 SUCCESS Toast;`ToastAccumulator` 在 900 ms 内合并相同拾取消息,避免快速拾取刷屏。工具提示仍遵循悬停延迟并在按下/视口变化时隐藏;`UiFrameworkTest` 与 `UiExtrasTest` 覆盖 Toast 计时、队列限量、图标/状态绘制、减少动态效果和本地化键。
 - **调试叠加层**（`DebugOverlayView` + `DebugHistory`）：分区包括性能（FPS、帧时间、帧数、内存条、FPS/帧时间/粒子历史图表）、世界（位置、区块、生物群系、目标、实体、区块/可见/三角形、粒子、时间、种子）和渲染器（后端、渲染器字符串）。常规高度下使用完整布局，短视口或最小 HUD 下使用紧凑摘要，并提供单块最小摘要。
 
 ## 桌面集成与控制
@@ -232,11 +233,12 @@ UiTheme midnight = ui.registerTheme("samplemod:midnight", UiTheme.DARK.withId("s
 - `UiItemIconsTest` — 确定性非空白图标覆盖、缓存、模组覆盖以及工具、盔甲、食物、桶、瓶、船、矿车、花、作物、珊瑚、铜阶段、玻璃、墙、盆栽和对等物品种类的家族/方块区分；以及 `IconGalleryScreen` 在桌面和手机宽高比下的分页/无障碍。
 - `UiDropdownTest` — 弹层可见与跨主题/缩放选项选择、逃逸滚动裁剪并在外部点击或 Esc 时关闭、键盘导航滚动与确认，以及靠近底部边缘时向上翻转并保持在视口内。
 - `UiTextClippingTest` — 每个缩放与主题下的换行高度符合物理字体度量、tooltip 多行正文完整、标题多玩家副标题/提示跨主题语言 DPI 完整、列表行标题/副标题适配测量高度，以及文本遮挡不裁切弹出文本。
+- `UiOverlayOcclusionTest` — 提示框/Toast 同时可见时底层文本按多个面板区域剔除且前景文本保留、HUD 经 `UiOverlayComposer` 绘制路径同样被遮挡、提示框与 Toast 背景不透明、长文本换行裁切并保持在视口边界内。
 - `UiRoundedRenderingTest` — 圆角填充与描边保持在主题与缩放下的边界内、活动裁剪矩形裁剪，以及选中列表行角部单次混合。
 - `InventoryModelTest`、`InventoryScreenViewTest`、`InventoryLocalizationTest` 和 `UiOverlayTest` — 物品栏模型、框架与 `UiOverlayComposer` 叠加层测试，覆盖物品栏模型/合成语义以及暂停/调试覆盖。`InventoryTestSupport` 持有共享的基础模组测试夹具和宿主辅助方法。模型测试覆盖槽位布局/点击/合成/装备语义；视图测试覆盖渲染、拖拽/右键拖拽分发、搜索/排序/过滤、配方书搜索/分类过滤、多页分页和点击填充、翻页保留滚动位置、分页栏可见与边界焦点回退，以及 589x1237/640x360/1920x1080 渲染；本地化测试验证每个基础物品和方块都具有本地化 zh_cn 名称，无 ASCII 残留或原始标识符。
 - `UiInputMappingTest`（`desktop`，1 项）— GLFW↔UI 按键映射和默认按键绑定往返；`ClientOptionsTest`（3 项）覆盖所有 `--screen` 取值、`--theme/--ui-scale auto/--language`、`--resize-test` 和 `--no-config`；`ClientSettingsStoreTest`（1 项）覆盖持久化往返和损坏/缺失文件回退。
 
-最终验证证据位于 `.work/theme-final-verify/`:`:desktop:runClient` 以 `--backend opengl --width 960 --height 540 --frames 5 --seed 42 --screen settings` 在最终 22 模组构建上渲染 5 帧设置界面并通过(`Loaded 22 mod(s)`, `screen=SETTINGS`, `Rendered 5 frames`, 截图 `opengl-settings.png`);OpenGL 与 Vulkan 各完成 3 帧冒烟(22 模组、640x360、seed 42),完整结果见 [`testing.md`](testing.md) 与 [`android.md`](android.md)。
+最终验证证据位于 `.work/ui-liquid-verify/`：`:desktop:runClient` 以 `--backend opengl --width 960 --height 540 --frames 5 --seed 42 --screen settings` 在最终 22 模组构建上渲染 5 帧设置界面并通过（`Loaded 22 mod(s)`、`screen=SETTINGS`、`Rendered 5 frames`，截图 `opengl-settings.png`）；OpenGL 与 Vulkan 各完成 3 帧冒烟（22 模组、640x360、seed 42）；水视图 30 帧通过（`Rendered 30 frames in 797 ms; chunks=169 meshes=83 visibleChunks=38 visibleTriangles=35878 uploads=70 particles=113`，截图 `water-view-30.png`）。专项截图位于 `.work/ui-tooltip-fix/recipe-tooltip-hover.png` 与 `.work/water-fix/{opengl,vulkan}-{shore,boundary,underwater,corner}.png`。完整结果见 [`testing.md`](testing.md) 与 [`android.md`](android.md)；GLES 运行期当前环境缺 EGL 库，GLES 着色器语法由 `glslangValidator` 校验。
 
 桌面冒烟测试存储在 `.work/ui-overhaul/` 下，覆盖 960x540、1280x720 以及（选定界面）1920x1080，并涵盖 OpenGL、Vulkan 和 GLES/ANGLE 暂存环境：
 
@@ -251,7 +253,7 @@ UiTheme midnight = ui.registerTheme("samplemod:midnight", UiTheme.DARK.withId("s
 - 无障碍/语言变体：`title-hc-150-960.png`、`title-zh-150-960.png`、`settings-accessibility-hc-150-960.png`、`title-zh-960.png`、`inventory-zh-960.png`。
 - 最终打磨截图：`inventory-crafting-960.png`、`inventory-equipment-960.png`、`inventory-crafting-1280.png`、`inventory-crafting-zh-1280.png`、`inventory-equipment-1280.png`、`inventory-equipment-zh-1280.png`、`inventory-crafting-1568x1056.png`、`inventory-equipment-1568x1056.png`、`inventory-crafting-1920.png`、`inventory-equipment-1920.png`、`inventory-crafting-640x360.png`、`inventory-equipment-640x360.png`、`inventory-crafting-589x1237-zh.png`、`inventory-equipment-589x1237-zh.png`、`pause-confirm-1280.png`、`pause-confirm-zh-1280.png`、`worlds-1280.png`、`worlds-zh-1280.png`、`worlds-640x360.png`、`worlds-589x1237.png`、`settings-video-1280.png`、`settings-video-zh-1280.png`、`settings-video-640x360.png`、`settings-video-589x1237.png`、`title-640x360.png`、`title-589x1237.png`、`title-hc-150-1280.png`、`title-vulkan-new-1280.png`、`inventory-crafting-vulkan-1280.png`、`title-gles-new-1280.png`、`inventory-crafting-gles-1280.png`、`inventory-equipment-gles-1280.png`、`inventory-equipment-vulkan-1280.png`，以及五个实时调整大小阶段 `title-resize-{1m1056,2m540,3m1080,4m720,5m360}.png`。
 
-GLES 运行需要从 ANGLE 发行版暂存（临时复制到项目工作目录，然后移除）ANGLE `libEGL.dll` 和 `libGLESv2.dll`；如果没有暂存的 EGL/ANGLE 提供程序，GLFW 会报告 `EGL: Library not found`。最终验证暂存了 ANGLE DLL，并在最终代码上通过了 1280x720 的 GLES 冒烟测试（`title-gles-new-1280.png`、`inventory-crafting-gles-1280.png`），以及 OpenGL 和 Vulkan 截图。最终打磨阶段再次验证了更新后的布局、本地化、模态替换行为和审计尺寸下的 OpenGL，并重新运行了 Vulkan/GLES 截图。
+GLES 运行需要从 ANGLE 发行版暂存（临时复制到项目工作目录，然后移除）ANGLE `libEGL.dll` 和 `libGLESv2.dll`；缺少暂存的 EGL/ANGLE 提供程序时，GLFW 会报告 `EGL: Library not found`。本轮最终环境的 GLES 运行期缺少 EGL 库，因此 GLES 地形/水体着色器语法通过 `glslangValidator` 校验，OpenGL 与 Vulkan 完成运行冒烟及专项截图核验。
 
 ## 限制
 

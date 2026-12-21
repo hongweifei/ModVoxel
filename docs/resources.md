@@ -91,11 +91,11 @@
 
 当前仓库资源核对结果：
 
-- `modules/**/src/main/resources/**`：**162 个文件、464,708 B**（JSON 56、TSV 80、frag 8、vert 8、spv 8、txt 2）。
-- `modules/**/src/test/resources/**`：**1 个文件、11 B**；合计主资源与测试资源 **163 个文件、464,719 B**。
+- `modules/**/src/main/resources/**`：**162 个文件、465,344 B**（JSON 56、TSV 80、frag 8、vert 8、spv 8、txt 2）。
+- `modules/**/src/test/resources/**`：**1 个文件、11 B**；合计主资源与测试资源 **163 个文件、465,355 B**。
 - 模组资源：**95 个文件、137,936 B**；其中 22 个内容模组 **94 个文件、136,211 B**（22 个根描述符 + 73 个数据表 TSV，含 `base` + 21 个内容家族主题包），`mods:kit` 的 `shapes.tsv` **1 个文件、1,725 B**。
 - Android 生成资源：`bundled-mods.json` **10,672 B**（22 个模组，受 `ContentProfile` 约束）。
-- 最终 APK 资源条目：**134 个、587,135 B**，包括 `bundled-mods.json`、8 个 GLES 着色器、73 个模组数据 TSV、23 个 UI/图标/字形资源以及 `modvoxel/version.properties`（`0.1.0`）。
+- 最终 APK 资源条目：**134 个、587,499 B**，包括 `bundled-mods.json`、8 个 GLES 着色器、73 个模组数据 TSV、23 个 UI/图标/字形资源以及 `modvoxel/version.properties`（`0.1.0`）。
 
 ### 4.1 `client-core`（49 文件）
 
@@ -175,4 +175,4 @@
 ./gradlew :client-core:test :desktop:test :network:test :loader:test :android:testDebugUnitTest
 ```
 
-最终验证结果记录在 [`testing.md`](testing.md)：`./gradlew clean build verifyContentPacks verifyThemeOwnership verifyVersionMetadata --console=plain` 通过，344 个可执行任务（335 executed、9 up-to-date）、356 项测试全部通过、33 个模块资源校验通过。关键资源测试覆盖：`ValidateResourcesTaskTest`（5）、`RuntimeVersionTest`（5）、`ClasspathResourceManagerTest`（5）、`ModResourceManagerTest`（2）、`UiJsonTest`（5）、`UiResourceCatalogTest`（10）、`UiGlyphsTest`（4）、`IconPaletteDataTest`（4）、`UiTsvTableTest`（2）、`AudioResourceTest`（5）、`ClientDefaultsTest`（2）、`ServerDefaultsTest`（1）、`ResourceTableTest`（2）、`ResourceTsvTest`（3）、`ShapeTableTest`（2）与 `BundledModsTest`（3）。证据位于 `.work/theme-final-verify/`。
+最终验证结果记录在 [`testing.md`](testing.md)：`./gradlew clean build verifyContentPacks verifyThemeOwnership verifyVersionMetadata --console=plain` 通过，344 个可执行任务（333 executed、11 up-to-date）、362 项测试全部通过、33/33 个模块资源校验通过。关键资源测试覆盖：`ValidateResourcesTaskTest`（5）、`RuntimeVersionTest`（5）、`ClasspathResourceManagerTest`（5）、`ModResourceManagerTest`（2）、`UiJsonTest`（5）、`UiResourceCatalogTest`（10）、`UiGlyphsTest`（4）、`IconPaletteDataTest`（4）、`UiTsvTableTest`（2）、`AudioResourceTest`（5）、`ClientDefaultsTest`（2）、`ServerDefaultsTest`（1）、`ResourceTableTest`（2）、`ResourceTsvTest`（3）、`ShapeTableTest`（2）与 `BundledModsTest`（3）。证据位于 `.work/ui-liquid-verify/`。

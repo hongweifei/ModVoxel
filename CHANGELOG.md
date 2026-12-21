@@ -50,15 +50,15 @@ ModVoxel 的所有重要变更都记录在此文件中。
   依赖环与归属表的校验；API `ContentProfile`/`ContentOwnership`、app `RuntimeBootstrap`
   与 Android `BundledMods` 接入运行期 profile 与归属校验。
 - **最终集成验证** — `./gradlew clean build verifyContentPacks verifyThemeOwnership
-  verifyVersionMetadata --console=plain` 通过：344 个可执行任务（335 executed、
-  9 up-to-date）、356 项测试（0 失败 / 0 错误 / 0 跳过）、33 个模块资源校验通过，
-  Android lint 0 错误 / 7 警告；最终 clean debug APK 2,060,960 B（SHA-256
-  `4ca0d1477e571cd441436028249c6425cd442b264f407b6e5dab9837ab769f11`），未签名 release APK
-  1,406,419 B（SHA-256 `f8a26636a4668e8f1bf63c2d73674a4b477a6e193fe1a86dffcaf29a7a6915ab`）；
-  资源统计为 main 162 文件/464,708 B、test 1 文件/11 B、合计 163/464,719 B，模组资源 95/137,936 B；
-  `:tools:run` 演示 22 模组与 1314/1691/1079 注册表并完成存档往返，`--audio-test` 输出
-  `AUDIO-TEST OK`，OpenGL/Vulkan 3 帧与设置界面 5 帧冒烟通过；证据位于
-  `.work/theme-final-verify/`。
+  verifyVersionMetadata --console=plain` 通过：344 个可执行任务（333 executed、
+  11 up-to-date）、362 项测试（0 失败 / 0 错误 / 0 跳过）、33/33 个模块资源校验通过，
+  Android lint 0 错误 / 7 警告；最终 clean debug APK 2,065,062 B（SHA-256
+  `d07f5776e9c792fe6463f64017804e67fc056a8f564f5816a9e838ef8f27bc08`），未签名 release APK
+  1,409,867 B（SHA-256 `b0dcdf1d243a7fabe9e5c0509223792cbcd31f7f517d6c7479af0e9f1676eb0b`）；
+  APK 资源 134 条/587,499 B；资源统计为 main 162 文件/465,344 B、test 1 文件/11 B、
+  合计 163/465,355 B，模组资源 95/137,936 B；`:tools:run` 演示 22 模组与 1314/1691/1079
+  注册表并完成存档往返，`--audio-test` 输出 `AUDIO-TEST OK`，OpenGL/Vulkan 3 帧、设置界面 5 帧
+  与水视图 30 帧冒烟通过；证据位于 `.work/ui-liquid-verify/`。
 - **代码组织** — 为公共包提供包文档与 `package-info.java`；
   拆分加载器/应用/工具/命令行职责；共享内容校验辅助类；清理死代码
   与重复辅助函数；补充模块边界与架构文档。
@@ -80,3 +80,16 @@ ModVoxel 的所有重要变更都记录在此文件中。
   `actions/upload-artifact` 的新大版本已完成分组升级合并。
 - **Dependabot 分组与 JUnit 策略** — Gradle 与 GitHub Actions 依赖按次要/补丁版本、
   主版本分别分组；暂缓 JUnit 6 主版本更新，保留 JUnit 5 的次版本与补丁更新。
+
+### 修复
+
+- **UI 提示框/Toast 文本遮挡与布局** — `UiCanvas`/`UiPainter` 支持多区域物理像素文本遮挡，
+  `TextRenderer` 按遮挡矩形分割剔除字形；`UiOverlayPainter`/`UiHostPainter`/`UiOverlayComposer`
+  统一 Toast/提示框布局与遮挡，提示框与 Toast 背景使用不透明主题底色，修正长文本换行、裁剪与
+  视口边界；`UiOverlayOcclusionTest` 覆盖前景文本保留、底层文本排除、HUD 路径、背景不透明度与
+  长文本边界。
+- **液体水面视角与选中轮廓提交顺序** — `SceneRenderer` 将选中轮廓/裂纹提交移至不透明地形/实体
+  之后、半透明水体之前；GL/GLES/Vulkan `terrain.frag` 在非水下视角按 `gl_FrontFacing` 丢弃
+  水面背面、水下视角保留内侧面；Vulkan SPIR-V 已重建；`ChunkMesherTest`、`SceneRendererResizeTest`、
+  `WaterShaderContractTest` 与 `WaterShaderResourcesTest` 覆盖岸线 culling/侧壁、提交顺序与背面
+  剔除契约；GLES 运行期当前环境缺 EGL 库，GLES 着色器语法由 `glslangValidator` 校验。
