@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "id": "modvoxel.equipment",
+  "module": ":mods:equipment",
+  "kind": "THEME",
+  "status": "partial",
+  "version": "0.1.0",
+  "summary": "Tools, weapons, armour and equipment families.",
+  "requires": [
+    "modvoxel.base",
+    "modvoxel.wood",
+    "modvoxel.stone",
+    "modvoxel.minerals",
+    "modvoxel.copper",
+    "modvoxel.nether_stone"
+  ],
+  "libraries": [
+    "modvoxel.kit"
+  ],
+  "contentScopes": [
+    "equipment",
+    "tools",
+    "weapons",
+    "armor",
+    "equipment_enchantments",
+    "mounts"
+  ],
+  "originUpdates": [
+    "1.0",
+    "1.9",
+    "1.16",
+    "1.21.9",
+    "1.21.11"
+  ],
+  "gameVersions": [
+    "26.4.1"
+  ]
+}

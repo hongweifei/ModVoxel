@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "id": "modvoxel.biomes",
+  "module": ":mods:biomes",
+  "kind": "THEME",
+  "status": "partial",
+  "version": "0.1.0",
+  "summary": "Climate biomes, world generation features and overworld block behaviours.",
+  "requires": [
+    "modvoxel.base",
+    "modvoxel.wood",
+    "modvoxel.earth",
+    "modvoxel.stone",
+    "modvoxel.sandstone",
+    "modvoxel.deepslate",
+    "modvoxel.dripstone",
+    "modvoxel.nether_stone",
+    "modvoxel.end_blocks",
+    "modvoxel.color",
+    "modvoxel.deepfreeze"
+  ],
+  "libraries": ["modvoxel.kit"],
+  "contentScopes": ["biomes", "climate_biome_source", "worldgen", "features"],
+  "originUpdates": ["1.0", "1.7", "1.13", "1.16", "1.17", "1.18", "1.19", "1.20", "1.21.4", "26.2", "26.3"],
+  "gameVersions": ["26.4.1"]
+}

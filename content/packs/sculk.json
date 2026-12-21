@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "modvoxel.sculk",
+  "module": ":mods:sculk",
+  "kind": "THEME",
+  "status": "partial",
+  "version": "0.1.0",
+  "summary": "Sculk families, deep dark content and sculk-related blocks.",
+  "requires": ["modvoxel.base"],
+  "libraries": ["modvoxel.kit"],
+  "contentScopes": ["sculk", "deep_dark", "sculk_catalyst", "sculk_sensor", "sculk_shrieker", "sculk_vein"],
+  "originUpdates": ["1.19", "1.20"],
+  "gameVersions": ["26.4.1"]
+}

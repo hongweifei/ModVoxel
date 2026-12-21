@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "modvoxel.dripstone",
+  "module": ":mods:dripstone",
+  "kind": "THEME",
+  "status": "partial",
+  "version": "0.1.0",
+  "summary": "Dripstone caves, pointed dripstone, stalactites, stalagmites and related blocks.",
+  "requires": ["modvoxel.base"],
+  "libraries": ["modvoxel.kit"],
+  "contentScopes": ["dripstone", "pointed_dripstone"],
+  "originUpdates": ["1.17", "26.2"],
+  "gameVersions": ["26.4.1"]
+}

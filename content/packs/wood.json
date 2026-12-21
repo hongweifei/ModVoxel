@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "modvoxel.wood",
+  "module": ":mods:wood",
+  "kind": "THEME",
+  "status": "partial",
+  "version": "0.1.0",
+  "summary": "Overworld and nether wood families with matching blocks, recipes, loot and tags.",
+  "requires": ["modvoxel.base"],
+  "libraries": ["modvoxel.kit"],
+  "contentScopes": ["wood", "overworld_wood", "nether_wood", "bamboo", "poplar", "shelf", "leaves", "sapling"],
+  "originUpdates": ["1.2.1", "1.7", "1.13", "1.14", "1.16", "1.19", "1.20", "1.21.4", "1.21.9", "26.3"],
+  "gameVersions": ["26.4.1"]
+}

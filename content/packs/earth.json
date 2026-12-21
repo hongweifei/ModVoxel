@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "modvoxel.earth",
+  "module": ":mods:earth",
+  "kind": "THEME",
+  "status": "partial",
+  "version": "0.1.0",
+  "summary": "Soil, earth, farmland and ground terrain families.",
+  "requires": ["modvoxel.base"],
+  "libraries": ["modvoxel.kit"],
+  "contentScopes": ["earth", "soil", "farmland", "mud", "clay", "moss"],
+  "originUpdates": ["1.0", "1.7", "1.19", "1.21"],
+  "gameVersions": ["26.4.1"]
+}

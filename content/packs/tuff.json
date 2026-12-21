@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "modvoxel.tuff",
+  "module": ":mods:tuff",
+  "kind": "THEME",
+  "status": "partial",
+  "version": "0.1.0",
+  "summary": "Tuff blocks and expanded tuff building variants.",
+  "requires": ["modvoxel.base"],
+  "libraries": ["modvoxel.kit"],
+  "contentScopes": ["tuff", "polished_tuff", "tuff_bricks"],
+  "originUpdates": ["1.17", "1.21"],
+  "gameVersions": ["26.4.1"]
+}

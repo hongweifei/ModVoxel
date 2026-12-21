@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "target": "26.4.1",
+  "displayName": "Minecraft Java Edition 26.4.1",
+  "productVersion": "0.1.0",
+  "status": "migration",
+  "packages": [
+    {"id": "modvoxel.base", "version": "0.1.0"},
+    {"id": "modvoxel.kit", "version": "0.1.0"},
+    {"id": "modvoxel.color", "version": "0.1.0"},
+    {"id": "modvoxel.copper", "version": "0.1.0"},
+    {"id": "modvoxel.wood", "version": "0.1.0"},
+    {"id": "modvoxel.stone", "version": "0.1.0"},
+    {"id": "modvoxel.deepslate", "version": "0.1.0"},
+    {"id": "modvoxel.tuff", "version": "0.1.0"},
+    {"id": "modvoxel.dripstone", "version": "0.1.0"},
+    {"id": "modvoxel.nether_stone", "version": "0.1.0"},
+    {"id": "modvoxel.sandstone", "version": "0.1.0"},
+    {"id": "modvoxel.ocean_blocks", "version": "0.1.0"},
+    {"id": "modvoxel.end_blocks", "version": "0.1.0"},
+    {"id": "modvoxel.amethyst", "version": "0.1.0"},
+    {"id": "modvoxel.sculk", "version": "0.1.0"},
+    {"id": "modvoxel.earth", "version": "0.1.0"},
+    {"id": "modvoxel.minerals", "version": "0.1.0"},
+    {"id": "modvoxel.equipment", "version": "0.1.0"},
+    {"id": "modvoxel.farming", "version": "0.1.0"},
+    {"id": "modvoxel.flora", "version": "0.1.0"},
+    {"id": "modvoxel.workstations", "version": "0.1.0"},
+    {"id": "modvoxel.biomes", "version": "0.1.0"},
+    {"id": "modvoxel.deepfreeze", "version": "0.1.0"}
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "modvoxel.kit",
+  "module": ":mods:kit",
+  "kind": "LIBRARY",
+  "status": "complete",
+  "version": "0.1.0",
+  "summary": "Shared content authoring, shape and registry helpers used by bundled content packs.",
+  "requires": [],
+  "libraries": [],
+  "contentScopes": ["library"],
+  "originUpdates": [],
+  "gameVersions": ["26.4.1"]
+}

@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "modvoxel.workstations",
+  "module": ":mods:workstations",
+  "kind": "THEME",
+  "status": "partial",
+  "version": "0.1.0",
+  "summary": "Crafting, cooking, storage and workstation content families.",
+  "requires": ["modvoxel.base", "modvoxel.stone", "modvoxel.wood", "modvoxel.minerals", "modvoxel.nether_stone"],
+  "libraries": ["modvoxel.kit"],
+  "contentScopes": ["workstations", "stations", "containers", "lighting", "functional_blocks"],
+  "originUpdates": ["1.0", "1.14", "1.20"],
+  "gameVersions": ["26.4.1"]
+}

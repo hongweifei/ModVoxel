@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "modvoxel.nether_stone",
+  "module": ":mods:nether_stone",
+  "kind": "THEME",
+  "status": "partial",
+  "version": "0.1.0",
+  "summary": "Netherrack, blackstone and basalt stone families and their building variants.",
+  "requires": ["modvoxel.base", "modvoxel.minerals"],
+  "libraries": ["modvoxel.kit"],
+  "contentScopes": ["nether_stone", "blackstone", "basalt", "obsidian", "netherite"],
+  "originUpdates": ["1.10", "1.16"],
+  "gameVersions": ["26.4.1"]
+}

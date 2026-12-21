@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "modvoxel.deepfreeze",
+  "module": ":mods:deepfreeze",
+  "kind": "THEME",
+  "status": "partial",
+  "version": "0.1.0",
+  "summary": "Deep Freeze ice families, Frostbite, freezing behaviour and jukebox content.",
+  "requires": ["modvoxel.base", "modvoxel.stone", "modvoxel.workstations"],
+  "libraries": ["modvoxel.kit"],
+  "contentScopes": ["deepfreeze", "deep_freeze", "ice", "snow", "calcite", "soulshale", "frostbite", "freezing", "jukebox", "jukebox_playlist", "sulfur_archetype", "features"],
+  "originUpdates": ["1.17", "1.20", "1.21", "1.21.9", "26.4"],
+  "gameVersions": ["26.4.1"]
+}

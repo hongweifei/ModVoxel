@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "modvoxel.farming",
+  "module": ":mods:farming",
+  "kind": "THEME",
+  "status": "partial",
+  "version": "0.1.0",
+  "summary": "Crop, food and farming content families.",
+  "requires": ["modvoxel.base", "modvoxel.earth", "modvoxel.flora", "modvoxel.equipment", "modvoxel.minerals"],
+  "libraries": ["modvoxel.kit"],
+  "contentScopes": ["farming", "crops", "food", "cooking"],
+  "originUpdates": ["1.0", "1.4.2", "1.8", "1.9", "1.14", "1.15", "1.19"],
+  "gameVersions": ["26.4.1"]
+}

@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "modvoxel.ocean_blocks",
+  "module": ":mods:ocean_blocks",
+  "kind": "THEME",
+  "status": "partial",
+  "version": "0.1.0",
+  "summary": "Ocean and prismarine blocks, sponge and sea lanterns.",
+  "requires": ["modvoxel.base"],
+  "libraries": ["modvoxel.kit"],
+  "contentScopes": ["ocean", "prismarine", "sponge", "sea_lantern"],
+  "originUpdates": ["1.8", "1.13"],
+  "gameVersions": ["26.4.1"]
+}

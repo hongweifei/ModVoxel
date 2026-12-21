@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "modvoxel.end_blocks",
+  "module": ":mods:end_blocks",
+  "kind": "THEME",
+  "status": "partial",
+  "version": "0.1.0",
+  "summary": "End stone, purpur and end-themed building blocks.",
+  "requires": ["modvoxel.base"],
+  "libraries": ["modvoxel.kit"],
+  "contentScopes": ["end", "end_stone", "purpur", "end_rod", "end_portal_frame"],
+  "originUpdates": ["1.0", "1.9", "1.13"],
+  "gameVersions": ["26.4.1"]
+}

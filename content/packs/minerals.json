@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "modvoxel.minerals",
+  "module": ":mods:minerals",
+  "kind": "THEME",
+  "status": "partial",
+  "version": "0.1.0",
+  "summary": "Ore, mineral and mining content families.",
+  "requires": ["modvoxel.base", "modvoxel.wood", "modvoxel.stone"],
+  "libraries": ["modvoxel.kit"],
+  "contentScopes": ["minerals", "ores", "ore_veins", "mineral_blocks", "mining"],
+  "originUpdates": ["1.0", "1.3.1", "1.5", "1.8", "1.16", "1.17"],
+  "gameVersions": ["26.4.1"]
+}

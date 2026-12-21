@@ -1,6 +1,8 @@
 package dev.modvoxel.app;
 
 import dev.modvoxel.api.ResourceLocation;
+import dev.modvoxel.api.content.ContentOwnership;
+import dev.modvoxel.api.content.ContentProfile;
 import dev.modvoxel.api.content.Dimension;
 import dev.modvoxel.api.event.EventBus;
 import dev.modvoxel.api.event.SimpleEventBus;
@@ -17,6 +19,7 @@ import dev.modvoxel.engine.world.World;
 import dev.modvoxel.engine.world.WorldSettings;
 import dev.modvoxel.engine.worldgen.DefaultWorldPipeline;
 import dev.modvoxel.loader.DirectoryModLocator;
+import dev.modvoxel.loader.ModContainer;
 import dev.modvoxel.loader.ModLoadResult;
 import dev.modvoxel.loader.ModLoader;
 import dev.modvoxel.loader.ModSource;
@@ -58,7 +61,16 @@ final class RuntimeBootstrap {
             sources.add(Objects.requireNonNull(source, "preloadedMods must not contain null"));
         }
         ModLoadResult mods = loader.loadSources(sources);
-        return new LoadedMods(registry, events, mods, sounds);
+        try {
+            ContentProfile profile = ContentProfile.load();
+            profile.validateLoadedMods(
+                    mods.mods().stream().map(ModContainer::descriptor).toList());
+            ContentOwnership.load().validate(profile, registry);
+            return new LoadedMods(registry, events, mods, sounds);
+        } catch (RuntimeException | Error failure) {
+            closeAfterFailure(mods, failure);
+            throw failure;
+        }
     }
 
     static WorldSession openWorld(RuntimeOptions options, LoadedMods loaded) {

@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "modvoxel.flora",
+  "module": ":mods:flora",
+  "kind": "THEME",
+  "status": "partial",
+  "version": "0.1.0",
+  "summary": "Flowers, plants, leaves and decorative flora content.",
+  "requires": ["modvoxel.base", "modvoxel.biomes", "modvoxel.color", "modvoxel.minerals"],
+  "libraries": ["modvoxel.kit"],
+  "contentScopes": ["flora", "flowers", "plants", "coral", "aquatic_plants", "cave_plants", "mushrooms"],
+  "originUpdates": ["1.7", "1.13", "1.14", "1.17", "1.19", "1.20", "1.21.5", "26.3"],
+  "gameVersions": ["26.4.1"]
+}

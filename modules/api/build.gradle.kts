@@ -1,3 +1,5 @@
+import dev.modvoxel.buildlogic.GenerateContentOwnershipResourceTask
+import dev.modvoxel.buildlogic.GenerateContentProfileResourceTask
 import dev.modvoxel.buildlogic.GenerateVersionResourceTask
 
 plugins {
@@ -10,12 +12,27 @@ val generateVersionResource = tasks.register<GenerateVersionResourceTask>("gener
     outputDir.set(layout.buildDirectory.dir("generated/version-resources"))
 }
 
+val generateContentProfile = tasks.register<GenerateContentProfileResourceTask>("generateContentProfileResource") {
+    contentDir.set(rootProject.layout.projectDirectory.dir("content"))
+    target.set(rootProject.providers.gradleProperty("modvoxel.contentTarget"))
+    productVersion.set(rootProject.providers.gradleProperty("modvoxel.version"))
+    outputDir.set(layout.buildDirectory.dir("generated/content-profile-resources"))
+}
+
+val generateContentOwnership = tasks.register<GenerateContentOwnershipResourceTask>("generateContentOwnershipResource") {
+    contentDir.set(rootProject.layout.projectDirectory.dir("content"))
+    target.set(rootProject.providers.gradleProperty("modvoxel.contentTarget"))
+    outputDir.set(layout.buildDirectory.dir("generated/content-ownership-resources"))
+}
+
 sourceSets.named("main") {
     resources.srcDir(generateVersionResource.flatMap { it.outputDir })
+    resources.srcDir(generateContentProfile.flatMap { it.outputDir })
+    resources.srcDir(generateContentOwnership.flatMap { it.outputDir })
 }
 
 tasks.named("processResources") {
-    dependsOn(generateVersionResource)
+    dependsOn(generateVersionResource, generateContentProfile, generateContentOwnership)
 }
 
 dependencies {

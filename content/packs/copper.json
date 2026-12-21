@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "id": "modvoxel.copper",
+  "module": ":mods:copper",
+  "kind": "THEME",
+  "status": "partial",
+  "version": "0.1.0",
+  "summary": "Copper oxidation stages, waxed variants and decorative copper building families.",
+  "requires": [
+    "modvoxel.base",
+    "modvoxel.stone"
+  ],
+  "libraries": [
+    "modvoxel.kit"
+  ],
+  "contentScopes": [
+    "copper",
+    "oxidation",
+    "waxed",
+    "copper_decoration",
+    "lightning_rod"
+  ],
+  "originUpdates": [
+    "1.17",
+    "1.21",
+    "1.21.9"
+  ],
+  "gameVersions": [
+    "26.4.1"
+  ]
+}

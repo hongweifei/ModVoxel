@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "modvoxel.deepslate",
+  "module": ":mods:deepslate",
+  "kind": "THEME",
+  "status": "partial",
+  "version": "0.1.0",
+  "summary": "Deepslate blocks, variants and deep-underground building families.",
+  "requires": ["modvoxel.base"],
+  "libraries": ["modvoxel.kit"],
+  "contentScopes": ["deepslate", "cobbled_deepslate", "polished_deepslate", "deepslate_bricks", "deepslate_tiles"],
+  "originUpdates": ["1.17"],
+  "gameVersions": ["26.4.1"]
+}

@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "modvoxel.base",
+  "module": ":mods:base",
+  "kind": "CORE",
+  "status": "partial",
+  "version": "0.1.0",
+  "summary": "Core parity registration and shared starter content for every ModVoxel pack.",
+  "requires": [],
+  "libraries": ["modvoxel.kit"],
+  "contentScopes": ["core"],
+  "originUpdates": [],
+  "gameVersions": ["26.4.1"]
+}

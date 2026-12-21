@@ -1,6 +1,7 @@
 package dev.modvoxel.android.game;
 
 import dev.modvoxel.android.mods.BundledMods;
+import dev.modvoxel.api.content.ContentProfile;
 import dev.modvoxel.android.input.TouchSnapshot;
 import dev.modvoxel.api.ResourceLocation;
 import dev.modvoxel.api.content.Block;
@@ -102,7 +103,8 @@ class AndroidPlayerTest {
             BundledMods bundledMods = BundledMods.read(
                     AndroidPlayerTest.class.getClassLoader()
                             .getResourceAsStream(BundledMods.RESOURCE_PATH),
-                    "test resource " + BundledMods.RESOURCE_PATH);
+                    "test resource " + BundledMods.RESOURCE_PATH,
+                    ContentProfile.load());
             this.runtime = GameRuntime.open(
                     RuntimeOptions.of(workspace.root.resolve("mods"), 0L),
                     bundledMods.sources(AndroidPlayerTest.class.getClassLoader()),

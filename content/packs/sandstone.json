@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "modvoxel.sandstone",
+  "module": ":mods:sandstone",
+  "kind": "THEME",
+  "status": "partial",
+  "version": "0.1.0",
+  "summary": "Sandstone and desert building families with matching slabs, stairs and walls.",
+  "requires": ["modvoxel.base"],
+  "libraries": ["modvoxel.kit"],
+  "contentScopes": ["sandstone", "red_sandstone"],
+  "originUpdates": ["1.8", "1.14"],
+  "gameVersions": ["26.4.1"]
+}

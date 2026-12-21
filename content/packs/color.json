@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "modvoxel.color",
+  "module": ":mods:color",
+  "kind": "THEME",
+  "status": "partial",
+  "version": "0.1.0",
+  "summary": "Colour families for wool, carpet, concrete, terracotta, glass, candles, banners, beds and shulkers.",
+  "requires": ["modvoxel.base", "modvoxel.earth", "modvoxel.workstations"],
+  "libraries": ["modvoxel.kit"],
+  "contentScopes": ["color", "dye", "wool", "carpet", "concrete", "concrete_powder", "terracotta", "glazed_terracotta", "stained_glass", "candle", "banner", "bed", "shulker_box", "wool_slab", "wool_stairs", "concrete_slab", "concrete_stairs", "cushion"],
+  "originUpdates": ["1.6", "1.7", "1.11", "1.12", "1.14", "1.17", "26.3"],
+  "gameVersions": ["26.4.1"]
+}

@@ -2,6 +2,7 @@ package dev.modvoxel.app;
 
 import dev.modvoxel.api.ResourceLocation;
 import dev.modvoxel.api.content.Block;
+import dev.modvoxel.api.content.ContentProfile;
 import dev.modvoxel.api.content.ItemStack;
 import dev.modvoxel.api.log.ModLog;
 import dev.modvoxel.api.log.ModLogFactory;
@@ -30,8 +31,10 @@ import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.zip.ZipEntry;
@@ -63,15 +66,20 @@ class GameRuntimeTest {
             }
         }
 
-        Path modsWithBundledJars() throws IOException {
+        List<Path> bundledJarPaths() {
             String jars = System.getProperty("modvoxel.modJars");
             assertNotNull(jars, "modvoxel.modJars system property must be set by the build");
             List<String> paths = List.of(jars.split(java.util.regex.Pattern.quote(File.pathSeparator)));
-            assertEquals(8, paths.size(), "all bundled mod jars must be prepared");
+            int expected = ContentProfile.load().loadablePackages().size();
+            assertEquals(expected, paths.size(), "all loadable content pack jars must be prepared");
+            return paths.stream().map(Path::of).toList();
+        }
+
+        Path modsWithBundledJars() throws IOException {
+            List<Path> paths = bundledJarPaths();
             Path mods = root.resolve("mods");
             Files.createDirectories(mods);
-            for (String jar : paths) {
-                Path source = Path.of(jar);
+            for (Path source : paths) {
                 Files.copy(source, mods.resolve(source.getFileName()));
             }
             return mods;
@@ -108,33 +116,34 @@ class GameRuntimeTest {
             BlockPos marker = new BlockPos(3, 201, 3);
             GameRuntime runtime = GameRuntime.open(options, List.of(), null);
             try {
-                assertEquals(8, runtime.mods().size());
+                ContentProfile profile = ContentProfile.load();
+                assertEquals(profile.loadablePackages().size(), runtime.mods().size());
                 assertEquals("modvoxel.base", runtime.mods().mods().get(0).id());
                 assertEquals(ModState.INITIALIZED, runtime.mods().mods().get(0).state());
                 assertTrue(runtime.mods().mods().get(0).origin().startsWith("jar "));
-                assertEquals(List.of("modvoxel.base", "modvoxel.color", "modvoxel.copper",
-                                "modvoxel.deepfreeze", "modvoxel.stone", "modvoxel.tools",
-                                "modvoxel.wood", "modvoxel.worldgen"),
-                        runtime.modDescriptors().stream().map(descriptor -> descriptor.id()).toList());
+                assertEquals(
+                        Set.copyOf(profile.loadablePackages().stream()
+                                .map(ContentProfile.ContentPackage::id).toList()),
+                        runtime.modDescriptors().stream().map(ModDescriptor::id).collect(java.util.stream.Collectors.toSet()));
                 assertTrue(runtime.registries().isFrozen());
                 assertTrue(runtime.registries().tags().isFrozen());
 
                 Registry<Block> blocks = runtime.registries().registry(Registries.BLOCK);
                 assertEquals(1314, blocks.size());
-                assertEquals(1694, runtime.registries().registry(Registries.ITEM).size());
-                assertEquals(984, runtime.recipes().size());
-                assertTrue(blocks.contains(ResourceLocation.parse("modvoxel.base:oak_log")));
-                assertTrue(blocks.contains(ResourceLocation.parse("modvoxel.base:torch")));
-                Block torch = blocks.getOrThrow(ResourceLocation.parse("modvoxel.base:torch"));
+                assertEquals(1691, runtime.registries().registry(Registries.ITEM).size());
+                assertEquals(1079, runtime.recipes().size());
+                assertTrue(blocks.contains(ResourceLocation.parse("modvoxel.wood:oak_log")));
+                assertTrue(blocks.contains(ResourceLocation.parse("modvoxel.workstations:torch")));
+                Block torch = blocks.getOrThrow(ResourceLocation.parse("modvoxel.workstations:torch"));
                 assertEquals(14, torch.settings().lightEmission());
                 assertEquals(2, torch.states().size());
-                Block oakLog = blocks.getOrThrow(ResourceLocation.parse("modvoxel.base:oak_log"));
+                Block oakLog = blocks.getOrThrow(ResourceLocation.parse("modvoxel.wood:oak_log"));
                 assertEquals(3, oakLog.states().size());
                 TagKey<dev.modvoxel.api.content.Item> planksTag =
                         TagKey.of(Registries.ITEM, ResourceLocation.parse("modvoxel.base:planks"));
                 assertEquals(13, runtime.registries().tags().members(planksTag).size());
                 assertTrue(runtime.registries().tags().members(planksTag).stream()
-                        .anyMatch(key -> key.location().equals(ResourceLocation.parse("modvoxel.base:oak_planks"))));
+                        .anyMatch(key -> key.location().equals(ResourceLocation.parse("modvoxel.wood:oak_planks"))));
 
                 assertEquals(ResourceLocation.parse("modvoxel.base:starter"),
                         runtime.world().settings().dimensionId());
@@ -158,7 +167,7 @@ class GameRuntimeTest {
                 // 通过行动和制作来锻炼真实的内容。
                 Inventory inventory = new Inventory(36);
                 dev.modvoxel.api.content.Item torchItem = runtime.registries().registry(Registries.ITEM)
-                        .getOrThrow(ResourceLocation.parse("modvoxel.base:torch"));
+                        .getOrThrow(ResourceLocation.parse("modvoxel.workstations:torch"));
                 inventory.setStack(0, ItemStack.of(torchItem, 2));
                 assertTrue(BlockActions.tryPlace(runtime.world(), runtime.events(), inventory, 0, placed));
                 assertEquals(torch, runtime.world().getBlockState(placed).block());
@@ -169,13 +178,13 @@ class GameRuntimeTest {
 
                 CraftingGrid grid = new CraftingGrid(3, 3);
                 dev.modvoxel.api.content.Item logItem = runtime.registries().registry(Registries.ITEM)
-                        .getOrThrow(ResourceLocation.parse("modvoxel.base:oak_log"));
+                        .getOrThrow(ResourceLocation.parse("modvoxel.wood:oak_log"));
                 grid.set(0, 0, ItemStack.of(logItem, 1));
                 CraftingResult planks = runtime.recipes().craft(grid).orElseThrow();
-                assertEquals(ResourceLocation.parse("modvoxel.base:oak_planks"), planks.recipeId());
+                assertEquals(ResourceLocation.parse("modvoxel.wood:oak_planks"), planks.recipeId());
                 assertEquals(4, planks.result().count());
 
-                Block planksBlock = blocks.getOrThrow(ResourceLocation.parse("modvoxel.base:oak_planks"));
+                Block planksBlock = blocks.getOrThrow(ResourceLocation.parse("modvoxel.wood:oak_planks"));
                 runtime.world().setBlockState(marker, planksBlock.defaultState());
                 assertTrue(runtime.world().getBlockState(marker).block() == planksBlock);
                 runtime.save(saveFile);
@@ -189,38 +198,27 @@ class GameRuntimeTest {
             assertThrows(IllegalStateException.class, () -> runtime.save(saveFile));
 
             try (GameRuntime loaded = GameRuntime.load(options, saveFile, List.of(), null)) {
-                assertEquals(8, loaded.mods().size());
+                assertEquals(ContentProfile.load().loadablePackages().size(), loaded.mods().size());
                 assertEquals(77L, loaded.world().settings().seed());
                 assertEquals(ResourceLocation.parse("modvoxel.base:starter"),
                         loaded.world().settings().dimensionId());
                 assertTrue(loaded.world().isChunkLoaded(0, 0));
                 assertEquals(1, loaded.world().loadedChunkCount());
                 Block planksBlock = loaded.registries().registry(Registries.BLOCK)
-                        .getOrThrow(ResourceLocation.parse("modvoxel.base:oak_planks"));
+                        .getOrThrow(ResourceLocation.parse("modvoxel.wood:oak_planks"));
                 assertEquals(planksBlock.defaultState(), loaded.world().getBlockState(marker));
                 Block air = loaded.registries().registry(Registries.BLOCK)
                         .getOrThrow(ResourceLocation.parse("modvoxel.base:air"));
                 assertEquals(air.defaultState(), loaded.world().getBlockState(placed));
-                assertEquals(984, loaded.recipes().size());
+                assertEquals(1079, loaded.recipes().size());
             }
         }
     }
 
     @Test
-    void opensAndRestoresWithPreloadedModSourceAndCustomLoggerFactory() throws IOException {
+    void opensAndRestoresWithPreloadedModSourcesAndCustomLoggerFactory() throws IOException {
         try (Workspace workspace = Workspace.create()) {
-            String baseJarText = System.getProperty("modvoxel.baseJar");
-            assertNotNull(baseJarText, "modvoxel.baseJar system property must be set by the build");
-            Path baseJar = Path.of(baseJarText);
-            String descriptorJson;
-            try (ZipFile zip = new ZipFile(baseJar.toFile())) {
-                ZipEntry entry = zip.getEntry("modvoxel.mod.json");
-                assertNotNull(entry, "base jar must contain modvoxel.mod.json");
-                try (var input = zip.getInputStream(entry)) {
-                    descriptorJson = new String(input.readAllBytes(), StandardCharsets.UTF_8);
-                }
-            }
-            ModDescriptor descriptor = ModDescriptorParser.parse(descriptorJson, "base jar");
+            List<Path> jars = workspace.bundledJarPaths();
             List<String> loggerNames = new CopyOnWriteArrayList<>();
             List<String> messages = new CopyOnWriteArrayList<>();
             ModLogFactory loggerFactory = name -> {
@@ -245,30 +243,61 @@ class GameRuntimeTest {
             Path missingModsDir = workspace.root.resolve("no-file-mods");
             Path saveFile = workspace.root.resolve("preloaded-world.mvxw");
             List<ModDescriptor> loadedDescriptors;
-            try (URLClassLoader loader = new URLClassLoader(
-                    new URL[] {baseJar.toUri().toURL()}, GameRuntimeTest.class.getClassLoader())) {
-                ModSource source = ModSource.preloaded(descriptor, loader);
+            URL[] urls = new URL[jars.size()];
+            for (int index = 0; index < jars.size(); index++) {
+                urls[index] = jars.get(index).toUri().toURL();
+            }
+            try (URLClassLoader loader = new URLClassLoader(urls, GameRuntimeTest.class.getClassLoader())) {
+                List<ModSource> preloaded = new ArrayList<>();
+                for (Path jar : jars) {
+                    String descriptorJson;
+                    try (ZipFile zip = new ZipFile(jar.toFile())) {
+                        ZipEntry entry = zip.getEntry("modvoxel.mod.json");
+                        assertNotNull(entry, jar + " must contain modvoxel.mod.json");
+                        try (var input = zip.getInputStream(entry)) {
+                            descriptorJson = new String(input.readAllBytes(), StandardCharsets.UTF_8);
+                        }
+                    }
+                    preloaded.add(ModSource.preloaded(
+                            ModDescriptorParser.parse(descriptorJson, jar.toString()), loader));
+                }
                 RuntimeOptions options = RuntimeOptions.of(missingModsDir, 42L);
-                try (GameRuntime runtime = GameRuntime.open(options, List.of(source), loggerFactory)) {
-                    assertEquals(1, runtime.mods().size());
+                try (GameRuntime runtime = GameRuntime.open(options, preloaded, loggerFactory)) {
+                    ContentProfile profile = ContentProfile.load();
+                    assertEquals(profile.loadablePackages().size(), runtime.mods().size());
                     assertEquals("modvoxel.base", runtime.mods().mods().get(0).id());
                     assertEquals(ModState.INITIALIZED, runtime.mods().mods().get(0).state());
                     assertTrue(runtime.mods().mods().get(0).origin().startsWith("preloaded:modvoxel.base"));
-                    assertEquals(408, runtime.registries().registry(Registries.BLOCK).size());
+                    assertEquals(1314, runtime.registries().registry(Registries.BLOCK).size());
                     assertEquals(42L, runtime.world().settings().seed());
                     assertTrue(runtime.registries().isFrozen());
                     loadedDescriptors = runtime.modDescriptors();
                     runtime.save(saveFile);
                 }
                 try (GameRuntime restored = GameRuntime.load(
-                        RuntimeOptions.of(missingModsDir, 0L), saveFile, List.of(source), loggerFactory)) {
+                        RuntimeOptions.of(missingModsDir, 0L), saveFile, preloaded, loggerFactory)) {
                     assertEquals(loadedDescriptors, restored.modDescriptors());
                     assertEquals(42L, restored.world().settings().seed());
                 }
             }
             assertTrue(loggerNames.contains("dev.modvoxel.loader"));
             assertTrue(loggerNames.contains("modvoxel.mod.modvoxel.base"));
-            assertTrue(messages.stream().anyMatch(message -> message.contains("Loaded 1 mod(s)")));
+            assertTrue(messages.stream().anyMatch(message ->
+                    message.contains("Loaded " + ContentProfile.load().loadablePackages().size() + " mod(s)")));
+        }
+    }
+
+    @Test
+    void rejectsLoadedModsThatDoNotMatchContentProfile() throws IOException {
+        try (Workspace workspace = Workspace.create()) {
+            List<Path> jars = workspace.bundledJarPaths();
+            Path mods = workspace.root.resolve("partial-mods");
+            Files.createDirectories(mods);
+            Files.copy(jars.get(0), mods.resolve(jars.get(0).getFileName()));
+            IllegalStateException failure = assertThrows(
+                    IllegalStateException.class,
+                    () -> GameRuntime.open(RuntimeOptions.of(mods, 0L), List.of(), null));
+            assertTrue(failure.getMessage().contains("missing packages"));
         }
     }
 

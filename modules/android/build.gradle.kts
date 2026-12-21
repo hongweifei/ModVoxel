@@ -1,11 +1,13 @@
+import dev.modvoxel.buildlogic.ContentPackCatalogLoader
+import dev.modvoxel.buildlogic.ContentPackKind
 import dev.modvoxel.buildlogic.SyncGlesShadersTask
-import groovy.json.JsonSlurper
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.InputDirectory
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.PathSensitive
@@ -21,8 +23,8 @@ plugins {
 }
 
 /**
- * 将各内置模组的根描述符按依赖顺序汇总为单一 Android 资源
- * {@code assets/modvoxel/bundled-mods.json}。
+ * 根据当前活动内容目标生成 Android 资源
+ * {@code assets/modvoxel/bundled-mods.json}，包含全部可加载内容包（CORE 与 THEME）。
  */
 abstract class GenerateBundledModsResourceTask : DefaultTask() {
 
@@ -30,118 +32,52 @@ abstract class GenerateBundledModsResourceTask : DefaultTask() {
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val descriptorFiles: ConfigurableFileCollection
 
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val contentDir: DirectoryProperty
+
     @get:Input
-    abstract val expectedVersion: Property<String>
+    abstract val target: Property<String>
 
     @get:OutputDirectory
     abstract val outputDir: DirectoryProperty
 
-    private data class BundledDescriptor(
-        val id: String,
-        val dependencies: List<String>,
-        val json: String,
-    )
-
     @TaskAction
     fun generate() {
-        val files = descriptorFiles.files.sortedBy { it.path }
-        if (files.isEmpty()) {
-            throw GradleException("No bundled modvoxel.mod.json files found under modules/mods")
-        }
-        val parsed = files.map { file ->
-            val text = file.readText(Charsets.UTF_8).trim()
-            val value = try {
-                JsonSlurper().parseText(text)
-            } catch (failure: RuntimeException) {
-                throw GradleException("Invalid bundled mod descriptor ${file.path}: ${failure.message}", failure)
-            }
-            val objectValue = value as? Map<*, *>
-                ?: throw GradleException("Bundled mod descriptor ${file.path} must be a JSON object")
-            val unknown = objectValue.keys.filter { it !in ROOT_FIELDS }
-            if (unknown.isNotEmpty()) {
-                throw GradleException("Bundled mod descriptor ${file.path} has unknown fields: $unknown")
-            }
-            val id = objectValue["id"] as? String
-                ?: throw GradleException("Bundled mod descriptor ${file.path} is missing string field 'id'")
-            val version = objectValue["version"] as? String
-                ?: throw GradleException("Bundled mod descriptor ${file.path} is missing string field 'version'")
-            if (version != expectedVersion.get()) {
-                throw GradleException(
-                    "Bundled mod '$id' version '$version' does not match modvoxel.version '${expectedVersion.get()}'",
-                )
-            }
-            val dependencies = (objectValue["dependencies"] as? List<*>)?.map { entry ->
-                val dependency = entry as? Map<*, *>
-                    ?: throw GradleException("Bundled mod '$id' dependency entries must be JSON objects")
-                val dependencyUnknown = dependency.keys.filter { it !in DEPENDENCY_FIELDS }
-                if (dependencyUnknown.isNotEmpty()) {
-                    throw GradleException(
-                        "Bundled mod '$id' dependency has unknown fields: $dependencyUnknown",
-                    )
-                }
-                dependency["id"] as? String
-                    ?: throw GradleException("Bundled mod '$id' dependency is missing string field 'id'")
-            } ?: emptyList()
-            BundledDescriptor(id, dependencies, text)
-        }
-        val byId = parsed.associateBy { it.id }
-        if (byId.size != parsed.size) {
-            val duplicates = parsed.groupBy { it.id }.filterValues { it.size > 1 }.keys.sorted()
-            throw GradleException("Duplicate bundled mod id(s): $duplicates")
-        }
-        for (descriptor in parsed) {
-            for (dependency in descriptor.dependencies) {
-                if (dependency !in byId) {
-                    throw GradleException(
-                        "Bundled mod '${descriptor.id}' depends on missing bundled mod '$dependency'",
-                    )
-                }
-            }
-        }
-        val remaining = parsed.toMutableList()
-        val emitted = mutableSetOf<String>()
-        val ordered = mutableListOf<BundledDescriptor>()
-        while (remaining.isNotEmpty()) {
-            val ready = remaining.firstOrNull { candidate ->
-                candidate.dependencies.all { it in emitted }
-            } ?: throw GradleException(
-                "Bundled mod dependency cycle among: ${remaining.map { it.id }}",
-            )
-            remaining.remove(ready)
-            ordered.add(ready)
-            emitted.add(ready.id)
-        }
+        ContentPackCatalogLoader.validateThemeOwnership(contentDir.get().asFile, target.get())
+        val json = ContentPackCatalogLoader.generateBundledModsJson(
+            contentDir.get().asFile,
+            target.get(),
+            descriptorFiles.files.sortedBy { it.path },
+        )
         val outputRoot = outputDir.get().asFile
         if (outputRoot.exists() && !outputRoot.deleteRecursively()) {
             throw GradleException("Failed to clean generated Android asset directory: $outputRoot")
         }
-        val target = File(outputRoot, "modvoxel/bundled-mods.json")
-        if (!target.parentFile.mkdirs()) {
-            throw GradleException("Failed to create generated Android asset directory: ${target.parentFile}")
+        val outputFile = File(outputRoot, "modvoxel/bundled-mods.json")
+        if (!outputFile.parentFile.mkdirs()) {
+            throw GradleException("Failed to create generated Android asset directory: ${outputFile.parentFile}")
         }
-        target.writeText(
-            ordered.joinToString(prefix = "[\n", postfix = "\n]\n", separator = ",\n") {
-                it.json.prependIndent("  ")
-            },
-            Charsets.UTF_8,
-        )
-    }
-
-    companion object {
-        private val ROOT_FIELDS = setOf(
-            "schemaVersion", "id", "name", "version", "description",
-            "entrypoints", "dependencies", "optionalDependencies",
-        )
-        private val DEPENDENCY_FIELDS = setOf("id", "version")
+        outputFile.writeText(json, Charsets.UTF_8)
     }
 }
 
 val androidVersionName = rootProject.providers.gradleProperty("modvoxel.version").get()
 val androidVersionCode = rootProject.providers.gradleProperty("modvoxel.versionCode").get().toInt()
-
-val bundledModDescriptorFiles = fileTree(rootProject.layout.projectDirectory.dir("modules/mods")) {
-    include("*/src/main/resources/modvoxel.mod.json")
-}
+val contentTarget = rootProject.providers.gradleProperty("modvoxel.contentTarget").get()
+val contentRoot = rootProject.layout.projectDirectory.dir("content")
+val contentCatalog = ContentPackCatalogLoader.load(contentRoot.asFile, contentTarget)
+val loadablePacks = contentCatalog.loadablePacks
+val libraryPacks = contentCatalog.libraryPacks
+val availableLoadablePacks = loadablePacks.filter { rootProject.findProject(it.module) != null }
+val availableLibraryPacks = libraryPacks.filter { rootProject.findProject(it.module) != null }
+val bundledModDescriptorFiles = rootProject.files(
+    loadablePacks.map { pack ->
+        rootProject.file(
+            "modules/${pack.module.removePrefix(":").replace(':', '/')}/src/main/resources/modvoxel.mod.json",
+        )
+    },
+)
 
 val syncGlesShaders = tasks.register<SyncGlesShadersTask>("syncGlesShaders") {
     description = "Copies the shared GLES 3.0 shaders from client-core into Android assets."
@@ -150,9 +86,10 @@ val syncGlesShaders = tasks.register<SyncGlesShadersTask>("syncGlesShaders") {
 }
 
 val generateBundledModsResource = tasks.register<GenerateBundledModsResourceTask>("generateBundledModsResource") {
-    description = "Generates assets/modvoxel/bundled-mods.json from bundled mod descriptors."
+    description = "Generates assets/modvoxel/bundled-mods.json from active content target loadable packs."
     descriptorFiles.from(bundledModDescriptorFiles)
-    expectedVersion.set(androidVersionName)
+    contentDir.set(contentRoot)
+    target.set(rootProject.providers.gradleProperty("modvoxel.contentTarget"))
     outputDir.set(layout.buildDirectory.dir("generated/bundled-mod-assets"))
 }
 
@@ -226,15 +163,8 @@ dependencies {
     implementation(project(":client-core"))
     implementation(project(":app"))
     implementation(libs.gson)
-    runtimeOnly(project(":mods:kit"))
-    implementation(project(":mods:base"))
-    implementation(project(":mods:deepfreeze"))
-    implementation(project(":mods:color"))
-    implementation(project(":mods:copper"))
-    implementation(project(":mods:wood"))
-    implementation(project(":mods:stone"))
-    implementation(project(":mods:tools"))
-    implementation(project(":mods:worldgen"))
+    availableLoadablePacks.forEach { implementation(project(it.module)) }
+    availableLibraryPacks.forEach { runtimeOnly(project(it.module)) }
 
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)

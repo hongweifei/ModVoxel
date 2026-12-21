@@ -9,9 +9,9 @@ import com.google.gson.Strictness;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
 
+import dev.modvoxel.api.content.ContentProfile;
 import dev.modvoxel.api.mod.ModDependency;
 import dev.modvoxel.api.mod.ModDescriptor;
-import dev.modvoxel.api.version.RuntimeVersion;
 import dev.modvoxel.loader.ModClassHandle;
 import dev.modvoxel.loader.ModDescriptorException;
 import dev.modvoxel.loader.ModDescriptorParser;
@@ -25,6 +25,7 @@ import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -32,8 +33,9 @@ import java.util.Set;
 /**
  * 从 APK 资源 {@code assets/modvoxel/bundled-mods.json} 读取内置模组描述符并构造预加载源。
  *
- * <p>资源由 Android 构建任务从各模组的 {@code modvoxel.mod.json} 汇总生成，是内置模组描述符的唯一来源。
- * 运行时严格校验资源 JSON、描述符字段、版本、依赖顺序与重复 id；任何缺失或非法数据都会立即抛出明确异常。</p>
+ * <p>资源由 Android 构建任务从活动内容目标的可加载内容包描述符生成，是内置模组描述符的唯一来源。
+ * 运行时严格校验资源 JSON、描述符字段、内容 profile 的 id 与版本、包依赖、依赖顺序与重复 id；
+ * 任何缺失、额外或不一致的数据都会立即抛出明确异常。</p>
  */
 public final class BundledMods {
 
@@ -61,8 +63,9 @@ public final class BundledMods {
      */
     public static BundledMods load(AssetManager assets) {
         Objects.requireNonNull(assets, "assets");
+        ContentProfile profile = ContentProfile.load();
         try (InputStream input = assets.open(RESOURCE_PATH)) {
-            return read(input, "asset " + RESOURCE_PATH);
+            return read(input, "asset " + RESOURCE_PATH, MAX_RESOURCE_BYTES, profile);
         } catch (IOException failure) {
             throw new IllegalStateException(
                     "Failed to open bundled mods resource '" + RESOURCE_PATH + "': "
@@ -72,24 +75,26 @@ public final class BundledMods {
     }
 
     /**
-     * 从输入流读取并严格解析内置模组资源。
+     * 从输入流读取并严格解析内置模组资源，并与内容 profile 交叉校验。
      *
      * @throws IllegalStateException 输入流缺失、读取失败或内容非法
      */
-    public static BundledMods read(InputStream input, String origin) {
-        return read(input, origin, MAX_RESOURCE_BYTES);
+    public static BundledMods read(InputStream input, String origin, ContentProfile profile) {
+        return read(input, origin, MAX_RESOURCE_BYTES, profile);
     }
 
     /**
-     * 从输入流读取并严格解析内置模组资源，最多接受 {@code maxBytes} 字节。
+     * 从输入流读取并严格解析内置模组资源，最多接受 {@code maxBytes} 字节，并与内容 profile 交叉校验。
      *
      * <p>使用 minSdk 26 可用的有界 {@code read(byte[])} 循环；读满上限后探测额外字节，
      * 超过上限、空流或读取失败均快速失败，并关闭输入流。</p>
      *
      * @throws IllegalStateException 输入流缺失、读取失败、超过上限、为空或内容非法
      */
-    public static BundledMods read(InputStream input, String origin, int maxBytes) {
+    public static BundledMods read(
+            InputStream input, String origin, int maxBytes, ContentProfile profile) {
         Objects.requireNonNull(origin, "origin");
+        Objects.requireNonNull(profile, "profile");
         if (input == null) {
             throw new IllegalStateException("Missing bundled mods resource: " + origin);
         }
@@ -102,7 +107,7 @@ public final class BundledMods {
                 throw new IllegalStateException(
                         "Bundled mods resource '" + origin + "' is empty");
             }
-            return parse(new String(bytes, StandardCharsets.UTF_8), origin);
+            return parse(new String(bytes, StandardCharsets.UTF_8), origin, profile);
         } catch (IOException failure) {
             throw new IllegalStateException(
                     "Failed to read bundled mods resource '" + origin + "'", failure);
@@ -152,14 +157,16 @@ public final class BundledMods {
     }
 
     /**
-     * 严格解析内置模组描述符 JSON 数组。
+     * 严格解析内置模组描述符 JSON 数组，并校验其 id、版本与依赖与内容 profile 一致。
      *
      * @param json 描述符数组 JSON
      * @param origin 诊断中使用的来源名称
-     * @throws IllegalStateException JSON 格式错误、字段非法、版本不匹配或 id 重复
+     * @param profile 当前活动内容目标 profile
+     * @throws IllegalStateException JSON 格式错误、字段非法、profile 不一致、版本不匹配或 id 重复
      */
-    public static BundledMods parse(String json, String origin) {
+    public static BundledMods parse(String json, String origin, ContentProfile profile) {
         Objects.requireNonNull(origin, "origin");
+        Objects.requireNonNull(profile, "profile");
         if (json == null) {
             throw new IllegalStateException("Missing bundled mods resource: " + origin);
         }
@@ -195,11 +202,6 @@ public final class BundledMods {
                 throw new IllegalStateException(
                         entryOrigin + ": invalid descriptor: " + failure.getMessage(), failure);
             }
-            if (!descriptor.version().equals(RuntimeVersion.semantic())) {
-                throw new IllegalStateException(
-                        entryOrigin + ": version '" + descriptor.version()
-                                + "' does not match runtime version '" + RuntimeVersion.text() + "'");
-            }
             if (!ids.add(descriptor.id())) {
                 throw new IllegalStateException(
                         "Duplicate bundled mod id '" + descriptor.id() + "' in " + origin);
@@ -217,6 +219,26 @@ public final class BundledMods {
         if (parsed.isEmpty()) {
             throw new IllegalStateException(
                     "Bundled mods resource '" + origin + "' contains no descriptors");
+        }
+        profile.validateLoadedMods(parsed);
+        int entryIndex = 0;
+        for (ModDescriptor descriptor : parsed) {
+            String entryOrigin = origin + "[" + entryIndex + "]";
+            ContentProfile.ContentPackage pack = profile.findPackage(descriptor.id()).orElseThrow();
+            LinkedHashSet<String> actualRequires = new LinkedHashSet<>();
+            for (ModDependency dependency : descriptor.dependencies()) {
+                actualRequires.add(dependency.modId());
+            }
+            if (!actualRequires.equals(new LinkedHashSet<>(pack.requires()))) {
+                throw new IllegalStateException(
+                        entryOrigin + ": dependencies " + actualRequires
+                                + " do not match content profile requires " + pack.requires());
+            }
+            if (!descriptor.optionalDependencies().isEmpty()) {
+                throw new IllegalStateException(
+                        entryOrigin + ": optional dependencies are not declared by content profile");
+            }
+            entryIndex++;
         }
         return new BundledMods(List.copyOf(parsed));
     }

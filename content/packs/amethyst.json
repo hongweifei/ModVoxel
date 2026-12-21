@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "id": "modvoxel.amethyst",
+  "module": ":mods:amethyst",
+  "kind": "THEME",
+  "status": "partial",
+  "version": "0.1.0",
+  "summary": "Amethyst geodes, crystal blocks, buds and related building content.",
+  "requires": [
+    "modvoxel.base",
+    "modvoxel.color"
+  ],
+  "libraries": [
+    "modvoxel.kit"
+  ],
+  "contentScopes": [
+    "amethyst",
+    "budding_amethyst",
+    "amethyst_cluster",
+    "tinted_glass"
+  ],
+  "originUpdates": [
+    "1.17"
+  ],
+  "gameVersions": [
+    "26.4.1"
+  ]
+}

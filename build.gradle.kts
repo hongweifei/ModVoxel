@@ -1,5 +1,6 @@
 plugins {
     base
+    id("modvoxel.content")
 }
 
 val modvoxelVersion = providers.gradleProperty("modvoxel.version").orNull
@@ -43,44 +44,6 @@ if (modvoxelVersionCodeValue == null || modvoxelVersionCodeValue <= 0) {
 allprojects {
     group = "dev.modvoxel"
     version = modvoxelVersion
-}
-
-val bundledModDescriptorFiles = fileTree("modules/mods") {
-    include("*/src/main/resources/modvoxel.mod.json")
-}
-
-tasks.register("verifyVersionMetadata") {
-    group = "verification"
-    description = "Verifies that every bundled modvoxel.mod.json version matches modvoxel.version."
-    inputs.property("modvoxel.version", modvoxelVersion)
-    inputs.files(bundledModDescriptorFiles)
-    doLast {
-        val descriptorFiles = bundledModDescriptorFiles.files.sortedBy { it.path }
-        if (descriptorFiles.isEmpty()) {
-            throw GradleException("No bundled modvoxel.mod.json files found under modules/mods")
-        }
-        val versionLine = Regex("""^\s*"version"\s*:\s*"([^"]*)"\s*,?\s*$""")
-        for (file in descriptorFiles) {
-            var found: Pair<Int, String>? = null
-            file.useLines { lines ->
-                lines.forEachIndexed { index, line ->
-                    if (found == null) {
-                        val match = versionLine.matchEntire(line)
-                        if (match != null) {
-                            found = (index + 1) to match.groupValues[1]
-                        }
-                    }
-                }
-            }
-            val (lineNumber, version) = found
-                ?: throw GradleException("${file.relativeTo(rootDir)}:1: missing top-level \"version\" field")
-            if (version != modvoxelVersion) {
-                throw GradleException(
-                    "${file.relativeTo(rootDir)}:$lineNumber: version \"$version\" does not match modvoxel.version \"$modvoxelVersion\"",
-                )
-            }
-        }
-    }
 }
 
 tasks.register<Exec>("installGitHooks") {

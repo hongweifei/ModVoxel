@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "modvoxel.stone",
+  "module": ":mods:stone",
+  "kind": "THEME",
+  "status": "partial",
+  "version": "0.1.0",
+  "summary": "Core stone families and shared stone building blocks.",
+  "requires": ["modvoxel.base", "modvoxel.earth"],
+  "libraries": ["modvoxel.kit"],
+  "contentScopes": ["stone", "cobblestone", "granite", "diorite", "andesite", "stone_bricks", "bricks"],
+  "originUpdates": ["1.0", "1.8", "1.14"],
+  "gameVersions": ["26.4.1"]
+}
