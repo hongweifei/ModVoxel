@@ -53,7 +53,7 @@ ModVoxel 是一个用 Java 25 独立开发、模组优先的体素游戏与运�
 ### 环境要求
 
 - **JDK 25**：Gradle 工具链和 `--release` 目标均为 25。包装器可通过 Foojay 解析器自动获取工具链；如果网络受限，请设置 `JAVA_HOME`。
-- **Gradle 9.9.1**：仓库自带 Gradle Wrapper，直接使用 `./gradlew`（Windows 下为 `gradlew.bat`）。
+- **Gradle 9.9.4**：仓库自带 Gradle Wrapper，直接使用 `./gradlew`（Windows 下为 `gradlew.bat`）。
 - **Android 构建**：需要 Android SDK 37，并设置 `ANDROID_HOME` 或 `ANDROID_SDK_ROOT`；AGP 9.5.3 配置位于 `modules/android/build.gradle.kts`。
 - 已验证的 JDK 25 发行版为 Microsoft OpenJDK 25，路径 `C:/Program Files/Microsoft/jdk-25.0.5.103-hotspot`（`java`/`javac` 25.0.5.1）。
 
@@ -82,7 +82,7 @@ gradle build
 
 测试工作区和启动准备目录位于被 Git 忽略的根 `.work/` 目录，构建输出写入各模块的 `build/` 目录。测试矩阵、证据位置与基准测试说明见 [`docs/testing.md`](docs/testing.md)；内置模组的测试由各自模块维护，`mods:base` 通过共享 `testFixtures` 测试夹具提供跨模组集成与性能测试。
 
-最终干净构建（JDK 25）通过：232 个可执行任务（221 executed、11 up-to-date）、323 项测试（0 失败/错误/跳过）、19 个模块资源校验通过、Android lint 0 错误 / 9 警告；Android 调试 APK 与未签名发布 APK 的数据、资源条目与校验和见 [`docs/android.md`](docs/android.md)，构建证据位于 `.work/resources-final-verify3/`。
+最终干净构建（JDK 25，Gradle 9.9.4）通过：232 个可执行任务（223 executed、9 up-to-date）、323 项测试（0 失败/错误/跳过）、19 个模块资源校验通过、Android lint 0 错误 / 7 警告；Android 调试 APK 与未签名发布 APK 的数据、资源条目与校验和见 [`docs/android.md`](docs/android.md)，构建证据位于 `.work/pr-deps-verify/`。
 
 ### 运行桌面客户端
 

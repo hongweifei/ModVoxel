@@ -4,15 +4,16 @@
 
 ## 最终干净构建验证（0.1.0）
 
-证据：`.work/resources-final-verify3/`（构建日志、资源校验、工具演示、音频自检、OpenGL/Vulkan/设置界面截图与日志）。
+证据：`.work/pr-deps-verify/`（构建日志、资源校验、工具演示、音频自检、OpenGL/Vulkan/设置界面截图与日志）。
+验证环境：JDK 25、Gradle 9.9.4、Gson 2.15.0、JUnit 5.13.4。
 
 | 检查项 | 验证结果 |
 | --- | --- |
-| `./gradlew clean build verifyVersionMetadata validateResources`（JDK 25） | `BUILD SUCCESSFUL`；**232 个可执行任务**（221 executed、11 up-to-date）；**323 项测试**，0 失败 / 0 错误 / 0 跳过；**19 个模块资源校验通过** |
+| `./gradlew clean build verifyVersionMetadata validateResources`（JDK 25，Gradle 9.9.4） | `BUILD SUCCESSFUL`；**232 个可执行任务**（223 executed、9 up-to-date）；**323 项测试**，0 失败 / 0 错误 / 0 跳过；**19 个模块资源校验通过** |
 | 测试矩阵（323 项） | android 28、api 22、app 3、client-core 147、desktop 22、engine 34、loader 14、mods:base 15、mods:deepfreeze 7、mods:kit 7、mods:worldgen 6、network 14、render-api 2、tools 2；`color`、`copper`、`stone`、`mods:tools`、`wood` 无独立测试结果 |
-| Android lint | **0 错误 / 9 警告** |
-| Android 调试 APK | `modules/android/build/outputs/apk/debug/android-debug.apk` — **1,999,036 字节**，SHA-256 `4bb3b83c35b27638e159541f9c838d4c5ea485f995811f12aa709edc8e86c3c6`；versionCode 1 / versionName 0.1.0；内嵌 `modvoxel/version.properties` 为 `0.1.0`；105 个资源条目（426,806 B），包含 `assets/modvoxel/bundled-mods.json`（3,738 B，8 模组）、8 个 GLES 着色器、46 个模组 TSV 与 23 个 UI/图标/字形资源 |
-| Android 发布 APK（未签名） | `modules/android/build/outputs/apk/release/android-release-unsigned.apk` — **1,365,469 字节**，SHA-256 `06f8ed2b365df90521162e35f4b996b61cca462b535a9d7963fb7aba57e312f5`；versionCode 1 / versionName 0.1.0；内嵌 `modvoxel/version.properties` 为 `0.1.0`；资源条目、bundled 模组与 GLES 着色器组成与调试 APK 一致 |
+| Android lint | **0 错误 / 7 警告** |
+| Android 调试 APK | `modules/android/build/outputs/apk/debug/android-debug.apk` — **2,007,144 字节**，SHA-256 `d4a3fcf0ab105b0c1f75918d5c445348aeb05a472552708f3a1e17187afd3e2c`；versionCode 1 / versionName 0.1.0；内嵌 `modvoxel/version.properties` 为 `0.1.0`；105 个资源条目（426,806 B），包含 `assets/modvoxel/bundled-mods.json`（3,738 B，8 模组）、8 个 GLES 着色器、46 个模组 TSV 与 23 个 UI/图标/字形资源；25 个 DEX 文件 |
+| Android 发布 APK（未签名） | `modules/android/build/outputs/apk/release/android-release-unsigned.apk` — **1,371,313 字节**，SHA-256 `6a3dd938e49376373866817d0aaf07d1dcea0f30f32669bc7e16c0b1e439168c`；versionCode 1 / versionName 0.1.0；内嵌 `modvoxel/version.properties` 为 `0.1.0`；资源条目、bundled 模组与 GLES 着色器组成与调试 APK 一致；2 个 DEX 文件 |
 | 资源统计 | `modules/**/src/main/resources/**` 共 **121 文件、448,537 B**（TSV 53、JSON 42、vert 8、frag 8、SPV 8、TXT 2）；`src/test/resources` 1 文件 11 B；合计 122 文件 448,548 B；Android 生成 `bundled-mods.json` 3,738 B；8 个内容模组 53 文件 120,040 B；`mods:kit` 含 `shapes.tsv` 1,725 B |
 | 无头内置内容演示 | `:tools:run` — 通过：8 个模组、1314 个方块、1694 个物品、984 个配方；挖掘/放置/合成/工具使用/保存往返 OK |
 | 音频与桌面冒烟 | `--audio-test` — `AUDIO-TEST OK`（sounds=610、distinctSignatures=603）；OpenGL 与 Vulkan 在 640x360、种子 42 下 3 帧捕获通过；设置界面 5 帧捕获通过 |
@@ -69,7 +70,7 @@ gradle build
 
 ## 证据位置
 
-- 最终干净构建、资源校验、APK、工具演示、音频自检与桌面冒烟：`.work/resources-final-verify3/`
+- 最终干净构建、资源校验、APK、工具演示、音频自检与桌面冒烟：`.work/pr-deps-verify/`
 - 各专题验证与截图：按 [`android.md`](android.md)、[`renderer.md`](renderer.md)、[`ui.md`](ui.md)、[`audio.md`](audio.md) 与 [`resources.md`](resources.md) 中的当前证据路径。
 
 ## 基准测试工具
@@ -84,5 +85,5 @@ gradle build
 ## 验证政策
 
 - 最终干净构建的计数记录在上方最终验证结果中；更改构建或测试配置时请重新运行完整干净构建，开发过程中使用聚焦模块测试。
-- 保持 Android lint 零错误，并明确记录警告。当前已验证的 Android lint 为 0 错误 / 9 警告；干净调试 APK 与未签名发布 APK 的大小/哈希列于上方验证结果中。
+- 保持 Android lint 零错误，并明确记录警告。当前已验证的 Android lint 为 0 错误 / 7 警告；干净调试 APK 与未签名发布 APK 的大小/哈希列于上方验证结果中。
 - 当前合并内容计数与路径覆盖率的规范来源为 [`content-parity-26.4.1.md`](content-parity-26.4.1.md)；测试断言注册表总数。

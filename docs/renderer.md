@@ -170,7 +170,7 @@ Android 源码编译与单元测试包含在最终干净构建验证中；完整
 
 ## 当前验证
 
-最终干净构建与冒烟日志位于 `.work/resources-final-verify3/`；完整构建与测试计数见 [`testing.md`](testing.md)。
+最终干净构建与冒烟日志位于 `.work/pr-deps-verify/`；完整构建与测试计数见 [`testing.md`](testing.md)。
 
 - OpenGL 3.3：`opengl-smoke.log` / `opengl-smoke.png` — 640x360、种子 42 下 3 帧捕获通过。
 - Vulkan：`vulkan-smoke.log` / `vulkan-smoke.png` — 640x360、种子 42 下 3 帧捕获通过。
