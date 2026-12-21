@@ -2,6 +2,7 @@ package dev.modvoxel.network;
 
 import dev.modvoxel.api.ResourceLocation;
 import dev.modvoxel.api.content.Block;
+import dev.modvoxel.api.content.BlockProperty;
 import dev.modvoxel.api.content.BlockState;
 import dev.modvoxel.api.content.EquipmentSlot;
 import dev.modvoxel.api.content.Item;
@@ -209,6 +210,8 @@ class InventoryAndBlockEditIntegrationTest extends NetworkIntegrationTestBase {
             BlockPos supportAabb = new BlockPos(7, spawnY, 8);
             BlockPos aabbTarget = new BlockPos(8, spawnY, 8);
             BlockPos thirdTarget = new BlockPos(10, spawnY + 1, 8);
+            BlockState clientAir = clientBlock(AIR);
+            BlockState clientStone = clientBlock(STONE);
 
             server.callOnServer(world -> {
                 Registry<Block> blocks = world.registries().registry(Registries.BLOCK);
@@ -220,17 +223,28 @@ class InventoryAndBlockEditIntegrationTest extends NetworkIntegrationTestBase {
                 world.setBlockState(thirdTarget, air);
                 world.setBlockState(supportAabb, stone);
                 world.setBlockState(aabbTarget, air);
+                world.setBlockState(new BlockPos(7, spawnY - 1, 8), stone);
+                world.setBlockState(new BlockPos(9, spawnY - 1, 8), stone);
+                world.setBlockState(new BlockPos(8, spawnY - 1, 7), stone);
+                world.setBlockState(new BlockPos(8, spawnY - 1, 9), stone);
+                world.setBlockState(new BlockPos(8, spawnY - 2, 8), stone);
                 return null;
             });
             assertEquals(STONE, serverBlockId(server, groundPos));
+            BlockPos setupMarker = new BlockPos(6, spawnY, 8);
+            server.setBlock(setupMarker, serverBlock(server, STONE));
+            alice.await(snapshot -> clientStone.equals(snapshot.blockChanges().get(setupMarker)),
+                    Duration.ofSeconds(10));
+            bob.await(snapshot -> clientStone.equals(snapshot.blockChanges().get(setupMarker)),
+                    Duration.ofSeconds(10));
+            aliceEvents.blockChanges.set(0);
+            bobEvents.blockChanges.set(0);
 
             Item serverStone = server.registries().registry(Registries.ITEM).getOrThrow(STONE);
             Item serverPickaxe = server.registries().registry(Registries.ITEM)
                     .getOrThrow(ResourceLocation.parse("modvoxel.equipment:stone_pickaxe"));
             setServerSlotAndAwait(server, alice, aliceId, 0, ItemStack.of(serverPickaxe, 1));
             setServerSlotAndAwait(server, alice, aliceId, 1, ItemStack.of(serverStone, 2));
-            BlockState clientAir = clientBlock(AIR);
-            BlockState clientStone = clientBlock(STONE);
             assertEquals(0, aliceEvents.blockChanges.get());
             assertEquals(0, bobEvents.blockChanges.get());
 
@@ -434,6 +448,232 @@ class InventoryAndBlockEditIntegrationTest extends NetworkIntegrationTestBase {
             }
             server.close();
         }
+    }
+
+    @Test
+    void placementReplacesWaterAndLavaSourceAndFlowingStates() throws Exception {
+        DedicatedServer server = startServer(null, 4, 1, 5000, 30000);
+        NetworkClient alice = null;
+        NetworkClient bob = null;
+        try {
+            RecordingListener aliceEvents = new RecordingListener();
+            RecordingListener bobEvents = new RecordingListener();
+            alice = NetworkClient.connect("127.0.0.1", server.port(), clientRegistries(), "alice",
+                    Duration.ofSeconds(10), aliceEvents);
+            bob = NetworkClient.connect("127.0.0.1", server.port(), clientRegistries(), "bob",
+                    Duration.ofSeconds(10), bobEvents);
+            assertTrue(server.awaitPlayerCount(2, Duration.ofSeconds(10)));
+            long aliceId = alice.state().playerId();
+            ClientState ready = alice.await(snapshot ->
+                    snapshot.inventory().size() == Protocol.PLAYER_INVENTORY_SIZE
+                            && snapshot.chunks().containsKey(new ChunkPos(0, 0)), Duration.ofSeconds(15));
+            int spawnY = (int) Math.floor(ready.spawnY());
+            ResourceLocation lava = ResourceLocation.parse("modvoxel.base:lava");
+            BlockPos waterSource = new BlockPos(10, spawnY + 1, 5);
+            BlockPos waterFlowing = new BlockPos(11, spawnY + 1, 5);
+            BlockPos lavaSource = new BlockPos(10, spawnY + 1, 11);
+            BlockPos lavaFlowing = new BlockPos(11, spawnY + 1, 11);
+            BlockPos liquidSupportProbe = new BlockPos(10, spawnY + 2, 5);
+            BlockState clientAir = clientBlock(AIR);
+            BlockState clientStone = clientBlock(STONE);
+            BlockState clientWater = clientBlock(WATER);
+            BlockState clientLava = clientBlock(lava);
+            BlockState clientFlowingWater = fluidState(clientRegistries(), WATER, 7, false);
+            BlockState clientFlowingLava = fluidState(clientRegistries(), lava, 7, false);
+
+            server.callOnServer(world -> {
+                Registry<Block> blocks = world.registries().registry(Registries.BLOCK);
+                BlockState stone = blocks.getOrThrow(STONE).defaultState();
+                BlockState air = blocks.getOrThrow(AIR).defaultState();
+                List<BlockPos> stonePositions = List.of(
+                        new BlockPos(10, spawnY, 5), new BlockPos(11, spawnY, 5),
+                        new BlockPos(9, spawnY + 1, 5), new BlockPos(12, spawnY + 1, 5),
+                        new BlockPos(10, spawnY + 1, 4), new BlockPos(11, spawnY + 1, 4),
+                        new BlockPos(10, spawnY + 1, 6), new BlockPos(11, spawnY + 1, 6),
+                        new BlockPos(10, spawnY, 11), new BlockPos(11, spawnY, 11),
+                        new BlockPos(9, spawnY + 1, 11), new BlockPos(12, spawnY + 1, 11),
+                        new BlockPos(10, spawnY + 1, 10), new BlockPos(11, spawnY + 1, 10),
+                        new BlockPos(10, spawnY + 1, 12), new BlockPos(11, spawnY + 1, 12));
+                for (BlockPos position : stonePositions) {
+                    world.setBlockState(position, stone);
+                }
+                world.setBlockState(liquidSupportProbe, air);
+                world.setBlockState(waterSource, fluidState(world.registries(), WATER, 8, false));
+                world.setBlockState(waterFlowing, fluidState(world.registries(), WATER, 7, false));
+                world.setBlockState(lavaSource, fluidState(world.registries(), lava, 8, false));
+                world.setBlockState(lavaFlowing, fluidState(world.registries(), lava, 7, false));
+                return null;
+            });
+            BlockPos setupMarker = new BlockPos(6, spawnY + 1, 8);
+            server.setBlock(setupMarker, serverBlock(server, STONE));
+            alice.await(snapshot -> clientStone.equals(snapshot.blockChanges().get(setupMarker)),
+                    Duration.ofSeconds(10));
+            bob.await(snapshot -> clientStone.equals(snapshot.blockChanges().get(setupMarker)),
+                    Duration.ofSeconds(10));
+            aliceEvents.blockChanges.set(0);
+            bobEvents.blockChanges.set(0);
+
+            Item serverStone = server.registries().registry(Registries.ITEM).getOrThrow(STONE);
+            setServerSlotAndAwait(server, alice, aliceId, 1, ItemStack.of(serverStone, 4));
+            alice.selectHeldSlot(1);
+            alice.await(snapshot -> snapshot.heldSlot() == 1
+                    && !snapshot.inventory().get(1).isEmpty()
+                    && snapshot.inventory().get(1).count() == 4, Duration.ofSeconds(10));
+
+            List<ResourceLocation> replacedBlocks = new CopyOnWriteArrayList<>();
+            Subscription capturePlacement = server.callOnServer(world -> world.events().subscribe(
+                    BlockPlaceEvent.class, event -> replacedBlocks.add(
+                            world.registries().registry(Registries.BLOCK)
+                                    .keyOfOrThrow(event.previousState().block()).location())));
+            try {
+                // 液体不能作为支撑方块：目标为水面上方空气，且点击面指向水格。
+                long seqSupport = alice.requestPlace(liquidSupportProbe, Direction.UP.ordinal(), 1, clientAir);
+                ClientState afterSupport = alice.await(snapshot ->
+                        snapshot.editResults().containsKey(seqSupport), Duration.ofSeconds(10));
+                BlockEditOutcome supportOutcome = afterSupport.editResults().get(seqSupport);
+                assertFalse(supportOutcome.accepted());
+                assertTrue(supportOutcome.reason().contains("support"), supportOutcome.reason());
+                assertEquals(AIR, serverBlockId(server, liquidSupportProbe));
+                assertEquals(4, afterSupport.inventory().get(1).count());
+                assertEquals(0, aliceEvents.blockChanges.get());
+
+                record LiquidCase(BlockPos target, BlockState clientExpected) {
+                }
+                List<LiquidCase> cases = List.of(
+                        new LiquidCase(waterFlowing, clientFlowingWater),
+                        new LiquidCase(waterSource, clientWater),
+                        new LiquidCase(lavaFlowing, clientFlowingLava),
+                        new LiquidCase(lavaSource, clientLava));
+                int remaining = cases.size();
+                for (int index = 0; index < cases.size(); index++) {
+                    LiquidCase liquidCase = cases.get(index);
+                    long sequence = alice.requestPlace(
+                            liquidCase.target(), Direction.UP.ordinal(), 1, liquidCase.clientExpected());
+                    ClientState after = alice.await(snapshot ->
+                            snapshot.editResults().containsKey(sequence)
+                                    && clientStone.equals(snapshot.blockChanges().get(liquidCase.target())),
+                            Duration.ofSeconds(10));
+                    BlockEditOutcome outcome = after.editResults().get(sequence);
+                    assertTrue(outcome.accepted(), outcome.reason());
+                    assertNull(outcome.correctedState());
+                    remaining--;
+                    assertEquals(remaining, after.inventory().get(1).count());
+                    bob.await(snapshot -> clientStone.equals(snapshot.blockChanges().get(liquidCase.target())),
+                            Duration.ofSeconds(10));
+                    final int expectedChanges = index + 1;
+                    assertTrue(aliceEvents.await(events -> events.blockChanges.get() >= expectedChanges,
+                            Duration.ofSeconds(10)));
+                    assertTrue(bobEvents.await(events -> events.blockChanges.get() >= expectedChanges,
+                            Duration.ofSeconds(10)));
+                    assertEquals(STONE, serverBlockId(server, liquidCase.target()));
+                    assertInventoryInSync(server, alice, aliceId);
+                }
+                assertTrue(server.awaitServerTicks(3, Duration.ofSeconds(15)));
+                assertEquals(4, aliceEvents.blockChanges.get());
+                assertEquals(4, bobEvents.blockChanges.get());
+                assertEquals(List.of(WATER, WATER, lava, lava), replacedBlocks);
+            } finally {
+                capturePlacement.close();
+            }
+        } finally {
+            if (alice != null) {
+                alice.close();
+            }
+            if (bob != null) {
+                bob.close();
+            }
+            server.close();
+        }
+    }
+
+    @Test
+    void placingIntoWaterSourceUpdatesNeighborFluidAndClientChunks() throws Exception {
+        DedicatedServer server = startServer(null, 4, 1, 5000, 30000);
+        NetworkClient alice = null;
+        try {
+            RecordingListener aliceEvents = new RecordingListener();
+            alice = NetworkClient.connect("127.0.0.1", server.port(), clientRegistries(), "alice",
+                    Duration.ofSeconds(10), aliceEvents);
+            assertTrue(server.awaitPlayerCount(1, Duration.ofSeconds(10)));
+            long aliceId = alice.state().playerId();
+            ClientState ready = alice.await(snapshot ->
+                    snapshot.inventory().size() == Protocol.PLAYER_INVENTORY_SIZE
+                            && snapshot.chunks().containsKey(new ChunkPos(0, 0)), Duration.ofSeconds(15));
+            int spawnY = (int) Math.floor(ready.spawnY());
+            BlockPos waterSource = new BlockPos(10, spawnY + 1, 5);
+            BlockPos waterFlowing = new BlockPos(11, spawnY + 1, 5);
+            BlockState clientAir = clientBlock(AIR);
+            BlockState clientStone = clientBlock(STONE);
+            BlockState clientWater = clientBlock(WATER);
+            Block clientWaterBlock = clientRuntime.registries().registry(Registries.BLOCK).getOrThrow(WATER);
+
+            server.callOnServer(world -> {
+                Registry<Block> blocks = world.registries().registry(Registries.BLOCK);
+                BlockState stone = blocks.getOrThrow(STONE).defaultState();
+                BlockState air = blocks.getOrThrow(AIR).defaultState();
+                List<BlockPos> stonePositions = List.of(
+                        new BlockPos(10, spawnY, 5), new BlockPos(11, spawnY, 5),
+                        new BlockPos(9, spawnY + 1, 5), new BlockPos(12, spawnY + 1, 5),
+                        new BlockPos(10, spawnY + 1, 4), new BlockPos(11, spawnY + 1, 4),
+                        new BlockPos(10, spawnY + 1, 6), new BlockPos(11, spawnY + 1, 6));
+                for (BlockPos position : stonePositions) {
+                    world.setBlockState(position, stone);
+                }
+                world.setBlockState(waterFlowing, air);
+                world.setBlockState(waterSource, fluidState(world.registries(), WATER, 8, false));
+                return null;
+            });
+            alice.await(snapshot -> {
+                BlockState flowing = snapshot.blockChanges().get(waterFlowing);
+                return flowing != null && flowing.block() == clientWaterBlock;
+            }, Duration.ofSeconds(10));
+            assertEquals(WATER, serverBlockId(server, waterFlowing));
+
+            Item serverStone = server.registries().registry(Registries.ITEM).getOrThrow(STONE);
+            setServerSlotAndAwait(server, alice, aliceId, 1, ItemStack.of(serverStone, 1));
+            alice.selectHeldSlot(1);
+            alice.await(snapshot -> snapshot.heldSlot() == 1
+                    && !snapshot.inventory().get(1).isEmpty(), Duration.ofSeconds(10));
+
+            long sequence = alice.requestPlace(waterSource, Direction.UP.ordinal(), 1, clientWater);
+            ClientState after = alice.await(snapshot ->
+                    snapshot.editResults().containsKey(sequence)
+                            && clientStone.equals(snapshot.blockChanges().get(waterSource)),
+                    Duration.ofSeconds(10));
+            BlockEditOutcome outcome = after.editResults().get(sequence);
+            assertTrue(outcome.accepted(), outcome.reason());
+            assertInventoryInSync(server, alice, aliceId);
+            assertEquals(STONE, serverBlockId(server, waterSource));
+
+            ClientState drained = alice.await(snapshot ->
+                    clientAir.equals(snapshot.blockChanges().get(waterFlowing)), Duration.ofSeconds(10));
+            assertNotNull(drained);
+            assertEquals(AIR, serverBlockId(server, waterFlowing));
+            assertEquals(STONE, serverBlockId(server, waterSource));
+            assertInventoryInSync(server, alice, aliceId);
+        } finally {
+            if (alice != null) {
+                alice.close();
+            }
+            server.close();
+        }
+    }
+
+    private static BlockState fluidState(RegistryAccess registries, ResourceLocation blockId, int level, boolean falling) {
+        Block block = registries.registry(Registries.BLOCK).getOrThrow(blockId);
+        return block.defaultState()
+                .with(intProperty(block, "level"), level)
+                .with(boolProperty(block, "falling"), falling);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static BlockProperty<Integer> intProperty(Block block, String name) {
+        return (BlockProperty<Integer>) block.property(name).orElseThrow();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static BlockProperty<Boolean> boolProperty(Block block, String name) {
+        return (BlockProperty<Boolean>) block.property(name).orElseThrow();
     }
 
     private void duplicateSequenceIdsAndMalformedBlockEditPacketsAreRejected() throws Exception {

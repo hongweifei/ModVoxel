@@ -147,12 +147,12 @@ final class BlockEditService {
             rejectEdit(session, sequenceId, "Support block is outside world bounds", current);
             return;
         }
-        if (!current.block().settings().replaceable()) {
+        if (!BlockActions.canReplaceForPlacement(current)) {
             rejectEdit(session, sequenceId, "Placement position is not replaceable", current);
             return;
         }
         BlockState clickedState = world.getBlockState(clicked);
-        if (clickedState.block().settings().replaceable()) {
+        if (clickedState.block().settings().replaceable() || clickedState.block().settings().liquid()) {
             rejectEdit(session, sequenceId, "No support block to place against", current);
             return;
         }
@@ -183,7 +183,7 @@ final class BlockEditService {
         if (!placed) {
             BlockState now = world.getLoadedBlockState(placement).orElse(current);
             String reason;
-            if (!now.block().settings().replaceable()) {
+            if (!BlockActions.canReplaceForPlacement(now)) {
                 reason = "Placement position is not replaceable";
             } else if (session.inventory.getStack(request.hotbarSlot()).isEmpty()) {
                 reason = "Hotbar slot is empty";

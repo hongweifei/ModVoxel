@@ -6,8 +6,7 @@ import dev.modvoxel.api.event.EventPriority;
 import dev.modvoxel.api.math.BlockPos;
 import dev.modvoxel.app.GameRuntime;
 import dev.modvoxel.app.RuntimeOptions;
-import dev.modvoxel.engine.action.BlockBreakEvent;
-import dev.modvoxel.engine.action.BlockPlaceEvent;
+import dev.modvoxel.engine.block.BlockStateChangedEvent;
 import dev.modvoxel.engine.world.World;
 import dev.modvoxel.network.protocol.ContentFingerprint;
 import dev.modvoxel.network.protocol.Packet;
@@ -98,14 +97,7 @@ final class ServerLifecycle {
     }
 
     private void subscribeWorldEvents() {
-        server.runtime.events().subscribe(BlockPlaceEvent.class, EventPriority.LOWEST, event -> {
-            GameRuntime current = server.runtime;
-            if (current != null && event.world() == current.world()
-                    && !server.blockEdits.isBroadcastSuppressed()) {
-                enqueueBlockEvent(event.position(), event);
-            }
-        });
-        server.runtime.events().subscribe(BlockBreakEvent.class, EventPriority.LOWEST, event -> {
+        server.runtime.events().subscribe(BlockStateChangedEvent.class, EventPriority.LOWEST, event -> {
             GameRuntime current = server.runtime;
             if (current != null && event.world() == current.world()
                     && !server.blockEdits.isBroadcastSuppressed()) {

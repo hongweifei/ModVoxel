@@ -35,7 +35,7 @@ public final class EntityPhysics {
     /** 在液体内部施加小的向上浮力加速度。 */
     public static final double WATER_BUOYANCY = 0.01;
     /** 在完全向上游泳输入时，每刻会产生额外的向上加速度。 */
-    public static final double SWIM_UP_ACCELERATION = 0.12;
+    public static final double SWIM_UP_ACCELERATION = 0.045;
 
     enum Axis {
         X, Y, Z

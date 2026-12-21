@@ -89,6 +89,7 @@ abstract class NetworkIntegrationTestBase {
     static final ResourceLocation TORCH = ResourceLocation.parse("modvoxel.workstations:torch");
     static final ResourceLocation STONE = ResourceLocation.parse("modvoxel.stone:stone");
     static final ResourceLocation AIR = ResourceLocation.parse("modvoxel.base:air");
+    static final ResourceLocation WATER = ResourceLocation.parse("modvoxel.base:water");
 
     static Path workspace;
     static Path modsDir;

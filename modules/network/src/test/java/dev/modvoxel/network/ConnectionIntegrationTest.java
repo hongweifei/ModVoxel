@@ -87,6 +87,52 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ConnectionIntegrationTest extends NetworkIntegrationTestBase {
     @Test
+    void fluidFlowBroadcastsLevelAndFallingStatesToClients() throws Exception {
+        DedicatedServer server = startServer(null, 4, 1, 5000, 30000);
+        NetworkClient alice = null;
+        NetworkClient bob = null;
+        try {
+            alice = NetworkClient.connect("127.0.0.1", server.port(), clientRegistries(), "alice",
+                    Duration.ofSeconds(10));
+            bob = NetworkClient.connect("127.0.0.1", server.port(), clientRegistries(), "bob",
+                    Duration.ofSeconds(10));
+            assertTrue(server.awaitPlayerCount(2, Duration.ofSeconds(10)));
+            int sourceY = (int) Math.floor(alice.state().spawnY()) + 6;
+            BlockPos source = new BlockPos(8, sourceY, 8);
+            BlockPos below = new BlockPos(8, sourceY - 1, 8);
+            BlockPos side = new BlockPos(9, sourceY, 8);
+            server.callOnServer(world -> {
+                Block air = world.registries().registry(Registries.BLOCK).getOrThrow(AIR);
+                world.setBlockState(source, air.defaultState());
+                world.setBlockState(below, air.defaultState());
+                world.setBlockState(side, air.defaultState());
+                return null;
+            });
+            Block water = clientRegistries().registry(Registries.BLOCK).getOrThrow(WATER);
+            server.setBlock(source, serverBlock(server, WATER));
+            java.util.function.Predicate<ClientState> flowed = snapshot -> {
+                BlockState falling = snapshot.blockChanges().get(below);
+                BlockState horizontal = snapshot.blockChanges().get(side);
+                return falling != null && falling.block() == water
+                        && Boolean.TRUE.equals(falling.values().get("falling"))
+                        && horizontal != null && horizontal.block() == water
+                        && Integer.valueOf(7).equals(horizontal.values().get("level"))
+                        && Boolean.FALSE.equals(horizontal.values().get("falling"));
+            };
+            alice.await(flowed, Duration.ofSeconds(15));
+            bob.await(flowed, Duration.ofSeconds(15));
+        } finally {
+            if (alice != null) {
+                alice.close();
+            }
+            if (bob != null) {
+                bob.close();
+            }
+            server.close();
+        }
+    }
+
+    @Test
     void connectionLifecycleAndProtocolRejections() throws Exception {
         statusLoginChunksChatMovementAndCleanDisconnect();
         blockChangesBroadcastFromServerAndEventsAndSaveRoundTrips();

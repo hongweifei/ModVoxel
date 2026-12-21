@@ -41,7 +41,20 @@ public final class BlockActions {
     }
 
     /**
-     * 将库存槽位中的可放置物品放置在可替换位置。
+     * 判断放置目标格是否可被新方块替换。
+     *
+     * <p>可替换方块（空气、草等）和所有液体方块都可放置替换；液体的源状态与流动状态均为
+     * {@code liquid(true)}，无需额外声明 {@code replaceable}。放置后原液体单元被新方块占据，
+     * 流体模拟会按状态变化重新调度相邻流体。</p>
+     */
+    public static boolean canReplaceForPlacement(BlockState state) {
+        Objects.requireNonNull(state, "state");
+        BlockSettings settings = state.block().settings();
+        return settings.replaceable() || settings.liquid();
+    }
+
+    /**
+     * 将库存槽位中的可放置物品放置在可替换位置（包括水、熔岩等液体单元）。
      *
      * @return true 如果放置了方块并且消耗了一个物品
      */
@@ -69,7 +82,7 @@ public final class BlockActions {
                 "Item in slot " + inventorySlot + " references unregistered block '" + placeableId.get() + "'"));
 
         BlockState previous = world.getBlockState(position);
-        if (!previous.block().settings().replaceable()) {
+        if (!canReplaceForPlacement(previous)) {
             return false;
         }
         BlockState placed = block.defaultState();
@@ -82,7 +95,7 @@ public final class BlockActions {
             return false;
         }
         BlockState current = world.getBlockState(position);
-        if (!current.equals(previous) || !current.block().settings().replaceable()) {
+        if (!current.equals(previous) || !canReplaceForPlacement(current)) {
             return false;
         }
         if (placed.block().settings().blockEntityType().isPresent()) {

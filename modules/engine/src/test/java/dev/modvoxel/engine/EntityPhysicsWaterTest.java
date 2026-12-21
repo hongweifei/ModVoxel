@@ -58,7 +58,8 @@ class EntityPhysicsWaterTest {
                 "neutral fall in water must be slower than dry gravity");
 
         Vec3 swim = EntityPhysics.applyLiquidPhysics(world, wet, Vec3.ZERO, 0.08, 1.0);
-        assertEquals(-0.01 + EntityPhysics.SWIM_UP_ACCELERATION, swim.y(), 1.0e-9);
+        assertEquals(EntityPhysics.WATER_BUOYANCY - 0.08 * EntityPhysics.WATER_GRAVITY_FACTOR
+                + EntityPhysics.SWIM_UP_ACCELERATION, swim.y(), 1.0e-9);
         assertTrue(swim.y() > 0.0, "full upward swim input must produce upward velocity");
         Vec3 halfSwim = EntityPhysics.applyLiquidPhysics(world, wet, Vec3.ZERO, 0.08, 0.5);
         assertTrue(halfSwim.y() > zeroGravityWater.y() && halfSwim.y() < swim.y());

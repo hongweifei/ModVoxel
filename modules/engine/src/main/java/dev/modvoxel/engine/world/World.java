@@ -28,6 +28,7 @@ import java.util.Collection;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
  * 方块世界由延迟生成的 {@link ChunkColumn} 支持。
@@ -58,6 +59,7 @@ public final class World {
     private WorldEntityStore entityStore;
     private WorldFluidStates fluidStates;
     private WorldRandomTicks randomTicks;
+    private final ConcurrentLinkedQueue<ChunkColumn> pendingChunkLoadEvents = new ConcurrentLinkedQueue<>();
     private final WorldScheduledTicks scheduledTicks = new WorldScheduledTicks();
     private long currentTick;
     private RecipeManager recipes;
@@ -274,6 +276,7 @@ public final class World {
      */
     public void loadChunk(ChunkColumn chunk) {
         chunkStore.loadChunk(chunk);
+        events.post(new ChunkLoadedEvent(this, chunk));
     }
 
     /**
@@ -611,10 +614,22 @@ public final class World {
                     "World tick must advance forward; current=" + currentTick + ", requested=" + newTick);
         }
         currentTick = newTick;
+        drainPendingChunkLoadEvents();
         processScheduledBlockTicks();
         tickBlockEntities();
         tickEntities();
         tickRandomBlocks();
+    }
+
+    private void drainPendingChunkLoadEvents() {
+        ChunkColumn chunk;
+        while ((chunk = pendingChunkLoadEvents.poll()) != null) {
+            events.post(new ChunkLoadedEvent(this, chunk));
+        }
+    }
+
+    void enqueueChunkLoaded(ChunkColumn chunk) {
+        pendingChunkLoadEvents.add(Objects.requireNonNull(chunk, "chunk"));
     }
 
     private void processScheduledBlockTicks() {

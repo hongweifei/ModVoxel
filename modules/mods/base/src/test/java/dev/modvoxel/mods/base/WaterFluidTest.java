@@ -4,9 +4,13 @@ import dev.modvoxel.api.content.Block;
 import dev.modvoxel.api.content.BlockState;
 import dev.modvoxel.api.event.SimpleEventBus;
 import dev.modvoxel.api.math.BlockPos;
+import dev.modvoxel.api.math.Vec3;
 import dev.modvoxel.api.registry.Registries;
+import dev.modvoxel.engine.entity.Entity;
+import dev.modvoxel.engine.entity.EntityPhysics;
 import dev.modvoxel.engine.fluid.FluidSimulation;
 import dev.modvoxel.engine.storage.BinaryWorldStorage;
+import dev.modvoxel.engine.world.ChunkColumn;
 import dev.modvoxel.engine.world.World;
 import dev.modvoxel.engine.world.WorldSettings;
 import dev.modvoxel.engine.worldgen.DefaultWorldPipeline;
@@ -21,6 +25,7 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WaterFluidTest {
@@ -39,8 +44,155 @@ class WaterFluidTest {
     }
 
     @Test
-    void flowingAndFallingStatesSurviveV3RoundTrip() throws IOException {
-        flowingAndFallingStatesSurviveRoundTrip();
+    void flowingAndFallingStatesSurviveRoundTrip() throws IOException {
+        roundTripPersistsFlowingAndFallingStates();
+    }
+
+    @Test
+    void loadedFluidsResumeFlowWithoutGeneratingChunks() {
+        BaseTestHarness harness = BaseTestHarness.boot();
+        World world = harness.newWorld(5507L);
+        Block air = harness.block("air");
+        Block water = harness.block("water");
+        Block stone = harness.block("stone");
+        int waterY = 104;
+        int localY = waterY - world.minY();
+        ChunkColumn chunk = new ChunkColumn(0, 0, world.sectionCount(), air.defaultState());
+        chunk.setBlock(4, localY, 4, water.defaultState());
+        BlockState orphanFlow = water.defaultState()
+                .with(BaseMod.WATER_LEVEL, 6)
+                .with(BaseMod.WATER_FALLING, false);
+        chunk.setBlock(10, localY, 10, orphanFlow);
+        chunk.setBlock(14, localY, 8, stone.defaultState());
+        chunk.setBlock(15, localY, 7, stone.defaultState());
+        chunk.setBlock(15, localY, 9, stone.defaultState());
+        chunk.setBlock(15, localY, 8, water.defaultState());
+        world.loadChunk(chunk);
+        world.scheduleBlockTick(new BlockPos(400, waterY, 400), stone, 1);
+
+        tick(world, 40);
+
+        assertWater(world, water, 4, waterY - 1, 4, 8, true);
+        assertWater(world, water, 5, waterY, 4, 7, false);
+        assertEquals(air, world.getBlockState(10, waterY, 10).block(),
+                "unsupported flowing water must drain after chunk load");
+        assertNull(world.getLoadedBlockStateOrNull(16, waterY, 8),
+                "fluid flow must not write into unloaded neighboring chunks");
+        assertNull(world.getLoadedBlockStateOrNull(400, waterY, 400),
+                "scheduled ticks in unloaded chunks must not generate chunks");
+        assertEquals(1, world.loadedChunkCount());
+    }
+
+    @Test
+    void sourceRemovalRetractsHorizontalFlowAndLavaKeepsDelayAndReach() {
+        BaseTestHarness harness = BaseTestHarness.boot();
+        World waterWorld = harness.newWorld(5508L);
+        fillFloor(waterWorld, 0, 15, 100, 0, 15, harness.block("stone"));
+        Block water = harness.block("water");
+        waterWorld.setBlockState(8, 101, 8, water.defaultState());
+        tick(waterWorld, 80);
+        assertWater(waterWorld, water, 15, 101, 8, 1, false);
+        assertWater(waterWorld, water, 1, 101, 8, 1, false);
+        waterWorld.setBlockState(8, 101, 8, waterWorld.emptyState());
+        tick(waterWorld, 120);
+        for (int x = 0; x <= 15; x++) {
+            for (int z = 0; z <= 15; z++) {
+                BlockState state = waterWorld.getBlockState(x, 101, z);
+                if (state.block() == water) {
+                    throw new AssertionError("horizontal water must drain after source removal at "
+                            + x + "," + z);
+                }
+            }
+        }
+
+        World lavaWorld = harness.newWorld(5509L);
+        fillFloor(lavaWorld, 0, 16, 100, 0, 16, harness.block("stone"));
+        Block lava = harness.block("lava");
+        Block air = harness.block("air");
+        lavaWorld.setBlockState(8, 101, 8, lava.defaultState());
+        tick(lavaWorld, 29);
+        assertEquals(air, lavaWorld.getBlockState(9, 101, 8).block(),
+                "lava must wait for its configured 30-tick delay");
+        tick(lavaWorld, 1);
+        assertFluidState(lavaWorld, lava, 9, 101, 8, 7, false);
+        assertEquals(air, lavaWorld.getBlockState(10, 101, 8).block());
+        tick(lavaWorld, 30);
+        assertFluidState(lavaWorld, lava, 10, 101, 8, 6, false);
+        assertEquals(air, lavaWorld.getBlockState(11, 101, 8).block());
+        tick(lavaWorld, 30);
+        assertFluidState(lavaWorld, lava, 11, 101, 8, 5, false);
+        assertEquals(air, lavaWorld.getBlockState(12, 101, 8).block(),
+                "lava must stop at its three-block flow distance");
+    }
+
+    private static void assertFluidState(
+            World world, Block fluid, int x, int y, int z, int level, boolean falling) {
+        BlockState state = world.getBlockState(x, y, z);
+        assertEquals(fluid, state.block(), "expected fluid at " + x + "," + y + "," + z);
+        assertEquals(level, state.get(BaseMod.WATER_LEVEL), "level at " + x + "," + y + "," + z);
+        assertEquals(falling, state.get(BaseMod.WATER_FALLING), "falling at " + x + "," + y + "," + z);
+    }
+
+    @Test
+    void submergedSwimVerticalSpeedsAndSurfaceExitStayControlled() {
+        BaseTestHarness harness = BaseTestHarness.boot();
+        World world = harness.newWorld(5510L);
+        Block water = harness.block("water");
+        Block lava = harness.block("lava");
+        Block stone = harness.block("stone");
+        world.setBlockState(8, 99, 8, stone.defaultState());
+        world.setBlockState(8, 100, 8, water.defaultState());
+        var walker = harness.registries.registry(Registries.ENTITY_TYPE).getOrThrow(harness.id("drift_cube"));
+        Entity swimmer = new Entity(1, walker, new Vec3(8.5, 100.0, 8.5));
+        Vec3 up = swimTerminal(world, swimmer, 1.0, 0.0, 200);
+        assertEquals(3.75, up.y(), 1.0e-3, "water upward terminal speed must stay below land jump speed");
+        assertTrue(up.y() < 8.4 * 0.5);
+        Vec3 firstStep = EntityPhysics.applyLiquidPhysicsStep(
+                world, swimmer, Vec3.ZERO, 28.0, 1.0, 0.0, 0.05);
+        assertTrue(firstStep.y() > 0.0 && firstStep.y() < up.y(),
+                "swim acceleration must build speed with drag instead of snapping to terminal speed");
+
+        Vec3 idle = swimTerminal(world, swimmer, 0.0, 0.0, 200);
+        assertEquals(-0.75, idle.y(), 1.0e-3, "idle submersion must sink slowly");
+        Vec3 down = swimTerminal(world, swimmer, 0.0, 1.0, 200);
+        assertEquals(-2.75, down.y(), 1.0e-3, "diving must remain controllable");
+
+        world.setBlockState(4, 100, 4, lava.defaultState());
+        Entity lavaSwimmer = new Entity(2, walker, new Vec3(4.5, 100.0, 4.5));
+        Vec3 lavaUp = swimTerminal(world, lavaSwimmer, 1.0, 0.0, 400);
+        assertEquals(1.08, lavaUp.y(), 1.0e-3, "lava viscosity must slow upward swimming");
+        assertTrue(lavaUp.y() > 0.0 && lavaUp.y() < up.y());
+
+        Entity exiting = new Entity(3, walker, new Vec3(8.5, 100.0, 8.5));
+        double verticalVelocity = 0.0;
+        double maxFeetY = exiting.position().y();
+        for (int step = 0; step < 80; step++) {
+            if (EntityPhysics.liquidContact(world, exiting).touching()) {
+                verticalVelocity = EntityPhysics.applyLiquidPhysicsStep(
+                        world, exiting, new Vec3(0.0, verticalVelocity, 0.0),
+                        28.0, 1.0, 0.0, 0.05).y();
+            } else {
+                verticalVelocity = Math.max(-50.0, verticalVelocity - 28.0 * 0.05);
+            }
+            Vec3 desired = new Vec3(0.0, verticalVelocity * 0.05, 0.0);
+            Vec3 applied = EntityPhysics.move(world, exiting, desired);
+            if (Math.abs(applied.y() - desired.y()) > 1.0e-9) {
+                verticalVelocity = 0.0;
+            }
+            maxFeetY = Math.max(maxFeetY, exiting.position().y());
+        }
+        assertTrue(maxFeetY > 101.0, "sustained swimming must clear a one-block ledge");
+        assertTrue(maxFeetY < 102.0, "surface exit must stay bounded by drag and gravity");
+    }
+
+    private static Vec3 swimTerminal(
+            World world, Entity entity, double swimUp, double swimDown, int steps) {
+        Vec3 velocity = Vec3.ZERO;
+        for (int step = 0; step < steps; step++) {
+            velocity = EntityPhysics.applyLiquidPhysicsStep(
+                    world, entity, velocity, 28.0, swimUp, swimDown, 0.05);
+        }
+        return velocity;
     }
 
     private void waterPropertiesKeepSourceAsVariantZero() {
@@ -193,7 +345,7 @@ class WaterFluidTest {
         }
     }
 
-    private void flowingAndFallingStatesSurviveRoundTrip() throws IOException {
+    private void roundTripPersistsFlowingAndFallingStates() throws IOException {
         BaseTestHarness harness = BaseTestHarness.boot();
         World world = harness.newWorld(5506L);
         fillFloor(world, 0, 15, 99, 0, 15, harness.block("stone"));

@@ -57,8 +57,8 @@ final class WorldScheduledTicks {
             if (!world.containsY(position.y())) {
                 continue;
             }
-            BlockState state = world.getBlockState(position.x(), position.y(), position.z());
-            if (state.block() != entry.expectedBlock()) {
+            BlockState state = world.getLoadedBlockStateOrNull(position.x(), position.y(), position.z());
+            if (state == null || state.block() != entry.expectedBlock()) {
                 continue;
             }
             if (dispatch.hasScheduledTickListeners()) {

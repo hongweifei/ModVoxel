@@ -200,6 +200,7 @@ final class WorldChunkStore {
                         created.version = 1L;
                         created.generated = true;
                         rememberHolder(key, created);
+                        world.enqueueChunkLoaded(column);
                         return created;
                     } catch (RuntimeException | Error failure) {
                         chunks.remove(key, created);

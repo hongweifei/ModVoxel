@@ -11,11 +11,15 @@ import dev.modvoxel.api.math.Direction;
 import dev.modvoxel.api.mod.ModContext;
 import dev.modvoxel.engine.block.BlockScheduledTickEvent;
 import dev.modvoxel.engine.block.BlockStateChangeFastEvent;
+import dev.modvoxel.engine.world.ChunkColumn;
+import dev.modvoxel.engine.world.ChunkLoadedEvent;
+import dev.modvoxel.engine.world.ChunkSection;
 import dev.modvoxel.engine.world.World;
 
-import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.WeakHashMap;
 
 /**
  * 由方块事件和预定的刻驱动的确定性有限传播流体模拟服务。
@@ -39,6 +43,9 @@ public final class FluidSimulation {
 
     public static final int DEFAULT_MAX_UPDATES_PER_TICK = 128;
     private static final Direction[] DIRECTIONS = Direction.values();
+    private static final Direction[] HORIZONTAL = {
+            Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST
+    };
     private final EventBus events;
     private final Block fluidBlock;
     private final FluidSettings settings;
@@ -50,7 +57,7 @@ public final class FluidSimulation {
     private final int minSpreadLevel;
     private final int maxUpdatesPerTick;
     private final FluidFlowProcessor flowProcessor;
-    private final Map<World, FluidPendingPositions> pendingByWorld = new IdentityHashMap<>();
+    private final Map<World, FluidPendingPositions> pendingByWorld = new WeakHashMap<>();
     private long statsTick = Long.MIN_VALUE;
     private int processedUpdates;
     private int deferredUpdates;
@@ -116,6 +123,7 @@ public final class FluidSimulation {
                 sourceLevel, minLevel, minSpreadLevel);
         events.subscribe(BlockStateChangeFastEvent.class, this::onStateChanged);
         events.subscribe(BlockScheduledTickEvent.class, this::onScheduledTick);
+        events.subscribe(ChunkLoadedEvent.class, this::onChunkLoaded);
     }
 
     /** 从已注册的 {@link Fluid} 注册基于设置的模拟。 */
@@ -169,6 +177,116 @@ public final class FluidSimulation {
         return pendingByWorld.computeIfAbsent(world, ignored -> new FluidPendingPositions());
     }
 
+    private void prunePending(World world, FluidPendingPositions pending) {
+        if (pending.size() == 0) {
+            pendingByWorld.remove(world, pending);
+        }
+    }
+
+    private void onChunkLoaded(ChunkLoadedEvent event) {
+        World world = event.world();
+        ChunkColumn chunk = event.chunk();
+        scheduleFluidCells(world, chunk, 0, 15, 0, 15);
+        int chunkX = chunk.chunkX();
+        int chunkZ = chunk.chunkZ();
+        scheduleBorderFluid(world, chunkX - 1, chunkZ, 15, 15, 0, 15);
+        scheduleBorderFluid(world, chunkX + 1, chunkZ, 0, 0, 0, 15);
+        scheduleBorderFluid(world, chunkX, chunkZ - 1, 0, 15, 15, 15);
+        scheduleBorderFluid(world, chunkX, chunkZ + 1, 0, 15, 0, 0);
+    }
+
+    private void scheduleBorderFluid(
+            World world,
+            int chunkX,
+            int chunkZ,
+            int minLocalX,
+            int maxLocalX,
+            int minLocalZ,
+            int maxLocalZ) {
+        if (world.chunkVersion(chunkX, chunkZ) < 0) {
+            return;
+        }
+        Optional<ChunkColumn> column = world.getLoadedChunk(chunkX, chunkZ);
+        if (column.isPresent()) {
+            scheduleFluidCells(world, column.get(), minLocalX, maxLocalX, minLocalZ, maxLocalZ);
+        }
+    }
+
+    private void scheduleFluidCells(
+            World world,
+            ChunkColumn chunk,
+            int minLocalX,
+            int maxLocalX,
+            int minLocalZ,
+            int maxLocalZ) {
+        int baseX = chunk.chunkX() << 4;
+        int baseZ = chunk.chunkZ() << 4;
+        int minY = world.minY();
+        for (int sectionIndex = 0; sectionIndex < chunk.sectionCount(); sectionIndex++) {
+            ChunkSection section = chunk.section(sectionIndex);
+            if (!sectionContainsFluid(section)) {
+                continue;
+            }
+            int sectionBaseY = sectionIndex << 4;
+            for (int localY = 0; localY < 16; localY++) {
+                int worldY = minY + sectionBaseY + localY;
+                if (!world.containsY(worldY)) {
+                    continue;
+                }
+                int chunkLocalY = sectionBaseY + localY;
+                for (int localX = minLocalX; localX <= maxLocalX; localX++) {
+                    for (int localZ = minLocalZ; localZ <= maxLocalZ; localZ++) {
+                        BlockState state = chunk.getBlock(localX, chunkLocalY, localZ);
+                        if (state.block() != fluidBlock) {
+                            continue;
+                        }
+                        int worldX = baseX + localX;
+                        int worldZ = baseZ + localZ;
+                        if (!isSource(state)
+                                || hasFlowTargetAround(world, worldX, worldY, worldZ)) {
+                            scheduleFluid(world, worldX, worldY, worldZ, settings.tickDelay());
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private boolean sectionContainsFluid(ChunkSection section) {
+        for (BlockState state : section.palette()) {
+            if (state.block() == fluidBlock) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean isSource(BlockState state) {
+        return !state.get(fallingProperty) && state.get(levelProperty) == sourceLevel;
+    }
+
+    private boolean hasFlowTargetAround(World world, int x, int y, int z) {
+        if (!world.containsY(y - 1)) {
+            return false;
+        }
+        BlockState below = world.getLoadedBlockStateOrNull(x, y - 1, z);
+        if (below != null && flowProcessor.isFlowTarget(below)) {
+            return true;
+        }
+        for (Direction direction : HORIZONTAL) {
+            int neighborX = x + direction.stepX();
+            int neighborZ = z + direction.stepZ();
+            if (!world.containsY(y)) {
+                continue;
+            }
+            BlockState neighbor = world.getLoadedBlockStateOrNull(neighborX, y, neighborZ);
+            if (neighbor != null && flowProcessor.isFlowTarget(neighbor)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public int sourceLevel() {
         return sourceLevel;
     }
@@ -193,15 +311,19 @@ public final class FluidSimulation {
         int z = event.z();
         BlockState previousState = event.previousState();
         BlockState newState = event.newState();
-        FluidPendingPositions pending = pendingFor(world);
-        if (newState.block() != fluidBlock) {
-            pending.remove(x, y, z);
+        boolean previousFluid = previousState.block() == fluidBlock;
+        boolean newFluid = newState.block() == fluidBlock;
+        if (previousFluid && !newFluid) {
+            FluidPendingPositions pending = pendingByWorld.get(world);
+            if (pending != null) {
+                pending.remove(x, y, z);
+                prunePending(world, pending);
+            }
         }
-        if (newState.block() == fluidBlock) {
+        if (newFluid) {
             scheduleFluid(world, x, y, z, settings.tickDelay());
         }
-        boolean ownFluid = previousState.block() == fluidBlock || newState.block() == fluidBlock;
-        boolean affectsNeighbors = ownFluid
+        boolean affectsNeighbors = previousFluid || newFluid
                 || flowProcessor.isFlowTarget(previousState) != flowProcessor.isFlowTarget(newState)
                 || previousState.block().settings().solid() != newState.block().settings().solid();
         if (!affectsNeighbors) {
@@ -220,10 +342,20 @@ public final class FluidSimulation {
 
     private void scheduleFluid(World world, int x, int y, int z, long delayTicks) {
         if (!world.containsY(y)) {
+            FluidPendingPositions existingPending = pendingByWorld.get(world);
+            if (existingPending != null) {
+                existingPending.remove(x, y, z);
+                prunePending(world, existingPending);
+            }
             return;
         }
         BlockState state = world.getLoadedBlockStateOrNull(x, y, z);
         if (state == null || state.block() != fluidBlock) {
+            FluidPendingPositions existingPending = pendingByWorld.get(world);
+            if (existingPending != null) {
+                existingPending.remove(x, y, z);
+                prunePending(world, existingPending);
+            }
             return;
         }
         long current = world.currentTick();
@@ -256,7 +388,11 @@ public final class FluidSimulation {
             deferredUpdates = 0;
         }
         long scheduledDue = pending.remove(x, y, z);
-        if (scheduledDue != FluidPendingPositions.ABSENT && scheduledDue > tick) {
+        if (scheduledDue == FluidPendingPositions.ABSENT) {
+            prunePending(world, pending);
+            return;
+        }
+        if (scheduledDue > tick) {
             pending.put(x, y, z, scheduledDue);
             return;
         }
@@ -268,5 +404,6 @@ public final class FluidSimulation {
         }
         processedUpdates++;
         flowProcessor.process(world, x, y, z, state);
+        prunePending(world, pending);
     }
 }

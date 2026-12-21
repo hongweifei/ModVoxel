@@ -102,6 +102,24 @@ class GameRuntimeTest {
     }
 
     @Test
+    void waterSourceSpreadsAndFallsThroughRuntimeTicks() throws IOException {
+        try (Workspace workspace = Workspace.create()) {
+            Path mods = workspace.modsWithBundledJars();
+            try (GameRuntime runtime = GameRuntime.open(RuntimeOptions.of(mods, 77L), List.of(), null)) {
+                Block water = runtime.registries().registry(Registries.BLOCK)
+                        .getOrThrow(ResourceLocation.parse("modvoxel.base:water"));
+                runtime.world().setBlockState(8, 200, 8, water.defaultState());
+                runtime.tick(20);
+                assertEquals(water, runtime.world().getBlockState(8, 199, 8).block(),
+                        "water source must fall into air below");
+                assertEquals(water, runtime.world().getBlockState(9, 200, 8).block(),
+                        "water source must spread horizontally");
+                assertEquals(7, runtime.world().getBlockState(9, 200, 8).values().get("level"));
+            }
+        }
+    }
+
+    @Test
     void bootsTicksSavesRestoresAndRejectsMissingMods() throws IOException {
         bootsBaseModHeadlesslyTicksAndRoundTripsSave();
         openFailsWhenNoModsAreDiscovered();

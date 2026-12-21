@@ -109,6 +109,19 @@ class TargetingTest {
     }
 
     @Test
+    void raycastPassesThroughWaterToSupportBelowAndExposesLiquidPlacementCell() {
+        world.setBlockState(1, 1, 2, liquid.defaultState());
+        world.setBlockState(1, 0, 2, stone.defaultState());
+
+        Targeting.RayHit hit = Targeting.raycast(
+                world, new Vec3(1.5, 2.5, 2.5), new Vec3(0.0, -1.0, 0.0), 5.0f);
+
+        assertEquals(new BlockPos(1, 0, 2), hit.block());
+        assertEquals(new BlockPos(1, 1, 2), hit.adjacent());
+        assertEquals(stone.defaultState(), hit.state());
+    }
+
+    @Test
     void progressCompletesResetsAndTracksHeldToolSpeed() {
         progressCompletesOnceAndResetsOnReleaseOrTargetChange();
         progressTracksHeldToolSpeedAndCountsCompletionOnce();

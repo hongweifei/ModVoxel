@@ -103,7 +103,6 @@ public final class DedicatedServer implements AutoCloseable {
         Objects.requireNonNull(state, "state");
         callOnServer(world -> {
             world.setBlockState(position, state);
-            playerService.broadcastBlockChange(position, state);
             return null;
         });
     }

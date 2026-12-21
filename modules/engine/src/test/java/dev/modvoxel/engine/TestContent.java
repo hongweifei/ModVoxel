@@ -140,13 +140,16 @@ final class TestContent {
         RegistryKey<Block> grassKey = registerBlock(registries, "grass_block", BlockSettings.builder()
                 .hardness(0.6f).lootTable(id("blocks/grass_block")).build());
         RegistryKey<Block> waterKey = registerBlock(registries, "water", BlockSettings.builder()
-                .solid(false).fullCube(false).opaque(false).liquid(true).breakable(false).hardness(0.0f).build());
+                .solid(false).fullCube(false).opaque(false).liquid(true).breakable(false).hardness(0.0f)
+                .property(BlockProperty.of("level", Integer.class, List.of(8, 7, 6, 5, 4, 3, 2, 1), 8))
+                .property(BlockProperty.bool("falling", false))
+                .build());
         RegistryKey<Block> unregisteredLiquidKey = registerBlock(registries, "unregistered_liquid",
                 BlockSettings.builder()
                         .solid(false).fullCube(false).opaque(false).liquid(true).breakable(false)
                         .hardness(0.0f).build());
-        registries.register(Registries.FLUID, id("water"),
-                new Fluid(id("water"), FluidSettings.builder().build()));
+        registries.register(Registries.FLUID, id("water"), new Fluid(id("water"),
+                FluidSettings.builder().swimUpAcceleration(0.045).swimDownAcceleration(0.02).build()));
         RegistryKey<Block> oakLogKey = registerBlock(registries, "oak_log", BlockSettings.builder()
                 .hardness(2.0f).lootTable(id("blocks/oak_log"))
                 .property(BlockProperty.enumOf("axis", Axis.class, Axis.Y)).build());
