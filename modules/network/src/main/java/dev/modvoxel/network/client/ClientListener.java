@@ -1,0 +1,58 @@
+package dev.modvoxel.network.client;
+
+import dev.modvoxel.api.content.BlockState;
+import dev.modvoxel.api.content.EquipmentSlot;
+import dev.modvoxel.api.content.ItemStack;
+import dev.modvoxel.api.math.BlockPos;
+import dev.modvoxel.engine.world.ChunkColumn;
+
+import java.util.List;
+import java.util.Map;
+
+/**
+ * {@link NetworkClient} 的回调。所有回调都在客户端读取器虚拟线程上按数据包顺序调用，并且在持有客户端状态锁时永远不会调用，因此监听器可以安全地调用 {@link NetworkClient#state()}。监听器抛出的异常会被捕获并报告给
+ * stderr，而不会终止阅读器。
+ */
+public interface ClientListener {
+
+    void onChunkReceived(ChunkColumn chunk);
+
+    void onBlockChanged(BlockPos position, BlockState state);
+
+    void onPlayersChanged(Map<Long, RemotePlayer> players);
+
+    void onChatMessage(String sender, String message);
+
+    void onDisconnected(String reason);
+
+    /** 在客户端应用权威清单快照或槽位更新后触发。 */
+    void onInventoryChanged(List<ItemStack> slots, long revision, int heldSlot);
+
+    /** 每次权威举行的-槽位广播都会被解雇，包括其他玩家。 */
+    void onHeldSlotChanged(long playerId, int heldSlot);
+
+    /** 将相关的方块编辑结果应用于客户端状态后触发。 */
+    void onBlockEditResult(BlockEditOutcome outcome);
+
+    /** 每次权威生存更新都会触发，包括本地播放器和遥控器。 */
+    void onSurvivalChanged(long playerId, SurvivalState survival, long revision);
+
+    /** 每次权威设备更新都会被解雇；本地玩家的快照在状态。 */
+    void onEquipmentChanged(long playerId, Map<EquipmentSlot, ItemStack> equipment, long revision);
+
+    void onContainerOpened(OpenContainer container);
+
+    void onContainerUpdated(OpenContainer container);
+
+    void onContainerClosed(long containerId, String reason);
+
+    void onContainerOpenRejected(BlockPos position, String reason);
+
+    void onContainerClickRejected(long containerId, int slotIndex, String reason);
+
+    void onEntitySpawn(RemoteEntity entity);
+
+    void onEntityUpdate(RemoteEntity entity);
+
+    void onEntityRemove(int entityId);
+}
