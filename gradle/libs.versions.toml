@@ -1,6 +1,6 @@
 [versions]
 gson = "2.15.0"
-junit = "5.13.4"
+junit = "5.14.5"
 lwjgl = "3.4.3"
 
 [libraries]
