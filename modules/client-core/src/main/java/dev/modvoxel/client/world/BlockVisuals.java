@@ -177,8 +177,6 @@ public final class BlockVisuals {
                     ? null : LiquidAppearance.findFluid(fluids, blockId);
             LiquidAppearance liquidAppearance = settings.liquid()
                     ? LiquidAppearance.forBlock(block, fluid, blockId) : null;
-            String levelProperty = fluid == null ? "level" : fluid.settings().levelPropertyName();
-            String fallingProperty = fluid == null ? "falling" : fluid.settings().fallingPropertyName();
             for (BlockState state : block.states()) {
                 FaceSprites faceSprites = resolveFaceSprites(blockId, state, settings, atlas, mainSprite);
                 boolean empty = blockId.equals(emptyBlockId);
@@ -189,9 +187,9 @@ public final class BlockVisuals {
                     emission = Math.max(emission, liquidAppearance.emission());
                 }
                 List<ShapeBox> boxes = BlockShapeFactory.buildBoxes(
-                        blockId, state, settings, empty, faceSprites, levelProperty, fallingProperty);
+                        blockId, state, settings, empty, faceSprites, fluid);
                 boolean geometryFullCube = boxes.size() == 1 && boxes.get(0).box().fullCube();
-                boolean fullCube = settings.fullCube() && geometryFullCube;
+                boolean fullCube = !liquid && settings.fullCube() && geometryFullCube;
                 boolean opaque = settings.opaque();
                 boolean translucent = !empty && (liquid || (!opaque && fullCube));
                 boolean occludesNeighbors = !empty && opaque && fullCube;

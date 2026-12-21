@@ -154,11 +154,13 @@ class LiquidAppearanceTest {
         assertEquals(LiquidAppearance.Kind.LAVA, lava.appearance().kind());
         assertEquals(1.0f, lava.strength(), 1.0e-6f);
 
-        // 表面位于 y = 10 + 0.875。Eye 0.055 以下给出了部分平滑的强度。
+        // 表面位于 y = 10 + 8/9。Eye 位于表面下方时按距离给出部分平滑强度。
+        float surfaceY = 10.0f + 8.0f / 9.0f;
         LiquidViewState partial = LiquidState.viewAt(world, visuals, new Vec3(5.5, 10.82, 5.5));
         assertTrue(partial.submerged());
-        assertEquals(0.055f / LiquidViewState.SURFACE_BLEND_DEPTH, partial.strength(), 1.0e-4f);
-        LiquidViewState above = LiquidState.viewAt(world, visuals, new Vec3(5.5, 10.88, 5.5));
+        assertEquals((surfaceY - 10.82f) / LiquidViewState.SURFACE_BLEND_DEPTH,
+                partial.strength(), 1.0e-4f);
+        LiquidViewState above = LiquidState.viewAt(world, visuals, new Vec3(5.5, 10.90, 5.5));
         assertTrue(!above.submerged());
         assertEquals(LiquidViewState.NONE, above);
         assertEquals(LiquidViewState.NONE, LiquidState.viewAt(world, visuals, new Vec3(1.5, 10.5, 1.5)));

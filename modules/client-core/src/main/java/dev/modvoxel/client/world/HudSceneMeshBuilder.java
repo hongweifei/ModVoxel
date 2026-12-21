@@ -24,12 +24,28 @@ final class HudSceneMeshBuilder {
             Camera camera,
             UnderwaterState underwater,
             Mat4 viewProjection) {
-        if (environment != null && camera != null && (underwater == null || !underwater.hideSky())
-                && viewProjection != null) {
+        UnderwaterState effectiveUnderwater = underwater == null ? UnderwaterState.NONE : underwater;
+        if (environment != null && camera != null && viewProjection != null
+                && skyVisible(effectiveUnderwater)) {
+            int startVertex = sink.vertexCount;
             HudSkyMeshBuilder.drawSky(sink, width, height, environment, camera, viewProjection);
+            if (effectiveUnderwater.hideSky()) {
+                sink.scaleAlpha(startVertex, sink.vertexCount, skyAlpha(effectiveUnderwater));
+            }
         }
-        buildHudInto(sink, width, height, state,
-                underwater == null ? UnderwaterState.NONE : underwater);
+        buildHudInto(sink, width, height, state, effectiveUnderwater);
+    }
+
+    /** 天空在完全浸入隐藏前随浸没强度平滑淡出，避免状态切换处跳变。 */
+    static boolean skyVisible(UnderwaterState underwater) {
+        return underwater == null || !underwater.hideSky() || underwater.strength() < 1.0f;
+    }
+
+    static float skyAlpha(UnderwaterState underwater) {
+        if (underwater == null || !underwater.hideSky()) {
+            return 1.0f;
+        }
+        return Math.max(0.0f, 1.0f - underwater.strength());
     }
 
     static void buildHudInto(
@@ -42,15 +58,9 @@ final class HudSceneMeshBuilder {
         if (underwater != null && underwater.underwater()) {
             float alpha = underwater.tintAlpha();
             EnvironmentState.Color tint = underwater.hudTintColor();
-            EnvironmentState.Color edge = underwater.hudEdgeColor();
-            sink.rectPixels(0, 0, width, height, tint.red(), tint.green(), tint.blue(), alpha);
-            float vw = Math.max(10.0f, width * 0.06f);
-            float vh = Math.max(8.0f, height * 0.08f);
-            float va = Math.min(0.55f, alpha * 2.0f);
-            sink.rectPixels(0, 0, width, vh, edge.red(), edge.green(), edge.blue(), va);
-            sink.rectPixels(0, height - vh, width, height, edge.red(), edge.green(), edge.blue(), va);
-            sink.rectPixels(0, vh, vw, height - vh, edge.red(), edge.green(), edge.blue(), va * 0.75f);
-            sink.rectPixels(width - vw, vh, width, height - vh, edge.red(), edge.green(), edge.blue(), va * 0.75f);
+            // 水下色调必须始终覆盖整个帧缓冲；在裁剪空间写入全屏矩形，
+            // 不受逻辑 UI 尺寸、DPI 缩放或窗口分辨率影响，也不叠加硬边矩形。
+            sink.fullScreen(tint.red(), tint.green(), tint.blue(), alpha);
         }
 
         // 带深色背景的十字准线，可在明亮地形上提高可视性。

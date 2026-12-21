@@ -75,16 +75,26 @@ public final class UnderwaterState {
         if (liquid == null || !liquid.submerged() || liquid.strength() <= 0.0f) {
             return NONE;
         }
-        LiquidAppearance appearance = liquid.appearance();
-        float strength = liquid.strength();
+        return fromAppearance(environment, liquid.appearance(), liquid.strength());
+    }
+
+    /** 从锁存液体外观与平滑后的有效强度构建状态。 */
+    static UnderwaterState fromAppearance(
+            EnvironmentState environment,
+            LiquidAppearance appearance,
+            float strength) {
+        if (appearance == null || !Float.isFinite(strength) || strength <= 0.0f) {
+            return NONE;
+        }
+        float clampedStrength = Math.min(1.0f, strength);
         EnvironmentState.Color fullFog = appearance.fogColor(environment);
-        float fogRed = lerp(SURFACE_FOG.red(), fullFog.red(), strength);
-        float fogGreen = lerp(SURFACE_FOG.green(), fullFog.green(), strength);
-        float fogBlue = lerp(SURFACE_FOG.blue(), fullFog.blue(), strength);
-        float fogStart = lerp(NONE.fogStartFraction, appearance.fogStartFraction(), strength);
-        float fogEnd = lerp(NONE.fogEndFraction, appearance.fogEndFraction(), strength);
-        float tintAlpha = appearance.tintAlpha() * strength;
-        float ambientScale = lerp(NONE.ambientScale, appearance.ambientScale(), strength);
+        float fogRed = lerp(SURFACE_FOG.red(), fullFog.red(), clampedStrength);
+        float fogGreen = lerp(SURFACE_FOG.green(), fullFog.green(), clampedStrength);
+        float fogBlue = lerp(SURFACE_FOG.blue(), fullFog.blue(), clampedStrength);
+        float fogStart = lerp(NONE.fogStartFraction, appearance.fogStartFraction(), clampedStrength);
+        float fogEnd = lerp(NONE.fogEndFraction, appearance.fogEndFraction(), clampedStrength);
+        float tintAlpha = appearance.tintAlpha() * clampedStrength;
+        float ambientScale = lerp(NONE.ambientScale, appearance.ambientScale(), clampedStrength);
         return new UnderwaterState(
                 true,
                 new EnvironmentState.Color(fogRed, fogGreen, fogBlue),
@@ -93,7 +103,7 @@ public final class UnderwaterState {
                 tintAlpha,
                 ambientScale,
                 appearance.hideSky(),
-                strength);
+                clampedStrength);
     }
 
     /** 眼睛是否浸入液体方块。 */

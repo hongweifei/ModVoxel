@@ -52,7 +52,7 @@ final class HudSignatures {
         long hash = 0xCBF29CE484222325L;
         hash = mix(hash, width);
         hash = mix(hash, height);
-        boolean hasSky = !underwater.hideSky();
+        boolean hasSky = !underwater.hideSky() || underwater.strength() < 1.0f;
         hash = mix(hash, hasSky ? 1 : 0);
         if (hasSky) {
             hash = mix(hash, Float.floatToIntBits(environment.timeOfDay()));
@@ -65,6 +65,9 @@ final class HudSignatures {
             hash = mix(hash, Float.floatToIntBits(camera.fovDegrees()));
             hash = mix(hash, Float.floatToIntBits(camera.near()));
             hash = mix(hash, Float.floatToIntBits(camera.far()));
+            if (underwater.hideSky()) {
+                hash = mix(hash, Float.floatToIntBits(underwater.strength()));
+            }
         }
         return hash;
     }
@@ -86,7 +89,8 @@ final class HudSignatures {
             hash = mix(hash, slot.count());
             hash = mix(hash, slot.name().hashCode());
         }
-        boolean hasSky = environment != null && camera != null && !underwater.hideSky();
+        boolean hasSky = environment != null && camera != null
+                && (!underwater.hideSky() || underwater.strength() < 1.0f);
         hash = mix(hash, hasSky ? 1 : 0);
         if (hasSky) {
             hash = mix(hash, Float.floatToIntBits(environment.timeOfDay()));
@@ -99,6 +103,9 @@ final class HudSignatures {
             hash = mix(hash, Float.floatToIntBits(camera.fovDegrees()));
             hash = mix(hash, Float.floatToIntBits(camera.near()));
             hash = mix(hash, Float.floatToIntBits(camera.far()));
+            if (underwater.hideSky()) {
+                hash = mix(hash, Float.floatToIntBits(underwater.strength()));
+            }
         }
         hash = mix(hash, underwater.underwater() ? 1 : 0);
         if (underwater.underwater()) {

@@ -9,11 +9,13 @@ import dev.modvoxel.api.registry.Registry;
 import dev.modvoxel.client.world.BlockVisuals.FaceSprites;
 import dev.modvoxel.client.world.BlockVisuals.ShapeBox;
 import dev.modvoxel.client.world.BlockVisuals.VisualShape;
+import dev.modvoxel.engine.fluid.FluidState;
 import dev.modvoxel.render.texture.AtlasSprite;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 
 /**
  * 工作网格划分器使用的预计算的每 {@link BlockState} 视觉和液体元数据查找。用密集的开放寻址身份表和不可变条目标志替换每方块{@code BlockVisuals.shape()} 映射/哈希查找和属性映射解析。
@@ -40,7 +42,7 @@ public final class ChunkVisualTable {
         public final AtlasSprite liquidSprite;
 
         private Entry(int id, BlockState state, VisualShape shape) {
-            this(id, state, shape, null, "level", "falling");
+            this(id, state, shape, null, null, null);
         }
 
         private Entry(
@@ -48,8 +50,8 @@ public final class ChunkVisualTable {
                 BlockState state,
                 VisualShape shape,
                 AtlasSprite liquidSprite,
-                String levelProperty,
-                String fallingProperty) {
+                Fluid fluid,
+                FluidState fluidState) {
             this.id = id;
             this.state = state;
             this.shape = shape;
@@ -73,10 +75,15 @@ public final class ChunkVisualTable {
             Block block = state.block();
             boolean isLiquid = block.settings().liquid() && !empty;
             this.liquid = isLiquid;
-            this.falling = isLiquid && LiquidState.falling(state, fallingProperty);
-            this.liquidLevel = isLiquid ? LiquidState.level(state, levelProperty) : 8;
-            this.liquidHeight = isLiquid
-                    ? LiquidState.surfaceHeight(state, levelProperty, fallingProperty) : 0.0f;
+            if (isLiquid && fluidState != null) {
+                this.falling = fluidState.falling();
+                this.liquidLevel = fluidState.level();
+                this.liquidHeight = (float) fluidState.surfaceHeight();
+            } else {
+                this.falling = isLiquid && LiquidState.falling(state, fluid);
+                this.liquidLevel = isLiquid ? LiquidState.fluidLevel(state, fluid) : 8;
+                this.liquidHeight = isLiquid ? LiquidState.surfaceHeight(state, fluid) : 0.0f;
+            }
             this.occludes = !empty && shape.occludesNeighbors();
             this.translucent = shape.translucent();
             this.fullCube = shape.fullCube();
@@ -122,6 +129,19 @@ public final class ChunkVisualTable {
             Registry<Fluid> fluids,
             BlockVisuals visuals,
             ProceduralAtlas atlas) {
+        this(blocks, fluids, visuals, atlas, null);
+    }
+
+    /**
+     * 使用 engine 的 {@link FluidState} 解析器创建表；解析器为 null 时按已注册 {@link Fluid} 设置计算同等规则的高度。
+     * 网格工作线程只读取预计算的每状态条目。
+     */
+    public ChunkVisualTable(
+            Registry<Block> blocks,
+            Registry<Fluid> fluids,
+            BlockVisuals visuals,
+            ProceduralAtlas atlas,
+            Function<BlockState, FluidState> fluidStates) {
         Objects.requireNonNull(blocks, "blocks");
         Objects.requireNonNull(visuals, "visuals");
         Objects.requireNonNull(atlas, "atlas");
@@ -144,13 +164,12 @@ public final class ChunkVisualTable {
             Block block = blocks.getOrThrow(location);
             Fluid fluid = fluids == null || !block.settings().liquid()
                     ? null : LiquidAppearance.findFluid(fluids, location);
-            String levelProperty = fluid == null ? "level" : fluid.settings().levelPropertyName();
-            String fallingProperty = fluid == null ? "falling" : fluid.settings().fallingPropertyName();
             for (BlockState state : block.states()) {
                 VisualShape shape = visuals.shape(state);
-                AtlasSprite liquidSprite = block.settings().liquid() ? atlas.liquidFrame0(location) : null;
-                Entry entry = new Entry(byId.size(), state, shape, liquidSprite,
-                        levelProperty, fallingProperty);
+                boolean liquid = block.settings().liquid();
+                AtlasSprite liquidSprite = liquid ? atlas.liquidFrame0(location) : null;
+                FluidState fluidState = liquid && fluidStates != null ? fluidStates.apply(state) : null;
+                Entry entry = new Entry(byId.size(), state, shape, liquidSprite, fluid, fluidState);
                 byId.add(entry);
                 insert(state, entry);
             }

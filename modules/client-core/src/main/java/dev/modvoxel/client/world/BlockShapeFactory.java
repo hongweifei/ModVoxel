@@ -3,6 +3,7 @@ package dev.modvoxel.client.world;
 import dev.modvoxel.api.ResourceLocation;
 import dev.modvoxel.api.content.BlockSettings;
 import dev.modvoxel.api.content.BlockState;
+import dev.modvoxel.api.content.Fluid;
 import dev.modvoxel.client.world.BlockVisuals.FaceSprites;
 import dev.modvoxel.client.world.BlockVisuals.ShapeBox;
 
@@ -27,8 +28,7 @@ final class BlockShapeFactory {
             BlockSettings settings,
             boolean empty,
             FaceSprites sprites,
-            String levelProperty,
-            String fallingProperty) {
+            Fluid fluid) {
         if (empty) {
             return List.of();
         }
@@ -122,9 +122,9 @@ final class BlockShapeFactory {
             return plantBoxes(path, state, values, sprites);
         }
 
-        // 液体：状态高度表面盒（水平/下降元数据驱动渲染的体积高度）。
+        // 液体：状态高度表面盒（与 engine FluidState 一致的流动/下落高度）。
         if (settings.liquid()) {
-            float height = LiquidState.surfaceHeight(state, levelProperty, fallingProperty);
+            float height = LiquidState.surfaceHeight(state, fluid);
             if (!(height > 0.0f)) {
                 height = LiquidState.FULL_HEIGHT;
             }

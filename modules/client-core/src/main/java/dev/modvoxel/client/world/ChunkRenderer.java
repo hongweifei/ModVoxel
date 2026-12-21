@@ -1,10 +1,12 @@
 package dev.modvoxel.client.world;
 
+import dev.modvoxel.api.event.Subscription;
 import dev.modvoxel.api.math.Aabb;
 import dev.modvoxel.api.math.Vec3;
 import dev.modvoxel.api.registry.Registries;
 import dev.modvoxel.client.render.ClientRenderDevice;
 import dev.modvoxel.client.scene.LiquidViewState;
+import dev.modvoxel.engine.block.BlockStateChangeFastEvent;
 import dev.modvoxel.engine.world.World;
 import dev.modvoxel.render.RenderDevice;
 import dev.modvoxel.render.mesh.ChunkMesh;
@@ -14,6 +16,7 @@ import dev.modvoxel.render.mesh.MeshUsage;
 import dev.modvoxel.render.scene.Frustum;
 
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Objects;
 import java.util.concurrent.atomic.LongAdder;
 
@@ -83,6 +86,12 @@ public final class ChunkRenderer implements AutoCloseable {
     private int lastCameraChunkZ = Integer.MIN_VALUE;
     private long nextVersion;
     private long uploadCount;
+    private Subscription dirtySubscription;
+    private final Object dirtyLock = new Object();
+    private long[] dirtyBlocks = new long[64];
+    private int dirtyBlockCount;
+    private long[] dirtyBlocksScratch = new long[64];
+    private final HashSet<Long> dirtyChunksScratch = new HashSet<>();
 
     /**
      * 半透明几何体从后到前的区块顺序：较远的区块首先居中，具有确定性（chunkX，chunkZ）平局，因此等距离区块永远不会在帧之间交换。
@@ -151,7 +160,8 @@ public final class ChunkRenderer implements AutoCloseable {
                 world.registries().registry(Registries.BLOCK),
                 world.registries().registry(Registries.FLUID),
                 visuals,
-                visuals.atlas());
+                visuals.atlas(),
+                world::fluidStateOrNull);
         ThreadLocal<WorkerContext> contexts = ThreadLocal.withInitial(
                 () -> new WorkerContext(world, visualTable));
         this.scheduler = new ChunkBuildScheduler((chunkX, chunkZ, version, cancelled) -> {
@@ -169,6 +179,63 @@ public final class ChunkRenderer implements AutoCloseable {
             }
             return mesh;
         });
+        this.dirtySubscription = world.events().subscribe(
+                BlockStateChangeFastEvent.class,
+                event -> enqueueDirtyBlock(event.x(), event.z()));
+    }
+
+    private void enqueueDirtyBlock(int x, int z) {
+        long packed = ((long) x << 32) | (z & 0xFFFFFFFFL);
+        synchronized (dirtyLock) {
+            if (dirtyBlockCount == dirtyBlocks.length) {
+                dirtyBlocks = Arrays.copyOf(dirtyBlocks, dirtyBlocks.length * 2);
+            }
+            dirtyBlocks[dirtyBlockCount++] = packed;
+        }
+    }
+
+    /**
+     * 将世界线程或网络同步产生的方块/流体状态变化去重为受影响区块的脏重建请求，并在渲染线程调度网格更新。
+     */
+    private void drainDirtyBlocks() {
+        long[] blocks;
+        int count;
+        synchronized (dirtyLock) {
+            if (dirtyBlockCount == 0) {
+                return;
+            }
+            blocks = dirtyBlocks;
+            count = dirtyBlockCount;
+            dirtyBlocks = dirtyBlocksScratch;
+            dirtyBlocksScratch = blocks;
+            dirtyBlockCount = 0;
+        }
+        HashSet<Long> touchedChunks = dirtyChunksScratch;
+        touchedChunks.clear();
+        for (int index = 0; index < count; index++) {
+            long packed = blocks[index];
+            int x = (int) (packed >> 32);
+            int z = (int) packed;
+            int chunkX = Math.floorDiv(x, 16);
+            int chunkZ = Math.floorDiv(z, 16);
+            touchedChunks.add(ChunkBuildScheduler.key(chunkX, chunkZ));
+            int localX = Math.floorMod(x, 16);
+            int localZ = Math.floorMod(z, 16);
+            if (localX == 0) {
+                touchedChunks.add(ChunkBuildScheduler.key(chunkX - 1, chunkZ));
+            } else if (localX == 15) {
+                touchedChunks.add(ChunkBuildScheduler.key(chunkX + 1, chunkZ));
+            }
+            if (localZ == 0) {
+                touchedChunks.add(ChunkBuildScheduler.key(chunkX, chunkZ - 1));
+            } else if (localZ == 15) {
+                touchedChunks.add(ChunkBuildScheduler.key(chunkX, chunkZ + 1));
+            }
+        }
+        for (Long key : touchedChunks) {
+            long chunkKey = key;
+            markChunkDirty(keyChunkX(chunkKey), keyChunkZ(chunkKey));
+        }
     }
 
     /**
@@ -267,6 +334,7 @@ public final class ChunkRenderer implements AutoCloseable {
                 }
             }
         }
+        drainDirtyBlocks();
         pollUploads();
         visibility.update(grid, frustum, cameraPosition);
     }
@@ -449,9 +517,21 @@ public final class ChunkRenderer implements AutoCloseable {
         return liquidView(eye).submerged();
     }
 
+    /**
+     * 返回眼睛相对附近液面的有符号偏移（正值为表面以下深度，负值为表面以上距离）。
+     * 仅在水面附近滞回过渡期间调用；附近没有液体或区块未加载时返回 {@link Float#NaN}。
+     */
+    public float liquidSurfaceOffset(Vec3 eye, float maxAboveDistance) {
+        return LiquidState.surfaceOffsetNear(world, visuals, Objects.requireNonNull(eye, "eye"), maxAboveDistance);
+    }
+
     /** 释放工作线程和每个上传的区块网格缓冲区。幂等。 */
     @Override
     public void close() {
+        if (dirtySubscription != null) {
+            dirtySubscription.unsubscribe();
+            dirtySubscription = null;
+        }
         scheduler.close();
         for (Entry entry : grid) {
             if (entry != null) {

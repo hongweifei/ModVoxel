@@ -155,6 +155,13 @@ class ChunkMesherTest {
     }
 
     @Test
+    void flowingAndFallingLiquidStatesEmitExactStepAndColumnFaces() {
+        flowingCascadeLowersEveryLevelAndEmitsOneStepFacePerBoundary();
+        fallingColumnsEmitFullHeightSidesTopAndAirExposedBottom();
+        cornerFlowStepsMeetWithoutDuplicateCoplanarFaces();
+    }
+
+    @Test
     void liquidShorelineCullsOpaqueBoundsAndKeepsAirExposedSidesOutward() {
         Map<Long, BlockState> shoreline = new HashMap<>();
         shoreline.put(key(8, 1, 8), stoneState());
@@ -176,7 +183,7 @@ class ChunkMesherTest {
         for (int vertex = 0; vertex < shoreMesh.translucent().vertexCount(); vertex++) {
             int offset = vertex * FLOATS;
             if (shoreVertices[offset + 4] == 1.0f) {
-                assertEquals(2.875f, shoreVertices[offset + 1], 1.0e-5f,
+                assertEquals(2.0f + 8.0f / 9.0f, shoreVertices[offset + 1], 1.0e-5f,
                         "shoreline water top stays at the continuous surface height");
             }
         }
@@ -189,6 +196,155 @@ class ChunkMesherTest {
         assertTrue(hasFace(airMesh.translucent(), 1f, 0f, 0f));
         assertEquals(1, quadsOnPlane(airMesh.translucent(), 1f, 0f, 0f, 0, 9.0f).size(),
                 "air-exposed side wall must not be duplicated");
+    }
+
+    private void flowingCascadeLowersEveryLevelAndEmitsOneStepFacePerBoundary() {
+        Map<Long, BlockState> cascade = new HashMap<>();
+        for (int index = 0; index < 8; index++) {
+            int x = 1 + index;
+            int level = 8 - index;
+            cascade.put(key(x, 1, 8), stoneState());
+            cascade.put(key(x, 2, 8), waterState(level, false));
+        }
+        ChunkMesh mesh = newMesh(8, source(8, cascade, airState()), true);
+        // 8 个顶面 + 东西外侧 2 + 南北外侧 16 + 7 个相邻台阶面 = 33 个四边形。
+        assertEquals(33 * 4, mesh.translucent().vertexCount(),
+                "a full 8-level cascade must emit one top, one step per boundary, and outer sides");
+        assertTrue(quadsOnPlane(mesh.translucent(), 0f, -1f, 0f, 1, 2.0f).isEmpty(),
+                "stone floor must cull every bottom face");
+        float[] vertices = mesh.translucent().vertexData();
+        for (int index = 0; index < 8; index++) {
+            int level = 8 - index;
+            int x0 = 1 + index;
+            int x1 = x0 + 1;
+            float expectedTop = 2.0f + level / 9.0f;
+            boolean foundTop = false;
+            for (int vertex = 0; vertex < mesh.translucent().vertexCount(); vertex++) {
+                int offset = vertex * FLOATS;
+                if (vertices[offset + 4] == 1.0f
+                        && vertices[offset] >= x0 - 1.0e-4f && vertices[offset] <= x1 + 1.0e-4f
+                        && Math.abs(vertices[offset + 2] - 8.5f) <= 0.51f
+                        && Math.abs(vertices[offset + 1] - expectedTop) <= 1.0e-5f) {
+                    foundTop = true;
+                    break;
+                }
+            }
+            assertTrue(foundTop, "level " + level + " must emit its top at " + expectedTop);
+            if (index > 0) {
+                int boundaryX = x0;
+                java.util.List<float[]> steps = quadsOnPlane(
+                        mesh.translucent(), 1f, 0f, 0f, 0, boundaryX);
+                assertEquals(1, steps.size(), "only the higher cell emits step face at x=" + boundaryX);
+                assertEquals(2.0f + level / 9.0f, steps.get(0)[0], 1.0e-5f);
+                assertEquals(2.0f + (level + 1) / 9.0f, steps.get(0)[1], 1.0e-5f);
+                assertTrue(quadsOnPlane(mesh.translucent(), -1f, 0f, 0f, 0, boundaryX).isEmpty(),
+                        "lower cell must not duplicate the step face from the opposite side");
+            }
+        }
+        java.util.List<float[]> west = quadsOnPlane(mesh.translucent(), -1f, 0f, 0f, 0, 1.0f);
+        assertEquals(1, west.size());
+        assertEquals(2.0f, west.get(0)[0], 1.0e-5f);
+        assertEquals(2.0f + 8.0f / 9.0f, west.get(0)[1], 1.0e-5f);
+        java.util.List<float[]> east = quadsOnPlane(mesh.translucent(), 1f, 0f, 0f, 0, 9.0f);
+        assertEquals(1, east.size());
+        assertEquals(2.0f, east.get(0)[0], 1.0e-5f);
+        assertEquals(2.0f + 1.0f / 9.0f, east.get(0)[1], 1.0e-5f);
+    }
+
+    private void fallingColumnsEmitFullHeightSidesTopAndAirExposedBottom() {
+        Map<Long, BlockState> fallingOverStone = new HashMap<>();
+        for (int index = 0; index < 8; index++) {
+            int x = 1 + index * 2;
+            fallingOverStone.put(key(x, 1, 8), stoneState());
+            fallingOverStone.put(key(x, 2, 8), waterState(index + 1, true));
+        }
+        ChunkMesh fallingMesh = newMesh(8, source(8, fallingOverStone, airState()), true);
+        assertEquals(8 * 5 * 4, fallingMesh.translucent().vertexCount(),
+                "each falling cell emits a full-height top and four sides while the floor culls its bottom");
+        assertTrue(quadsOnPlane(fallingMesh.translucent(), 0f, -1f, 0f, 1, 2.0f).isEmpty());
+        float[] fallingVertices = fallingMesh.translucent().vertexData();
+        for (int index = 0; index < 8; index++) {
+            int x = 1 + index * 2;
+            boolean hasTop = false;
+            for (int vertex = 0; vertex < fallingMesh.translucent().vertexCount(); vertex++) {
+                int offset = vertex * FLOATS;
+                if (fallingVertices[offset + 4] == 1.0f
+                        && Math.abs(fallingVertices[offset] - (x + 0.5f)) <= 0.51f
+                        && Math.abs(fallingVertices[offset + 1] - 3.0f) <= 1.0e-5f) {
+                    hasTop = true;
+                    break;
+                }
+            }
+            assertTrue(hasTop, "falling water level " + (index + 1) + " must reach full cell height");
+        }
+
+        Map<Long, BlockState> airBelow = new HashMap<>();
+        airBelow.put(key(8, 2, 8), waterState(8, true));
+        ChunkMesh unsupported = newMesh(8, source(8, airBelow, airState()), true);
+        assertEquals(6 * 4, unsupported.translucent().vertexCount(),
+                "unsupported falling water emits top, bottom and four full-height sides");
+        assertTrue(hasFace(unsupported.translucent(), 0f, 1f, 0f));
+        assertTrue(hasFace(unsupported.translucent(), 0f, -1f, 0f));
+        assertTrue(quadsOnPlane(unsupported.translucent(), -1f, 0f, 0f, 0, 8.0f).stream()
+                .anyMatch(range -> Math.abs(range[0] - 2.0f) <= 1.0e-5f
+                        && Math.abs(range[1] - 3.0f) <= 1.0e-5f));
+
+        Map<Long, BlockState> sourceAboveFalling = new HashMap<>();
+        sourceAboveFalling.put(key(8, 1, 8), stoneState());
+        sourceAboveFalling.put(key(8, 2, 8), waterState(8, true));
+        sourceAboveFalling.put(key(8, 3, 8), waterState(8, false));
+        ChunkMesh columnMesh = newMesh(8, source(8, sourceAboveFalling, airState()), true);
+        assertEquals(9 * 4, columnMesh.translucent().vertexCount(),
+                "stacked falling and source cells share one continuous column without internal caps");
+        float maxY = Float.NEGATIVE_INFINITY;
+        float[] columnVertices = columnMesh.translucent().vertexData();
+        for (int vertex = 0; vertex < columnMesh.translucent().vertexCount(); vertex++) {
+            maxY = Math.max(maxY, columnVertices[vertex * FLOATS + 1]);
+        }
+        assertEquals(3.0f + 8.0f / 9.0f, maxY, 1.0e-5f);
+        java.util.List<float[]> west = quadsOnPlane(columnMesh.translucent(), -1f, 0f, 0f, 0, 8.0f);
+        assertEquals(2, west.size());
+        float[][] ranges = west.stream()
+                .map(quad -> new float[] {quad[0], quad[1]})
+                .sorted((a, b) -> Float.compare(a[0], b[0]))
+                .toArray(float[][]::new);
+        assertEquals(2.0f, ranges[0][0], 1.0e-5f);
+        assertEquals(3.0f, ranges[0][1], 1.0e-5f);
+        assertEquals(3.0f, ranges[1][0], 1.0e-5f);
+        assertEquals(3.0f + 8.0f / 9.0f, ranges[1][1], 1.0e-5f);
+    }
+
+    private void cornerFlowStepsMeetWithoutDuplicateCoplanarFaces() {
+        Map<Long, BlockState> corner = new HashMap<>();
+        corner.put(key(4, 1, 4), stoneState());
+        corner.put(key(5, 1, 4), stoneState());
+        corner.put(key(4, 1, 5), stoneState());
+        corner.put(key(4, 2, 4), waterState(8, false));
+        corner.put(key(5, 2, 4), waterState(4, false));
+        corner.put(key(4, 2, 5), waterState(6, false));
+        ChunkMesh mesh = newMesh(8, source(8, corner, airState()), true);
+        assertEquals(13 * 4, mesh.translucent().vertexCount(),
+                "corner flow emits three tops, two steps and eight outer side quads once");
+        java.util.List<float[]> xPlane = quadsOnPlane(mesh.translucent(), 1f, 0f, 0f, 0, 5.0f);
+        assertEquals(2, xPlane.size(),
+                "x=5 plane holds the high-to-east step and the adjacent east outer face");
+        java.util.List<float[]> sortedX = xPlane.stream()
+                .sorted((a, b) -> Float.compare(a[0], b[0]))
+                .toList();
+        assertEquals(2.0f, sortedX.get(0)[0], 1.0e-5f);
+        assertEquals(2.0f + 6.0f / 9.0f, sortedX.get(0)[1], 1.0e-5f);
+        assertEquals(2.0f + 4.0f / 9.0f, sortedX.get(1)[0], 1.0e-5f);
+        assertEquals(2.0f + 8.0f / 9.0f, sortedX.get(1)[1], 1.0e-5f);
+        java.util.List<float[]> zPlane = quadsOnPlane(mesh.translucent(), 0f, 0f, 1f, 2, 5.0f);
+        assertEquals(2, zPlane.size(),
+                "z=5 plane holds the high-to-south step and the adjacent south outer face");
+        java.util.List<float[]> sortedZ = zPlane.stream()
+                .sorted((a, b) -> Float.compare(a[0], b[0]))
+                .toList();
+        assertEquals(2.0f, sortedZ.get(0)[0], 1.0e-5f);
+        assertEquals(2.0f + 4.0f / 9.0f, sortedZ.get(0)[1], 1.0e-5f);
+        assertEquals(2.0f + 6.0f / 9.0f, sortedZ.get(1)[0], 1.0e-5f);
+        assertEquals(2.0f + 8.0f / 9.0f, sortedZ.get(1)[1], 1.0e-5f);
     }
 
     private void nonGreedyMesherMatchesLegacyVoxelMesherOutput() {
@@ -255,19 +411,19 @@ class ChunkMesherTest {
     }
 
     private void liquidSurfaceHeightsFollowLevelAndFallingRules() {
-        assertEquals(0.875f, LiquidState.surfaceHeight(waterState(8, false)), 1.0e-6f);
-        assertEquals(0.4375f, LiquidState.surfaceHeight(waterState(4, false)), 1.0e-6f);
-        assertEquals(0.109375f, LiquidState.surfaceHeight(waterState(1, false)), 1.0e-6f);
-        assertEquals(0.875f, LiquidState.surfaceHeight(waterState(2, true)), 1.0e-6f);
+        assertEquals(8.0f / 9.0f, LiquidState.surfaceHeight(waterState(8, false)), 1.0e-6f);
+        assertEquals(4.0f / 9.0f, LiquidState.surfaceHeight(waterState(4, false)), 1.0e-6f);
+        assertEquals(1.0f / 9.0f, LiquidState.surfaceHeight(waterState(1, false)), 1.0e-6f);
+        assertEquals(1.0f, LiquidState.surfaceHeight(waterState(2, true)), 1.0e-6f);
         assertEquals(8, LiquidState.level(airState()));
         assertFalse(LiquidState.isLiquid(stoneState()));
         assertTrue(LiquidState.sameLiquid(waterState(8, false), waterState(4, true)));
-        // 连续的柱子将较低的单元延伸至整个高度；暴露的表面细胞保持 0.875。
+        // 连续的柱子将较低的单元延伸至整个高度；暴露的表面细胞保持 FluidState 高度。
         assertEquals(1.0f, LiquidState.effectiveSurfaceHeight(
                 waterState(8, false), waterState(8, false)), 1.0e-6f);
         assertEquals(1.0f, LiquidState.effectiveSurfaceHeight(
                 waterState(4, false), waterState(2, true)), 1.0e-6f);
-        assertEquals(0.4375f, LiquidState.effectiveSurfaceHeight(
+        assertEquals(4.0f / 9.0f, LiquidState.effectiveSurfaceHeight(
                 waterState(4, false), airState()), 1.0e-6f);
 
         Map<Long, BlockState> blocks = new HashMap<>();
@@ -296,10 +452,10 @@ class ChunkMesherTest {
             }
             assertTrue(Float.isFinite(nx + ny));
         }
-        assertEquals(2.875f, upHeights[0], 1.0e-5f, "source level 8 top");
-        assertEquals(2.4375f, upHeights[1], 1.0e-5f, "flowing level 4 top");
-        // 落柱共享全高规则。
-        assertEquals(2.875f, upHeights[2], 1.0e-5f, "falling top");
+        assertEquals(2.0f + 8.0f / 9.0f, upHeights[0], 1.0e-5f, "source level 8 top");
+        assertEquals(2.0f + 4.0f / 9.0f, upHeights[1], 1.0e-5f, "flowing level 4 top");
+        // 落柱占满方块单元高度，与 surfaceHeight 一致。
+        assertEquals(3.0f, upHeights[2], 1.0e-5f, "falling top");
     }
 
     private void liquidCullsInternalFacesAndKeepsExposedTopBottomSides() {
@@ -314,7 +470,7 @@ class ChunkMesherTest {
         for (int index = 0; index < singleMesh.translucent().vertexCount(); index++) {
             maxY = Math.max(maxY, vertices[index * FLOATS + 1]);
         }
-        assertEquals(2.875f, maxY, 1.0e-5f);
+        assertEquals(2.0f + 8.0f / 9.0f, maxY, 1.0e-5f);
 
         Map<Long, BlockState> adjacent = new HashMap<>();
         adjacent.put(key(8, 2, 8), waterState(8, false));
@@ -356,7 +512,7 @@ class ChunkMesherTest {
         assertFalse(hasFace(mesh.translucent(), 0f, -1f, 0f));
         java.util.List<float[]> west = quadsOnPlane(mesh.translucent(), -1f, 0f, 0f, 0, 8.0f);
         assertEquals(2, west.size(), "one west face per water cell");
-        // 下部单元格跨度 [2, 3] 和上部单元格 [3, 3.875]：连续，无 0.125 间隙。
+        // 下部单元格跨度 [2, 3] 和上部单元格 [3, 3.8889]：连续，无垂直间隙。
         float[][] ranges = west.stream()
                 .map(quad -> new float[] {quad[0], quad[1]})
                 .sorted((a, b) -> Float.compare(a[0], b[0]))
@@ -364,7 +520,7 @@ class ChunkMesherTest {
         assertEquals(2.0f, ranges[0][0], 1.0e-5f);
         assertEquals(3.0f, ranges[0][1], 1.0e-5f);
         assertEquals(3.0f, ranges[1][0], 1.0e-5f);
-        assertEquals(3.875f, ranges[1][1], 1.0e-5f);
+        assertEquals(3.0f + 8.0f / 9.0f, ranges[1][1], 1.0e-5f);
     }
 
     private void twoLayerBasinEmitsOnlyExposedTopSurface() {
@@ -408,19 +564,19 @@ class ChunkMesherTest {
         assertEquals(44, mesh.translucent().vertexCount());
         java.util.List<float[]> eastAtNine = quadsOnPlane(mesh.translucent(), 1f, 0f, 0f, 0, 9.0f);
         assertEquals(1, eastAtNine.size(), "only the higher cell emits the step face");
-        assertEquals(2.4375f, eastAtNine.get(0)[0], 1.0e-5f);
-        assertEquals(2.875f, eastAtNine.get(0)[1], 1.0e-5f);
+        assertEquals(2.0f + 4.0f / 9.0f, eastAtNine.get(0)[0], 1.0e-5f);
+        assertEquals(2.0f + 8.0f / 9.0f, eastAtNine.get(0)[1], 1.0e-5f);
         assertTrue(quadsOnPlane(mesh.translucent(), -1f, 0f, 0f, 0, 9.0f).isEmpty(),
                 "lower cell must not emit a coplanar duplicate west face");
     }
 
     private void equalEffectiveHeightVariantsCullSharedLiquidSide() {
         Map<Long, BlockState> blocks = new HashMap<>();
-        blocks.put(key(8, 2, 8), waterState(8, false));
+        blocks.put(key(8, 2, 8), waterState(8, true));
         blocks.put(key(9, 2, 8), waterState(2, true));
         ChunkMesh mesh = newMesh(8, source(8, blocks, airState()), true);
         assertEquals(40, mesh.translucent().vertexCount(),
-                "0.875 source and 0.875 falling surfaces share one height and cull the side");
+                "falling states share the full-cell height and cull the shared side");
     }
 
     private void sharedLiquidFacesCullAcrossChunkBorders() {
@@ -535,10 +691,10 @@ class ChunkMesherTest {
         assertEquals(44, newMesh(8, source(8, stepped, airState()), true).translucent().vertexCount(),
                 "unequal lava heights emit exactly one step face");
         Map<Long, BlockState> equal = new HashMap<>();
-        equal.put(key(8, 2, 8), lavaState(8, false));
+        equal.put(key(8, 2, 8), lavaState(8, true));
         equal.put(key(9, 2, 8), lavaState(2, true));
         assertEquals(40, newMesh(8, source(8, equal, airState()), true).translucent().vertexCount(),
-                "lava source and falling states at equal effective height cull the shared side");
+                "falling lava states at equal effective height cull the shared side");
     }
 
     private void underwaterStateSuppliesDenseFogAndHidesSky() {

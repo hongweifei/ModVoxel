@@ -339,6 +339,138 @@ class SceneRendererResizeTest {
         }
     }
 
+    @Test
+    void underwaterStateHysteresisAndFullScreenTintSurviveBobbingResizeAndExit() {
+        TestWorld fixture = TestWorld.create();
+        ProceduralAtlas atlas = ProceduralAtlas.generate(
+                fixture.registries.registry(Registries.BLOCK),
+                fixture.registries.registry(Registries.ENTITY_TYPE),
+                fixture.registries.registry(Registries.ITEM));
+        BlockVisuals visuals = new BlockVisuals(
+                fixture.registries.registry(Registries.BLOCK),
+                fixture.registries.registry(Registries.FLUID),
+                atlas,
+                ResourceLocation.of("test", "air"));
+        RecordingDevice device = new RecordingDevice();
+        RecordingSurface surface = new RecordingSurface(1310, 1058);
+        SceneRenderer renderer = new SceneRenderer(device, surface, atlas, dummyShaders(), null);
+        var world = fixture.newWorld();
+        world.setBlockState(5, 10, 5, fixture.water.defaultState());
+        ChunkRenderer chunks = new ChunkRenderer(device, world, visuals, 1, false, 1, 4, 0L);
+        float surfaceY = 10.0f + 8.0f / 9.0f;
+        try {
+            SceneState above = new SceneState(
+                    new SceneCamera(new Vec3(5.5, surfaceY + 0.8, 5.5), 0.0f, 0.0f, 70.0f, 0.1f),
+                    0, List.of());
+            renderer.render(above, chunks, false, null, EnvironmentState.DAY);
+            assertFalse(device.lastSession.underwater.underwater(),
+                    "clear air above the water must start with no underwater effect");
+
+            SceneState shallow = new SceneState(
+                    new SceneCamera(new Vec3(5.5, surfaceY - 0.02, 5.5), 0.0f, 0.0f, 70.0f, 0.1f),
+                    0, List.of());
+            for (int frame = 0; frame < 3; frame++) {
+                renderer.render(shallow, chunks, false, null, EnvironmentState.DAY);
+                assertFalse(device.lastSession.underwater.underwater(),
+                        "shallow dips below the enter threshold must not flip underwater state");
+            }
+
+            SceneState deep = new SceneState(
+                    new SceneCamera(new Vec3(5.5, surfaceY - 0.5, 5.5), 0.0f, 0.0f, 70.0f, 0.1f),
+                    0, List.of());
+            float previousStrength = 0.0f;
+            for (int frame = 0; frame < 16; frame++) {
+                renderer.render(deep, chunks, false, null, EnvironmentState.DAY);
+                RecordingSession session = device.lastSession;
+                assertTrue(session.underwater.underwater());
+                assertTrue(session.underwater.strength() >= previousStrength - 1.0e-6f);
+                assertTrue(session.underwater.strength() <= 1.0f);
+                previousStrength = session.underwater.strength();
+            }
+            assertEquals(1.0f, previousStrength, 1.0e-6f);
+
+            SceneState farAbove = new SceneState(
+                    new SceneCamera(new Vec3(5.5, surfaceY + 2.0, 5.5), 0.0f, 0.0f, 70.0f, 0.1f),
+                    0, List.of());
+            renderer.render(farAbove, chunks, false, null, EnvironmentState.DAY);
+            assertTrue(device.lastSession.underwater.underwater(),
+                    "first frame after leaving the hysteresis band fades out instead of cutting");
+            assertTrue(previousStrength - device.lastSession.underwater.strength()
+                    <= 0.125f + 1.0e-6f);
+            previousStrength = device.lastSession.underwater.strength();
+            int fadeFrames = 1;
+            while (device.lastSession.underwater.underwater() && fadeFrames < 32) {
+                renderer.render(farAbove, chunks, false, null, EnvironmentState.DAY);
+                assertTrue(device.lastSession.underwater.strength() <= previousStrength + 1.0e-6f);
+                assertTrue(previousStrength - device.lastSession.underwater.strength()
+                        <= 0.125f + 1.0e-6f);
+                previousStrength = device.lastSession.underwater.strength();
+                fadeFrames++;
+            }
+            assertTrue(fadeFrames > 1, "exit must smooth over multiple frames");
+            assertSame(dev.modvoxel.client.scene.UnderwaterState.NONE, device.lastSession.underwater);
+
+            // 重新进入水下，然后在水面上下小幅浮动：状态保持锁存，强度只能逐帧平滑变化。
+            for (int frame = 0; frame < 12; frame++) {
+                renderer.render(deep, chunks, false, null, EnvironmentState.DAY);
+            }
+            previousStrength = device.lastSession.underwater.strength();
+            assertEquals(1.0f, previousStrength, 1.0e-6f);
+            SceneState belowSurface = new SceneState(
+                    new SceneCamera(new Vec3(5.5, surfaceY - 0.03, 5.5), 0.0f, 0.0f, 70.0f, 0.1f),
+                    0, List.of());
+            SceneState justAboveSurface = new SceneState(
+                    new SceneCamera(new Vec3(5.5, surfaceY + 0.05, 5.5), 0.0f, 0.0f, 70.0f, 0.1f),
+                    0, List.of());
+            for (int frame = 0; frame < 8; frame++) {
+                renderer.render((frame & 1) == 0 ? belowSurface : justAboveSurface,
+                        chunks, false, null, EnvironmentState.DAY);
+                RecordingSession session = device.lastSession;
+                assertTrue(session.underwater.underwater(),
+                        "hysteresis must keep the underwater state stable while bobbing at the surface");
+                assertTrue(Math.abs(session.underwater.strength() - previousStrength)
+                                <= 0.125f + 1.0e-6f,
+                        "strength must slew instead of flipping");
+                previousStrength = session.underwater.strength();
+            }
+
+            // 在不同分辨率下检查遮罩仍严格覆盖整个帧缓冲。
+            for (int frame = 0; frame < 12; frame++) {
+                renderer.render(deep, chunks, false, null, EnvironmentState.DAY);
+            }
+            assertTrue(device.lastSession.underwater.underwater());
+            int[][] sizes = {{1310, 1058}, {2560, 1440}, {960, 540}};
+            for (int[] size : sizes) {
+                surface.resize(size[0], size[1]);
+                renderer.render(deep, chunks, false, null, EnvironmentState.DAY);
+                RecordingSession session = device.lastSession;
+                assertEquals(size[0], session.width);
+                assertEquals(size[1], session.height);
+                assertTrue(session.underwater.underwater());
+                MeshUpdate hud = lastHudUpdate(device);
+                assertNotNull(hud, "underwater HUD must be rebuilt after resize");
+                assertFullScreenQuad(hud.sample, session.underwater);
+            }
+        } finally {
+            chunks.close();
+            renderer.close();
+            device.close();
+            surface.close();
+        }
+    }
+
+    private static void assertFullScreenQuad(float[] vertices, dev.modvoxel.client.scene.UnderwaterState underwater) {
+        float[][] expected = {{-1.0f, 1.0f}, {-1.0f, -1.0f}, {1.0f, -1.0f}, {1.0f, 1.0f}};
+        for (int vertex = 0; vertex < 4; vertex++) {
+            assertEquals(expected[vertex][0], vertices[vertex * 6], 1.0e-6f);
+            assertEquals(expected[vertex][1], vertices[vertex * 6 + 1], 1.0e-6f);
+            assertEquals(underwater.hudTintColor().red(), vertices[vertex * 6 + 2], 1.0e-6f);
+            assertEquals(underwater.hudTintColor().green(), vertices[vertex * 6 + 3], 1.0e-6f);
+            assertEquals(underwater.hudTintColor().blue(), vertices[vertex * 6 + 4], 1.0e-6f);
+            assertEquals(underwater.tintAlpha(), vertices[vertex * 6 + 5], 1.0e-6f);
+        }
+    }
+
     private static MeshUpdate lastHudUpdate(RecordingDevice device) {
         for (int index = device.meshUpdates.size() - 1; index >= 0; index--) {
             MeshUpdate update = device.meshUpdates.get(index);
@@ -464,6 +596,7 @@ class SceneRendererResizeTest {
         final int height;
         final List<String> events = new ArrayList<>();
         float[] viewProjection;
+        dev.modvoxel.client.scene.UnderwaterState underwater;
         int hudDraws;
         int textDraws;
         ScreenshotRequest screenshot;
@@ -491,6 +624,7 @@ class SceneRendererResizeTest {
 
         @Override
         public void setUnderwater(dev.modvoxel.client.scene.UnderwaterState underwater) {
+            this.underwater = underwater;
         }
 
         @Override

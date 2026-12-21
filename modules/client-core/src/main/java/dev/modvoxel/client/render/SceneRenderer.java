@@ -3,9 +3,11 @@ package dev.modvoxel.client.render;
 import dev.modvoxel.client.scene.EnvironmentState;
 import dev.modvoxel.client.scene.LiquidAnimationClock;
 import dev.modvoxel.client.scene.LiquidMaterialTable;
+import dev.modvoxel.client.scene.LiquidViewState;
 import dev.modvoxel.client.scene.SceneCamera;
 import dev.modvoxel.client.scene.SceneState;
 import dev.modvoxel.client.scene.UnderwaterState;
+import dev.modvoxel.client.scene.UnderwaterStateTracker;
 import dev.modvoxel.client.text.TextMeshBuilder;
 import dev.modvoxel.client.ui.TextRenderer;
 import dev.modvoxel.client.ui.UiCanvas;
@@ -53,6 +55,7 @@ public final class SceneRenderer implements AutoCloseable {
     private final OverlayMeshBuilder overlayMeshBuilder = new OverlayMeshBuilder();
     private final ParticleMeshBuilder particleMeshBuilder = new ParticleMeshBuilder();
     private final HudBuilder.Frame hudFrame = new HudBuilder.Frame();
+    private final UnderwaterStateTracker underwaterTracker = new UnderwaterStateTracker();
     private final Frustum frustum = new Frustum();
     private final ProceduralAtlas.LiquidAtlas liquidAtlas;
     private final LiquidMaterialTable liquidMaterials;
@@ -278,8 +281,11 @@ public final class SceneRenderer implements AutoCloseable {
                     SceneMeshPools.contentSignature(entityLayout, particleMeshBuilder.vertexDataUnsafe(),
                             particleMeshBuilder.vertexCount(), particleMeshBuilder.indexDataUnsafe(),
                             particleMeshBuilder.indexCount()));
-            UnderwaterState underwater = UnderwaterState.of(
-                    environment, chunks.liquidView(camera.position()));
+            LiquidViewState liquidView = chunks.liquidView(camera.position());
+            float surfaceOffset = underwaterTracker.latched() && !liquidView.submerged()
+                    ? chunks.liquidSurfaceOffset(camera.position(), underwaterTracker.exitAboveMargin())
+                    : Float.NaN;
+            UnderwaterState underwater = underwaterTracker.update(environment, liquidView, surfaceOffset);
             hudFrame.updateSky(width, height, environment, camera, underwater, viewProjection);
             MeshBuffer skyBuffer = pools.updateRaw(
                     pools.skyBuffers(), pools.skySignatures(), slot, HudBuilder.LAYOUT,
@@ -409,9 +415,17 @@ public final class SceneRenderer implements AutoCloseable {
             }
 
             ClientRenderDevice.FrameSession session = clientDevice.beginFrame(frame, width, height);
-            EnvironmentState.Color clearColor = underwater.underwater()
-                    ? underwater.fogColor()
-                    : environment.skyColor();
+            EnvironmentState.Color skyColor = environment.skyColor();
+            float clearRed = skyColor.red();
+            float clearGreen = skyColor.green();
+            float clearBlue = skyColor.blue();
+            if (underwater.underwater()) {
+                float blend = underwater.strength();
+                EnvironmentState.Color fogColor = underwater.fogColor();
+                clearRed += (fogColor.red() - clearRed) * blend;
+                clearGreen += (fogColor.green() - clearGreen) * blend;
+                clearBlue += (fogColor.blue() - clearBlue) * blend;
+            }
             session.setEnvironment(environment);
             session.setUnderwater(underwater);
             session.setLiquidMaterials(liquidMaterials);
@@ -427,9 +441,9 @@ public final class SceneRenderer implements AutoCloseable {
             } else {
                 session.setWaterAnimation(animationTime, 0.0f, 0.0f, 0.0f, 0.0f, 0);
             }
-            session.clear(clearColor.red(), clearColor.green(), clearColor.blue());
-            float fogStart = far * (underwater.underwater() ? underwater.fogStartFraction() : 0.55f);
-            float fogEnd = far * (underwater.underwater() ? underwater.fogEndFraction() : 0.96f);
+            session.clear(clearRed, clearGreen, clearBlue);
+            float fogStart = far * underwater.fogStartFraction();
+            float fogEnd = far * underwater.fogEndFraction();
             float eyeX = (float) camera.position().x();
             float eyeY = (float) camera.position().y();
             float eyeZ = (float) camera.position().z();

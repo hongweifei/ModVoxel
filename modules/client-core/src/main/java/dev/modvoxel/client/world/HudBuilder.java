@@ -159,10 +159,13 @@ public final class HudBuilder {
             skySignature = newSignature;
             hasSkySignature = true;
             skySink.reset(width, height);
-            if (width > 0 && height > 0 && !effectiveUnderwater.hideSky()) {
+            if (width > 0 && height > 0 && HudSceneMeshBuilder.skyVisible(effectiveUnderwater)) {
                 Mat4 skyViewProjection = viewProjection != null
                         ? viewProjection : camera.viewProjection(width / (float) height);
                 HudSkyMeshBuilder.drawSky(skySink, width, height, environment, camera, skyViewProjection);
+                if (effectiveUnderwater.hideSky()) {
+                    skySink.scaleAlpha(0, skySink.vertexCount, HudSceneMeshBuilder.skyAlpha(effectiveUnderwater));
+                }
             }
             return true;
         }
