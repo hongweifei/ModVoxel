@@ -13,6 +13,16 @@ import dev.modvoxel.network.protocol.Protocol;
  */
 final class ServerGeometry {
 
+    private static final double SUPPORT_HALF = ServerConstants.PLAYER_WIDTH * 0.5;
+    private static final double SUPPORT_INSET = ServerConstants.PLAYER_WIDTH * 0.15;
+    private static final double SUPPORT_CORNER = SUPPORT_HALF - SUPPORT_INSET;
+    private static final double[] SUPPORT_SAMPLE_X = {
+            0.0, SUPPORT_CORNER, SUPPORT_CORNER, -SUPPORT_CORNER, -SUPPORT_CORNER
+    };
+    private static final double[] SUPPORT_SAMPLE_Z = {
+            0.0, SUPPORT_CORNER, -SUPPORT_CORNER, SUPPORT_CORNER, -SUPPORT_CORNER
+    };
+
     private ServerGeometry() {
     }
 
@@ -72,5 +82,68 @@ final class ServerGeometry {
         }
         BlockState state = world.getLoadedBlockStateOrNull(blockX, blockY, blockZ);
         return state != null && state.block().settings().liquid();
+    }
+
+    /** 根据已加载方块碰撞形状与玩家脚部采样点判断是否落地。 */
+    static boolean hasSupportAt(World world, double x, double feetY, double z) {
+        int blockY = (int) Math.floor(feetY - 0.02);
+        if (!world.containsY(blockY)) {
+            return false;
+        }
+        for (int index = 0; index < SUPPORT_SAMPLE_X.length; index++) {
+            double sampleXPos = x + SUPPORT_SAMPLE_X[index];
+            double sampleZPos = z + SUPPORT_SAMPLE_Z[index];
+            int blockX = (int) Math.floor(sampleXPos);
+            int blockZ = (int) Math.floor(sampleZPos);
+            BlockState state = world.getLoadedBlockStateOrNull(blockX, blockY, blockZ);
+            if (state == null || state.collisionShape().isEmpty()) {
+                continue;
+            }
+            double localX = sampleXPos - blockX;
+            double localZ = sampleZPos - blockZ;
+            for (var box : state.collisionShape().boxes()) {
+                double top = blockY + box.maxY();
+                if (top >= feetY - 0.06 && top <= feetY + 0.02
+                        && localX >= box.minX() - 1.0e-6 && localX <= box.maxX() + 1.0e-6
+                        && localZ >= box.minZ() - 1.0e-6 && localZ <= box.maxZ() + 1.0e-6) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** 玩家 AABB 是否接触液体、可攀爬、脚手架或细雪等坠落保护介质。 */
+    static boolean isFallProtected(World world, double x, double y, double z) {
+        double minX = x - ServerConstants.PLAYER_WIDTH / 2.0;
+        double maxX = x + ServerConstants.PLAYER_WIDTH / 2.0;
+        double maxY = y + ServerConstants.PLAYER_HEIGHT;
+        double minZ = z - ServerConstants.PLAYER_WIDTH / 2.0;
+        double maxZ = z + ServerConstants.PLAYER_WIDTH / 2.0;
+        int blockMinX = (int) Math.floor(minX);
+        int blockMaxX = (int) Math.floor(maxX);
+        int blockMinY = (int) Math.floor(y);
+        int blockMaxY = (int) Math.floor(maxY);
+        int blockMinZ = (int) Math.floor(minZ);
+        int blockMaxZ = (int) Math.floor(maxZ);
+        for (int blockY = blockMinY; blockY <= blockMaxY; blockY++) {
+            if (!world.containsY(blockY)) {
+                continue;
+            }
+            for (int blockX = blockMinX; blockX <= blockMaxX; blockX++) {
+                for (int blockZ = blockMinZ; blockZ <= blockMaxZ; blockZ++) {
+                    BlockState state = world.getLoadedBlockStateOrNull(blockX, blockY, blockZ);
+                    if (state == null) {
+                        continue;
+                    }
+                    var settings = state.block().settings();
+                    if (settings.liquid() || settings.climbable()
+                            || settings.scaffolding() || settings.sinking()) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 }

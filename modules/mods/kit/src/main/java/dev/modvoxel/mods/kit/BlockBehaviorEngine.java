@@ -14,6 +14,7 @@ import dev.modvoxel.engine.block.BlockScheduledTickEvent;
 import dev.modvoxel.engine.block.BlockStateChangeFastEvent;
 import dev.modvoxel.engine.block.BlockUseEvent;
 import dev.modvoxel.engine.entity.EntityStepEvent;
+import dev.modvoxel.engine.survival.RespawnPoints;
 import dev.modvoxel.engine.world.World;
 
 import java.util.IdentityHashMap;
@@ -209,6 +210,10 @@ public final class BlockBehaviorEngine {
         BlockPos pos = event.position();
         BlockState state = event.state();
         Block block = state.block();
+        if (RespawnPoints.bedRespawnPoint(world, pos).isPresent()) {
+            event.cancel();
+            return;
+        }
         Behavior info = info(world, block);
         if (info.hinge && info.open) {
             toggleDoor(world, pos, state, info);

@@ -1,5 +1,7 @@
 package dev.modvoxel.network.protocol;
 
+import dev.modvoxel.api.ResourceLocation;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -27,7 +29,12 @@ final class PlayerPayloadCodec implements PayloadCodec {
                     PacketIds.PLAYER_SURVIVAL_UPDATE,
                     PacketIds.RESPAWN_REQUEST,
                     PacketIds.EQUIP_REQUEST,
-                    PacketIds.EQUIPMENT_UPDATE -> true;
+                    PacketIds.EQUIPMENT_UPDATE,
+                    PacketIds.USE_ITEM_REQUEST,
+                    PacketIds.USE_ITEM_RESULT,
+                    PacketIds.USE_BLOCK_REQUEST,
+                    PacketIds.USE_BLOCK_RESULT,
+                    PacketIds.RESPAWN_POINT_UPDATE -> true;
             default -> false;
         };
     }
@@ -59,6 +66,42 @@ final class PlayerPayloadCodec implements PayloadCodec {
                 writer.writeFiniteDouble(move.z(), "z");
                 writer.writeFiniteFloat(move.yaw(), "yaw");
                 writer.writeFiniteFloat(move.pitch(), "pitch");
+                writer.writeBoolean(move.onGround());
+                writer.writeBoolean(move.flying());
+            }
+            case Packet.UseItemRequest request -> {
+                writer.writeLong(request.sequenceId());
+                writer.writeByte(request.action().wireId());
+                writer.writeVarInt(request.hotbarSlot());
+            }
+            case Packet.UseItemResult result -> {
+                writer.writeLong(result.playerId());
+                writer.writeLong(result.sequenceId());
+                writer.writeVarInt(result.hotbarSlot());
+                writer.writeByte(result.status().wireId());
+                writer.writeVarInt(result.ticksUsed());
+                writer.writeVarInt(result.requiredTicks());
+                writer.writeString(result.reason(), Protocol.MAX_EDIT_REASON_LENGTH);
+            }
+            case Packet.UseBlockRequest request -> {
+                writer.writeLong(request.sequenceId());
+                writer.writeBlockPos(request.position());
+            }
+            case Packet.UseBlockResult result -> {
+                writer.writeLong(result.sequenceId());
+                writer.writeBoolean(result.accepted());
+                writer.writeString(result.reason(), Protocol.MAX_EDIT_REASON_LENGTH);
+            }
+            case Packet.RespawnPointUpdate update -> {
+                writer.writeLong(update.playerId());
+                writer.writeLong(update.revision());
+                writer.writeBoolean(update.hasRespawnPoint());
+                if (update.hasRespawnPoint()) {
+                    writer.writeResourceLocation(update.dimensionId());
+                    writer.writeFiniteDouble(update.x(), "x");
+                    writer.writeFiniteDouble(update.y(), "y");
+                    writer.writeFiniteDouble(update.z(), "z");
+                }
             }
             case Packet.InventorySnapshot snapshot -> {
                 writer.writeLong(snapshot.revision());
@@ -131,7 +174,9 @@ final class PlayerPayloadCodec implements PayloadCodec {
                     reader.readFiniteDouble("y"),
                     reader.readFiniteDouble("z"),
                     reader.readFiniteFloat("yaw"),
-                    reader.readFiniteFloat("pitch"));
+                    reader.readFiniteFloat("pitch"),
+                    reader.readBoolean(),
+                    reader.readBoolean());
             case PacketIds.INVENTORY_SNAPSHOT -> readInventorySnapshot(reader);
             case PacketIds.HELD_SLOT -> new Packet.HeldSlot(PayloadValidation.readHeldSlot(reader));
             case PacketIds.HELD_SLOT_UPDATE -> new Packet.HeldSlotUpdate(
@@ -156,6 +201,18 @@ final class PlayerPayloadCodec implements PayloadCodec {
                     PayloadValidation.readEquipmentSlot(reader),
                     PayloadValidation.readPlayerInventorySlot(reader));
             case PacketIds.EQUIPMENT_UPDATE -> readEquipmentUpdate(reader);
+            case PacketIds.USE_ITEM_REQUEST -> new Packet.UseItemRequest(
+                    reader.readLong(),
+                    UseItemAction.fromWire(reader.readUnsignedByte()),
+                    PayloadValidation.readHeldSlot(reader));
+            case PacketIds.USE_ITEM_RESULT -> readUseItemResult(reader);
+            case PacketIds.USE_BLOCK_REQUEST -> new Packet.UseBlockRequest(
+                    reader.readLong(), reader.readBlockPos());
+            case PacketIds.USE_BLOCK_RESULT -> new Packet.UseBlockResult(
+                    reader.readLong(),
+                    reader.readBoolean(),
+                    reader.readString(Protocol.MAX_EDIT_REASON_LENGTH));
+            case PacketIds.RESPAWN_POINT_UPDATE -> readRespawnPointUpdate(reader);
             default -> throw new ProtocolException(
                     "Codec mismatch for player packet id 0x" + Integer.toHexString(id));
         };
@@ -176,6 +233,34 @@ final class PlayerPayloadCodec implements PayloadCodec {
             slots.add(reader.readSlot());
         }
         return new Packet.InventorySnapshot(revision, heldSlot, slots);
+    }
+
+    private static Packet.UseItemResult readUseItemResult(PacketReader reader)
+            throws ProtocolException {
+        long playerId = PayloadValidation.readNonNegativeLong(reader, "playerId");
+        long sequenceId = reader.readLong();
+        int hotbarSlot = PayloadValidation.readHeldSlot(reader);
+        UseItemStatus status = UseItemStatus.fromWire(reader.readUnsignedByte());
+        int ticksUsed = PayloadValidation.readNonNegativeVarInt(reader, "ticksUsed");
+        int requiredTicks = PayloadValidation.readNonNegativeVarInt(reader, "requiredTicks");
+        String reason = reader.readString(Protocol.MAX_EDIT_REASON_LENGTH);
+        return new Packet.UseItemResult(
+                playerId, sequenceId, hotbarSlot, status, ticksUsed, requiredTicks, reason);
+    }
+
+    private static Packet.RespawnPointUpdate readRespawnPointUpdate(PacketReader reader)
+            throws ProtocolException {
+        long playerId = PayloadValidation.readNonNegativeLong(reader, "playerId");
+        long revision = PayloadValidation.readRevision(reader);
+        boolean present = reader.readBoolean();
+        if (!present) {
+            return new Packet.RespawnPointUpdate(playerId, revision, false, null, 0.0, 0.0, 0.0);
+        }
+        ResourceLocation dimension = reader.readResourceLocation();
+        double x = reader.readFiniteDouble("x");
+        double y = reader.readFiniteDouble("y");
+        double z = reader.readFiniteDouble("z");
+        return new Packet.RespawnPointUpdate(playerId, revision, true, dimension, x, y, z);
     }
 
     private static Packet.EquipmentUpdate readEquipmentUpdate(PacketReader reader)

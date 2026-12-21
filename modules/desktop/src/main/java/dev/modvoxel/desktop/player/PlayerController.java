@@ -10,6 +10,7 @@ import dev.modvoxel.api.registry.Registries;
 import dev.modvoxel.api.registry.Registry;
 import dev.modvoxel.client.effect.ParticleSystem;
 import dev.modvoxel.client.player.PlayerBody;
+import dev.modvoxel.client.player.PlayerDeathDrops;
 import dev.modvoxel.client.scene.SceneCamera;
 import dev.modvoxel.client.scene.SceneState;
 import dev.modvoxel.client.target.BlockBreakProgress;
@@ -24,6 +25,7 @@ import dev.modvoxel.engine.action.BlockActions;
 import dev.modvoxel.engine.action.BreakResult;
 import dev.modvoxel.engine.entity.ItemDrops;
 import dev.modvoxel.engine.inventory.Inventory;
+import dev.modvoxel.engine.survival.RespawnPoints;
 import dev.modvoxel.engine.world.World;
 import dev.modvoxel.render.scene.Camera;
 import dev.modvoxel.render.texture.AtlasSprite;
@@ -64,6 +66,7 @@ public final class PlayerController {
     private float lookMultiplier = 1.0f;
     private boolean invertY;
     private ItemStack lastPickedUp = ItemStack.EMPTY;
+    private int lastRespawnCount;
 
     public PlayerController(World world, EventBus events, int hotbarSize) {
         this(world, events, hotbarSize, new ParticleSystem(Objects.requireNonNull(world, "world").seed()));
@@ -178,6 +181,24 @@ public final class PlayerController {
         currentTarget = null;
         breakProgress.reset();
         particleEffects.resetWalkedDistance();
+        body.stopUsingItem();
+    }
+
+    public boolean isUsingItem() {
+        return body.isUsingItem();
+    }
+
+    /** 当前预测消耗品使用进度 {@code [0, 1]}。 */
+    public float itemUseProgress() {
+        return body.useProgress();
+    }
+
+    public int itemUseSlot() {
+        return body.useSlot();
+    }
+
+    public void stopUsingItem() {
+        body.stopUsingItem();
     }
 
     /** 使用方块图集进行粒子颜色的完整世界输入更新。 */
@@ -192,6 +213,7 @@ public final class PlayerController {
             float pitchDelta = (float) (invertY ? mouseDy : -mouseDy) * sensitivity;
             body.addLook((float) -mouseDx * sensitivity, pitchDelta);
         }
+        int previousSlot = selectedSlot;
         double scroll = input.consumeScroll();
         if (scroll != 0.0) {
             selectedSlot = cycleHotbarSlot(selectedSlot, scroll, hotbarSize);
@@ -220,7 +242,10 @@ public final class PlayerController {
         boolean leftPress = input.consumeLeftPress();
         boolean rightPress = input.consumeRightPress();
         input.consumeLeftRelease();
-        input.consumeRightRelease();
+        boolean rightRelease = input.consumeRightRelease();
+        if (selectedSlot != previousSlot && body.isUsingItem()) {
+            body.stopUsingItem();
+        }
 
         if (!window.isCaptured()) {
             if (leftPress) {
@@ -233,8 +258,22 @@ public final class PlayerController {
 
         Camera camera = currentCamera();
         currentTarget = Targeting.raycast(world, body.eyePosition(), camera.forward(), DEFAULT_REACH);
-        if (rightPress && currentTarget != null) {
-            placeTargeted(chunks, currentTarget, atlas);
+        if (body.isUsingItem() && (!input.isRightDown() || rightRelease)) {
+            body.stopUsingItem();
+        }
+        if (rightPress && !body.isUsingItem()) {
+            if (currentTarget != null && RespawnPoints.isBed(world, currentTarget.block())) {
+                RespawnPoints.bedRespawnPoint(world, currentTarget.block())
+                        .ifPresent(body::setRespawnPoint);
+            } else {
+                ItemStack held = inventory.getStack(selectedSlot);
+                boolean startedUse = !held.isEmpty()
+                        && held.item().settings().isConsumable()
+                        && body.startUsingItem(inventory, selectedSlot);
+                if (!startedUse && currentTarget != null) {
+                    placeTargeted(chunks, currentTarget, atlas);
+                }
+            }
         }
         if (input.isLeftDown() && currentTarget != null) {
             ItemStack held = inventory.getStack(selectedSlot);
@@ -277,6 +316,13 @@ public final class PlayerController {
         boolean wasOnGround = body.isOnGround();
         double previousVerticalSpeed = body.velocity().y();
         body.update(deltaSeconds, movement);
+        if (body.respawnCount() > lastRespawnCount) {
+            lastRespawnCount = body.respawnCount();
+            if (!body.isCreative()) {
+                body.lastDeathPosition().ifPresent(position ->
+                        PlayerDeathDrops.dropInventoryAndEquipment(world, position, inventory, body));
+            }
+        }
         particleEffects.emitMovementParticles(before, wasOnGround, previousVerticalSpeed,
                 body.feetPosition(), body.isOnGround(), body.isFlying(), body.isSprinting(), atlas);
         particleEffects.emitWaterParticles(chunks, deltaSeconds, atlas, body.eyePosition());

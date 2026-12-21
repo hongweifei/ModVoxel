@@ -12,18 +12,17 @@ import java.util.Optional;
 import java.util.Properties;
 
 /**
- * 读取和写入存储在 {@code world.mvxw} 旁边的小客户端侧 {@code player.properties} 文件。丢失文件会产生空结果；格式错误或不一致的文件会产生空结果以及诊断警告，以便调用者可以确定性地回退到生成。
+ * 读取和写入存储在 {@code world.mvxw} 旁边的小客户端侧 {@code player.properties} 文件。
+ * 格式版本 2 保存位置、外观、模式、时间、生存/死亡状态与床重生点；缺失文件产生空结果，
+ * 格式错误或字段越界会产生空结果与诊断警告。
  */
 public final class PlayerStateStore {
 
     /** 播放器状态文件格式版本。 */
-    public static final int FORMAT_VERSION = 1;
+    public static final int FORMAT_VERSION = 2;
 
     /**
      * 加载播放器的结果状态。
-     *
-     * @param state 当文件存在且有效时解析状态
-     * @param warning 当文件存在但被拒绝时诊断消息，否则 null
      */
     public record LoadResult(Optional<PlayerState> state, String warning) {
         public LoadResult {
@@ -67,67 +66,111 @@ public final class PlayerStateStore {
         properties.setProperty("selectedSlot", Integer.toString(state.selectedSlot()));
         properties.setProperty("flying", Boolean.toString(state.flying()));
         properties.setProperty("timeOfDay", Float.toString(state.timeOfDay()));
-
-        Path temp = absolute.resolveSibling(absolute.getFileName().toString() + ".tmp");
-        try (OutputStream output = Files.newOutputStream(temp)) {
-            properties.store(output, "ModVoxel Android player state");
+        properties.setProperty("health", Double.toString(state.health()));
+        properties.setProperty("food", Integer.toString(state.foodLevel()));
+        properties.setProperty("saturation", Float.toString(state.saturation()));
+        properties.setProperty("exhaustion", Float.toString(state.exhaustion()));
+        properties.setProperty("airSupply", Integer.toString(state.airSupply()));
+        properties.setProperty("dead", Boolean.toString(state.dead()));
+        properties.setProperty("hasRespawnPoint", Boolean.toString(state.hasRespawnPoint()));
+        if (state.hasRespawnPoint()) {
+            properties.setProperty("respawnX", Double.toString(state.respawnX()));
+            properties.setProperty("respawnY", Double.toString(state.respawnY()));
+            properties.setProperty("respawnZ", Double.toString(state.respawnZ()));
         }
+        Path temp = Files.createTempFile(parent, "player-", ".tmp");
         try {
-            Files.move(temp, absolute,
-                    StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        } catch (AtomicMoveNotSupportedException unsupported) {
-            Files.move(temp, absolute, StandardCopyOption.REPLACE_EXISTING);
+            try (OutputStream output = Files.newOutputStream(temp)) {
+                properties.store(output, "ModVoxel Android player state v2");
+            }
+            try {
+                Files.move(temp, absolute, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException fallback) {
+                Files.move(temp, absolute, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(temp);
         }
     }
 
-    /** 从 {@code file} 加载玩家状态；丢失文件不是错误。 */
+    /**
+     * 读取玩家状态；文件缺失时返回空结果和空警告。
+     */
     public static LoadResult load(Path file) {
         Objects.requireNonNull(file, "file");
         if (!Files.exists(file)) {
             return LoadResult.missing();
         }
-        if (!Files.isRegularFile(file)) {
-            return LoadResult.invalid("Ignoring player state path that is not a file: " + file.toAbsolutePath());
-        }
+        Properties properties = new Properties();
         try (InputStream input = Files.newInputStream(file)) {
-            Properties properties = new Properties();
             properties.load(input);
-            int version = parseInt(properties, "formatVersion");
-            if (version != FORMAT_VERSION) {
-                throw new IllegalArgumentException("unsupported formatVersion " + version);
-            }
-            double x = parseFiniteDouble(properties, "x");
-            double y = parseFiniteDouble(properties, "y");
-            double z = parseFiniteDouble(properties, "z");
-            float yaw = parseFiniteFloat(properties, "yaw");
-            float pitch = parseFiniteFloat(properties, "pitch");
-            int selectedSlot = parseInt(properties, "selectedSlot");
-            boolean flying = parseBoolean(properties, "flying");
-            float timeOfDay = parseFiniteFloat(properties, "timeOfDay");
-            return LoadResult.loaded(new PlayerState(x, y, z, yaw, pitch, selectedSlot, flying, timeOfDay));
-        } catch (IOException | RuntimeException failure) {
-            String message = failure.getMessage();
-            if (message == null || message.trim().isEmpty()) {
-                message = failure.getClass().getSimpleName();
-            }
+            PlayerState state = parse(properties);
+            return LoadResult.loaded(state);
+        } catch (IOException | IllegalArgumentException failure) {
             return LoadResult.invalid(
-                    "Ignoring invalid player state " + file.toAbsolutePath() + ": " + message);
+                    "invalid player state in " + file + ": " + failure.getMessage());
         }
+    }
+
+    private static PlayerState parse(Properties properties) {
+        int version = parseInt(properties, "formatVersion");
+        if (version != FORMAT_VERSION) {
+            throw new IllegalArgumentException(
+                    "unsupported formatVersion " + version + " (expected " + FORMAT_VERSION + ")");
+        }
+        double x = parseFiniteDouble(properties, "x");
+        double y = parseFiniteDouble(properties, "y");
+        double z = parseFiniteDouble(properties, "z");
+        float yaw = parseFiniteFloat(properties, "yaw");
+        float pitch = parseFiniteFloat(properties, "pitch");
+        int selectedSlot = parseInt(properties, "selectedSlot");
+        boolean flying = parseBoolean(properties, "flying");
+        float timeOfDay = parseFiniteFloat(properties, "timeOfDay");
+        double health = parseFiniteDouble(properties, "health");
+        int food = parseInt(properties, "food");
+        float saturation = parseFiniteFloat(properties, "saturation");
+        float exhaustion = parseFiniteFloat(properties, "exhaustion");
+        int airSupply = parseInt(properties, "airSupply");
+        boolean dead = parseBoolean(properties, "dead");
+        boolean hasRespawnPoint = parseBoolean(properties, "hasRespawnPoint");
+        double respawnX = hasRespawnPoint ? parseFiniteDouble(properties, "respawnX") : 0.0;
+        double respawnY = hasRespawnPoint ? parseFiniteDouble(properties, "respawnY") : 0.0;
+        double respawnZ = hasRespawnPoint ? parseFiniteDouble(properties, "respawnZ") : 0.0;
+        return new PlayerState(
+                x,
+                y,
+                z,
+                yaw,
+                pitch,
+                selectedSlot,
+                flying,
+                timeOfDay,
+                health,
+                food,
+                saturation,
+                exhaustion,
+                airSupply,
+                dead,
+                hasRespawnPoint,
+                respawnX,
+                respawnY,
+                respawnZ);
     }
 
     private static String require(Properties properties, String key) {
         String value = properties.getProperty(key);
-        if (value == null || value.trim().isEmpty()) {
+        if (value == null) {
             throw new IllegalArgumentException("missing property '" + key + "'");
         }
-        return value.trim();
+        return value;
     }
 
     private static int parseInt(Properties properties, String key) {
         try {
             return Integer.parseInt(require(properties, key));
         } catch (NumberFormatException invalid) {
-            throw new IllegalArgumentException("property '" + key + "' is not an integer: " + properties.getProperty(key));
+            throw new IllegalArgumentException(
+                    "property '" + key + "' is not an integer: " + properties.getProperty(key), invalid);
         }
     }
 
@@ -136,7 +179,8 @@ public final class PlayerStateStore {
         try {
             value = Double.parseDouble(require(properties, key));
         } catch (NumberFormatException invalid) {
-            throw new IllegalArgumentException("property '" + key + "' is not a number: " + properties.getProperty(key));
+            throw new IllegalArgumentException(
+                    "property '" + key + "' is not a number: " + properties.getProperty(key), invalid);
         }
         if (!Double.isFinite(value)) {
             throw new IllegalArgumentException("property '" + key + "' must be finite");
@@ -149,7 +193,8 @@ public final class PlayerStateStore {
         try {
             value = Float.parseFloat(require(properties, key));
         } catch (NumberFormatException invalid) {
-            throw new IllegalArgumentException("property '" + key + "' is not a number: " + properties.getProperty(key));
+            throw new IllegalArgumentException(
+                    "property '" + key + "' is not a number: " + properties.getProperty(key), invalid);
         }
         if (!Float.isFinite(value)) {
             throw new IllegalArgumentException("property '" + key + "' must be finite");

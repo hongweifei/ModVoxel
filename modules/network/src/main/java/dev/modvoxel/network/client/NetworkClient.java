@@ -13,6 +13,7 @@ import dev.modvoxel.network.protocol.ContentFingerprint;
 import dev.modvoxel.network.protocol.Packet;
 import dev.modvoxel.network.protocol.Protocol;
 import dev.modvoxel.network.protocol.ProtocolException;
+import dev.modvoxel.network.protocol.UseItemAction;
 import dev.modvoxel.network.protocol.WireBlockState;
 
 import java.io.IOException;
@@ -282,10 +283,117 @@ public final class NetworkClient implements AutoCloseable {
         sendPacket(new Packet.ChunkRequest(chunkX, chunkZ));
     }
 
-    /** 将本地玩家的位置和旋转发送到服务端。 */
-    public void sendMove(double x, double y, double z, float yaw, float pitch) throws IOException {
+    /** 将本地玩家的位置、旋转、落地与飞行状态发送到服务端。 */
+    public void sendMove(
+            double x,
+            double y,
+            double z,
+            float yaw,
+            float pitch,
+            boolean onGround,
+            boolean flying) throws IOException {
         requireConnected();
-        sendPacket(new Packet.ClientMove(x, y, z, yaw, pitch));
+        sendPacket(new Packet.ClientMove(x, y, z, yaw, pitch, onGround, flying));
+    }
+
+    /** 发送不声明额外移动标志的位置与旋转。 */
+    public void sendMove(double x, double y, double z, float yaw, float pitch) throws IOException {
+        sendMove(x, y, z, yaw, pitch, false, false);
+    }
+
+    /**
+     * 开始使用快捷栏槽位中的消耗品；返回用于释放/取消的请求序列 id。
+     */
+    public long startUsingItem(int hotbarSlot) throws IOException {
+        if (hotbarSlot < 0 || hotbarSlot >= Protocol.HOTBAR_SIZE) {
+            throw new IllegalArgumentException(
+                    "hotbarSlot must be in [0, " + (Protocol.HOTBAR_SIZE - 1) + "], got "
+                            + hotbarSlot);
+        }
+        requireConnected();
+        long sequence;
+        synchronized (store.lock) {
+            sequence = store.nextUseSequenceId;
+            store.nextUseSequenceId = sequence == Long.MAX_VALUE ? Long.MIN_VALUE : sequence + 1L;
+            store.lastRequestedUseSequenceId = sequence;
+            store.lastRequestedUseSlot = hotbarSlot;
+        }
+        sendPacket(new Packet.UseItemRequest(sequence, UseItemAction.START, hotbarSlot));
+        return sequence;
+    }
+
+    /**
+     * 释放当前正在进行的消耗品使用。没有活动使用时为空操作。
+     */
+    public void stopUsingItem() throws IOException {
+        requireConnected();
+        long sequence;
+        int slot;
+        synchronized (store.lock) {
+            if (store.itemUse != null && store.itemUse.active()) {
+                sequence = store.itemUse.sequenceId();
+                slot = store.itemUse.hotbarSlot();
+            } else if (store.lastRequestedUseSequenceId >= 0 && store.lastRequestedUseSlot >= 0) {
+                sequence = store.lastRequestedUseSequenceId;
+                slot = store.lastRequestedUseSlot;
+            } else {
+                return;
+            }
+            store.lastRequestedUseSequenceId = -1L;
+            store.lastRequestedUseSlot = -1;
+        }
+        sendPacket(new Packet.UseItemRequest(sequence, UseItemAction.STOP, slot));
+    }
+
+    /** 释放指定序列 id 的消耗品使用，使用最近一次请求的槽位。 */
+    public void stopUsingItem(long sequenceId) throws IOException {
+        requireConnected();
+        int slot;
+        synchronized (store.lock) {
+            if (store.itemUse != null && store.itemUse.sequenceId() == sequenceId) {
+                slot = store.itemUse.hotbarSlot();
+            } else if (store.lastRequestedUseSequenceId == sequenceId) {
+                slot = store.lastRequestedUseSlot;
+            } else {
+                return;
+            }
+            store.lastRequestedUseSequenceId = -1L;
+            store.lastRequestedUseSlot = -1;
+        }
+        if (slot < 0) {
+            return;
+        }
+        sendPacket(new Packet.UseItemRequest(sequenceId, UseItemAction.STOP, slot));
+    }
+
+    /** 开始使用快捷栏槽位的便捷入口，等价于 {@link #startUsingItem(int)}。 */
+    public long useItem(int hotbarSlot) throws IOException {
+        return startUsingItem(hotbarSlot);
+    }
+
+    /** 释放指定序列 id 的消耗品使用。 */
+    public void stopUsingItem(long sequenceId, int hotbarSlot) throws IOException {
+        if (hotbarSlot < 0 || hotbarSlot >= Protocol.HOTBAR_SIZE) {
+            throw new IllegalArgumentException(
+                    "hotbarSlot must be in [0, " + (Protocol.HOTBAR_SIZE - 1) + "], got "
+                            + hotbarSlot);
+        }
+        requireConnected();
+        sendPacket(new Packet.UseItemRequest(sequenceId, UseItemAction.STOP, hotbarSlot));
+    }
+
+    /** 请求使用/交互世界中的方块（例如床设置重生点）；返回请求序列 id。 */
+    public long useBlock(BlockPos position) throws IOException {
+        Objects.requireNonNull(position, "position");
+        requireConnected();
+        long sequence;
+        synchronized (store.lock) {
+            sequence = store.nextUseSequenceId;
+            store.nextUseSequenceId = sequence == Long.MAX_VALUE ? Long.MIN_VALUE : sequence + 1L;
+            store.lock.notifyAll();
+        }
+        sendPacket(new Packet.UseBlockRequest(sequence, position));
+        return sequence;
     }
 
     /** 向服务端发送一条聊天消息，服务端使用此客户端的用户名进行广播。 */

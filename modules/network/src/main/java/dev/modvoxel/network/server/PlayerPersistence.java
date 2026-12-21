@@ -73,7 +73,8 @@ final class PlayerPersistence {
     private SavedPlayer snapshot(ClientSession session) {
         return new SavedPlayer(
                 session.x, session.y, session.z, session.yaw, session.pitch, session.heldSlot,
-                session.inventory.snapshot(), Map.copyOf(session.equipment), session.currentSurvival());
+                session.inventory.snapshot(), Map.copyOf(session.equipment), session.currentSurvival(),
+                session.currentRespawnPoint());
     }
 
     private void writeFile() {

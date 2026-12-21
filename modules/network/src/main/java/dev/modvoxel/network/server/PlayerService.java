@@ -6,6 +6,7 @@ import dev.modvoxel.api.content.ItemStack;
 import dev.modvoxel.api.math.BlockPos;
 import dev.modvoxel.api.registry.Registries;
 import dev.modvoxel.app.GameRuntime;
+import dev.modvoxel.engine.survival.FallDamage;
 import dev.modvoxel.engine.world.ChunkPos;
 import dev.modvoxel.engine.world.World;
 import dev.modvoxel.network.protocol.ChunkCodec;
@@ -98,9 +99,21 @@ final class PlayerService {
             session.exhaustion = 0.0f;
             session.airSupply = Protocol.MAX_AIR_SUPPLY;
             session.dead = false;
+            session.deathHandled = false;
+            session.flying = false;
+            session.onGround = true;
+            session.activeItemUse = null;
+            session.hasRespawnPoint = false;
+            session.respawnDimension = null;
+            session.respawnRevision = 0;
             session.inventoryRevision = 0;
             session.survivalRevision = 0;
             session.equipmentRevision = 0;
+            session.fallTracker.reset(session.y);
+        }
+        if (saved != null) {
+            session.activeItemUse = null;
+            session.fallTracker.reset(session.y);
         }
         session.lastActivityNanos = now;
         session.lastKeepaliveSentNanos = now;
@@ -125,6 +138,7 @@ final class PlayerService {
         }
         server.survival.sendEquipmentUpdate(session);
         server.survival.sendSurvivalUpdate(session);
+        server.survival.sendRespawnPointUpdate(session);
         for (ClientSession existing : new ArrayList<>(server.players.values())) {
             if (existing == session) {
                 continue;
@@ -167,6 +181,16 @@ final class PlayerService {
         session.exhaustion = survival.exhaustion();
         session.airSupply = survival.airSupply();
         session.dead = survival.dead();
+        session.deathHandled = survival.dead();
+        session.flying = false;
+        session.onGround = true;
+        PlayerRespawnPoint respawnPoint = saved.respawnPoint();
+        session.hasRespawnPoint = respawnPoint != null;
+        session.respawnDimension = respawnPoint == null ? null : respawnPoint.dimensionId();
+        session.respawnX = respawnPoint == null ? 0.0 : respawnPoint.x();
+        session.respawnY = respawnPoint == null ? 0.0 : respawnPoint.y();
+        session.respawnZ = respawnPoint == null ? 0.0 : respawnPoint.z();
+        session.respawnRevision = 0;
         session.inventoryRevision = 0;
         session.survivalRevision = 0;
         session.equipmentRevision = 0;
@@ -193,6 +217,10 @@ final class PlayerService {
             protocolViolation(session, "Invalid movement position or rotation");
             return;
         }
+        if (move.onGround() && move.flying()) {
+            protocolViolation(session, "Invalid movement flags: onGround and flying");
+            return;
+        }
         double dx = move.x() - session.x;
         double dz = move.z() - session.z;
         double horizontal = Math.sqrt(dx * dx + dz * dz);
@@ -201,11 +229,24 @@ final class PlayerService {
         session.z = move.z();
         session.yaw = move.yaw();
         session.pitch = move.pitch();
+        boolean grounded = ServerGeometry.hasSupportAt(world, session.x, session.y, session.z);
+        session.onGround = grounded;
+        session.flying = move.flying();
         if (!session.dead && Double.isFinite(horizontal) && horizontal > 0.0
                 && horizontal <= ServerConstants.MAX_MOVEMENT_EXHAUSTION_DISTANCE) {
             session.exhaustion = Math.min(
                     ServerConstants.MAX_EXHAUSTION,
                     session.exhaustion + (float) horizontal * ServerConstants.EXHAUSTION_PER_BLOCK);
+        }
+        if (!session.dead) {
+            boolean protectedFall = session.flying
+                    || ServerGeometry.isFallProtected(world, session.x, session.y, session.z);
+            double fallDistance = session.fallTracker.observe(
+                    session.y, grounded, protectedFall);
+            double fallDamage = FallDamage.damageFor(fallDistance);
+            if (fallDamage > 0.0) {
+                server.survival.applyFallDamage(session, world, fallDamage);
+            }
         }
         broadcast(new Packet.PlayerMove(
                 session.playerId, move.x(), move.y(), move.z(), move.yaw(), move.pitch()), session);
@@ -296,6 +337,10 @@ final class PlayerService {
         if (!session.loggedIn || server.runtime == null) {
             return;
         }
+        if (session.activeItemUse != null
+                && session.activeItemUse.hotbarSlot() != held.index()) {
+            server.survival.cancelItemUse(session, "slot_changed");
+        }
         session.heldSlot = held.index();
         session.inventoryRevision++;
         broadcast(new Packet.HeldSlotUpdate(
@@ -341,6 +386,7 @@ final class PlayerService {
 
     void removeSession(ClientSession session, String reason, boolean notifyClient) {
         if (session.loggedIn) {
+            server.survival.clearItemUse(session);
             server.containers.detachSilently(session);
             server.persistence.record(session);
             session.visibleEntities.clear();

@@ -456,6 +456,68 @@ final class ClientPacketHandler {
             }
             return null;
         }
+        if (packet instanceof Packet.UseItemResult result) {
+            List<ItemStack> currentInventory;
+            synchronized (store.lock) {
+                if (result.hotbarSlot() >= store.inventory.size()) {
+                    throw new ProtocolException(
+                            "UseItemResult hotbar slot " + result.hotbarSlot()
+                                    + " outside inventory size " + store.inventory.size());
+                }
+                ItemStack item = store.inventory.get(result.hotbarSlot());
+                ItemUseState state = new ItemUseState(
+                        result.playerId(), result.sequenceId(), result.hotbarSlot(),
+                        result.status(), result.ticksUsed(), result.requiredTicks(),
+                        item, result.reason());
+                if (result.playerId() == store.playerId) {
+                    store.itemUse = state;
+                    if (result.status() != dev.modvoxel.network.protocol.UseItemStatus.STARTED) {
+                        store.lastRequestedUseSequenceId = -1L;
+                        store.lastRequestedUseSlot = -1;
+                    }
+                }
+                currentInventory = store.inventory;
+                store.lock.notifyAll();
+            }
+            deliver(() -> listener.onItemUseChanged(new ItemUseState(
+                    result.playerId(), result.sequenceId(), result.hotbarSlot(),
+                    result.status(), result.ticksUsed(), result.requiredTicks(),
+                    result.hotbarSlot() < currentInventory.size()
+                            ? currentInventory.get(result.hotbarSlot()) : ItemStack.EMPTY,
+                    result.reason())));
+            return null;
+        }
+        if (packet instanceof Packet.UseBlockResult result) {
+            BlockUseOutcome outcome = new BlockUseOutcome(
+                    result.sequenceId(), result.accepted(), result.reason());
+            synchronized (store.lock) {
+                store.lastBlockUse = outcome;
+                store.lock.notifyAll();
+            }
+            deliver(() -> listener.onBlockUseResult(outcome));
+            return null;
+        }
+        if (packet instanceof Packet.RespawnPointUpdate update) {
+            RespawnPoint point = update.hasRespawnPoint()
+                    ? new RespawnPoint(
+                            update.dimensionId(), update.x(), update.y(), update.z())
+                    : null;
+            synchronized (store.lock) {
+                if (update.playerId() == store.playerId) {
+                    if (update.revision() < store.respawnRevision) {
+                        throw new ProtocolException(
+                                "Stale respawn point revision " + update.revision()
+                                        + " (current " + store.respawnRevision + ")");
+                    }
+                    store.respawnPoint = point;
+                    store.respawnRevision = update.revision();
+                }
+                store.lock.notifyAll();
+            }
+            deliver(() -> listener.onRespawnPointChanged(
+                    update.playerId(), point, update.revision()));
+            return null;
+        }
         if (packet instanceof Packet.EntityRemove remove) {
             boolean removed;
             synchronized (store.lock) {

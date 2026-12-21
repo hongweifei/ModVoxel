@@ -71,6 +71,7 @@ public final class DedicatedServer implements AutoCloseable {
     String serverContentFingerprint;
 
     private volatile long serverTickNumber;
+    private volatile boolean keepInventory;
 
     public DedicatedServer(ServerConfig config) {
         this(config, message -> System.err.println("[modvoxel-server] " + message));
@@ -152,6 +153,21 @@ public final class DedicatedServer implements AutoCloseable {
         return callOnServer(world -> requirePlayer(playerId).currentSurvival());
     }
 
+    /** 返回在线玩家保存的床重生点，或空。 */
+    public java.util.Optional<PlayerRespawnPoint> playerRespawnPoint(long playerId) {
+        return callOnServer(world -> java.util.Optional.ofNullable(
+                requirePlayer(playerId).currentRespawnPoint()));
+    }
+
+    /** 设置死亡时是否保留库存与装备；默认 {@code false} 时按规则生成掉落物并清空槽位。 */
+    public void setKeepInventory(boolean keepInventory) {
+        this.keepInventory = keepInventory;
+    }
+
+    public boolean keepInventory() {
+        return keepInventory;
+    }
+
     /**
      * 替换刻线程上在线玩家的生存状态，并在发生变化时广播更新。设置 {@code dead=true} 会关闭所有打开的容器。
      */
@@ -231,7 +247,8 @@ public final class DedicatedServer implements AutoCloseable {
             return new PlayerSnapshot(
                     session.playerId, session.username, session.x, session.y, session.z,
                     session.yaw, session.pitch, session.heldSlot, session.inventory.snapshot(),
-                    Map.copyOf(session.equipment), session.currentSurvival());
+                    Map.copyOf(session.equipment), session.currentSurvival(),
+                    session.currentRespawnPoint());
         });
     }
 

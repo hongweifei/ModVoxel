@@ -112,9 +112,34 @@ final class PlayerDataCodec {
             }
             equipment.put(slot, stack);
         }
+        PlayerRespawnPoint respawnPoint = readRespawnPoint(input, world, context);
         return new SavedPlayer(
                 x, y, z, yaw, pitch, heldSlot, List.copyOf(inventory),
-                Map.copyOf(equipment), survival);
+                Map.copyOf(equipment), survival, respawnPoint);
+    }
+
+    private static PlayerRespawnPoint readRespawnPoint(
+            DataInputStream input, World world, String context) throws IOException {
+        int present = input.readUnsignedByte();
+        if (present > 1) {
+            throw new IOException(context + " respawn present flag must be 0 or 1");
+        }
+        if (present == 0) {
+            return null;
+        }
+        String rawDimension = readString(
+                input, Protocol.MAX_RESOURCE_LOCATION_LENGTH, context + " respawn dimension");
+        ResourceLocation dimension;
+        try {
+            dimension = ResourceLocation.parse(rawDimension);
+        } catch (IllegalArgumentException invalid) {
+            throw new IOException(context + " invalid respawn dimension '" + rawDimension + "'", invalid);
+        }
+        double x = input.readDouble();
+        double y = input.readDouble();
+        double z = input.readDouble();
+        validatePosition(x, y, z, 0.0f, 0.0f, world, context + " respawn point");
+        return new PlayerRespawnPoint(dimension, x, y, z);
     }
 
     private static PlayerSurvival readSurvival(DataInputStream input, String context) throws IOException {
@@ -177,6 +202,15 @@ final class PlayerDataCodec {
         for (EquipmentSlot slot : EquipmentSlot.values()) {
             ItemStack stack = player.equipment().getOrDefault(slot, ItemStack.EMPTY);
             writeSlot(payload, stack, "equipment " + slot, registries);
+        }
+        PlayerRespawnPoint respawnPoint = player.respawnPoint();
+        payload.writeByte(respawnPoint == null ? 0 : 1);
+        if (respawnPoint != null) {
+            writeString(payload, respawnPoint.dimensionId().toString(),
+                    Protocol.MAX_RESOURCE_LOCATION_LENGTH);
+            payload.writeDouble(respawnPoint.x());
+            payload.writeDouble(respawnPoint.y());
+            payload.writeDouble(respawnPoint.z());
         }
     }
 

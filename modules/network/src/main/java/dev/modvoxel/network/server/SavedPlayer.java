@@ -18,5 +18,6 @@ record SavedPlayer(
         int heldSlot,
         List<ItemStack> inventory,
         Map<EquipmentSlot, ItemStack> equipment,
-        PlayerSurvival survival) {
+        PlayerSurvival survival,
+        PlayerRespawnPoint respawnPoint) {
 }

@@ -40,6 +40,7 @@ public final class TestWorld {
     public final Block dirt;
     public final Block water;
     public final Block lava;
+    public final Item foodItem;
     public final EntityType frostbiteType;
     public final EntityType iceBallType;
     public final EntityType driftCubeType;
@@ -54,6 +55,7 @@ public final class TestWorld {
             Block dirt,
             Block water,
             Block lava,
+            Item foodItem,
             EntityType frostbiteType,
             EntityType iceBallType,
             EntityType driftCubeType,
@@ -66,6 +68,7 @@ public final class TestWorld {
         this.dirt = dirt;
         this.water = water;
         this.lava = lava;
+        this.foodItem = foodItem;
         this.frostbiteType = frostbiteType;
         this.iceBallType = iceBallType;
         this.driftCubeType = driftCubeType;
@@ -91,6 +94,8 @@ public final class TestWorld {
         registries.register(Registries.BLOCK, ResourceLocation.of("test", "dirt"), dirt);
         registries.register(Registries.BLOCK, ResourceLocation.of("test", "water"), water);
         registries.register(Registries.BLOCK, ResourceLocation.of("test", "lava"), lava);
+        Item food = new Item(ItemSettings.builder().food(4, 2.4f, 4).build());
+        registries.register(Registries.ITEM, ResourceLocation.of("test", "food"), food);
         registries.register(Registries.FLUID, ResourceLocation.of("test", "water"),
                 new Fluid(ResourceLocation.of("test", "water"), FluidSettings.builder()
                         .drowns(true).infiniteSource(true).extinguishesFire(true)
@@ -140,7 +145,7 @@ public final class TestWorld {
                         .build()));
         registries.freeze();
         return new TestWorld(
-                registries, events, air, stone, dirt, water, lava,
+                registries, events, air, stone, dirt, water, lava, food,
                 frostbite, iceBall, driftCube, itemStone, itemEntity);
     }
 

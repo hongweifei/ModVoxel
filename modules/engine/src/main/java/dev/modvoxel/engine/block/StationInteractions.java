@@ -43,7 +43,36 @@ public final class StationInteractions {
         if (blockEntity instanceof FurnaceBlockEntity furnace) {
             return handleFurnace(event, furnace);
         }
+        if (blockEntity != null && blockEntity.hasInventory()) {
+            return handleGenericContainer(event, blockEntity.inventoryOrThrow());
+        }
         return false;
+    }
+
+    private static boolean handleGenericContainer(BlockUseEvent event, Inventory inventory) {
+        Container container = event.container();
+        int slot = event.slot();
+        if (container == null || slot < 0) {
+            return false;
+        }
+        ItemStack held = container.getStack(slot);
+        if (held.isEmpty()) {
+            for (int inventorySlot = 0; inventorySlot < inventory.size(); inventorySlot++) {
+                ItemStack candidate = inventory.getStack(inventorySlot);
+                if (!candidate.isEmpty()) {
+                    inventory.setStack(inventorySlot, ItemStack.EMPTY);
+                    container.setStack(slot, candidate);
+                    return true;
+                }
+            }
+            return false;
+        }
+        ItemStack remainder = insertIntoContainer(inventory, held);
+        if (remainder.count() == held.count()) {
+            return false;
+        }
+        container.setStack(slot, remainder);
+        return true;
     }
 
     private static boolean handleChest(BlockUseEvent event, ChestBlockEntity chest) {

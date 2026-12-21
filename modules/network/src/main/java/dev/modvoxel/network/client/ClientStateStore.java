@@ -63,6 +63,13 @@ final class ClientStateStore {
     Map<EquipmentSlot, ItemStack> equipment = emptyEquipment();
     OpenContainer openContainer;
     final LinkedHashMap<Integer, RemoteEntity> entities = new LinkedHashMap<>();
+    long nextUseSequenceId = 1L;
+    long lastRequestedUseSequenceId = -1L;
+    int lastRequestedUseSlot = -1;
+    ItemUseState itemUse;
+    RespawnPoint respawnPoint;
+    long respawnRevision;
+    BlockUseOutcome lastBlockUse;
 
     ClientState snapshot() {
         synchronized (lock) {
@@ -126,6 +133,9 @@ final class ClientStateStore {
             pendingEdits.clear();
             openContainer = null;
             entities.clear();
+            itemUse = null;
+            lastRequestedUseSequenceId = -1L;
+            lastRequestedUseSlot = -1;
             lock.notifyAll();
             return notify;
         }
@@ -157,7 +167,11 @@ final class ClientStateStore {
                 equipmentRevision,
                 equipment,
                 openContainer,
-                Map.copyOf(entities));
+                Map.copyOf(entities),
+                itemUse,
+                respawnPoint,
+                respawnRevision,
+                lastBlockUse);
     }
 
     static Map<EquipmentSlot, ItemStack> emptyEquipment() {

@@ -46,6 +46,9 @@ final class ContainerService {
         }
         World world = current.world();
         BlockPos position = request.position();
+        if (!session.dead) {
+            server.survival.cancelItemUse(session, "container_opened");
+        }
         if (session.dead) {
             rejectOpen(session, position, "Player is dead");
             return;

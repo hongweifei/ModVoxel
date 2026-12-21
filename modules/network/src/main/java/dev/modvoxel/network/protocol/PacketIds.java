@@ -43,6 +43,11 @@ public final class PacketIds {
     public static final int ENTITY_SPAWN = 0x23;
     public static final int ENTITY_UPDATE = 0x24;
     public static final int ENTITY_REMOVE = 0x25;
+    public static final int USE_ITEM_REQUEST = 0x26;
+    public static final int USE_ITEM_RESULT = 0x27;
+    public static final int USE_BLOCK_REQUEST = 0x28;
+    public static final int USE_BLOCK_RESULT = 0x29;
+    public static final int RESPAWN_POINT_UPDATE = 0x2A;
 
     private PacketIds() {
     }

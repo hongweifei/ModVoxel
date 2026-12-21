@@ -187,7 +187,7 @@ class PrimitiveCodecTest extends ProtocolCodecTestBase {
         // 原始 writeDouble/readDouble 仍然往返任意位模式。
         assertEquals(Double.NaN, new PacketReader(raw.toByteArray()).readDouble());
         assertThrows(IllegalArgumentException.class,
-                () -> new Packet.ClientMove(Double.NaN, 0, 0, 0, 0));
+                () -> new Packet.ClientMove(Double.NaN, 0, 0, 0, 0, false, false));
     }
 
     // ---------------------------------------------------------------- 数据包和取景

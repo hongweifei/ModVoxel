@@ -22,12 +22,12 @@ import java.util.Objects;
 /**
  * 世界旁边写入的 Sidecar 播放器数据文件另存为 {@code <save>.players}。
  *
- * <p>文件布局（大端）：magic{@code MVPL}（0x4D56504C），格式版本 1，有效负载长度，有效负载的 32 字节 SHA-256 摘要，然后是有效负载。有效负载编码和验证位于 {@link PlayerDataCodec}；此类拥有校验和文件信封和原子替换。</p>
+ * <p>文件布局（大端）：magic{@code MVPL}（0x4D56504C），格式版本 2，有效负载长度，有效负载的 32 字节 SHA-256 摘要，然后是有效负载。有效负载编码和验证位于 {@link PlayerDataCodec}；此类拥有校验和文件信封和原子替换。</p>
  */
 final class PlayerDataStore {
 
     static final int MAGIC = 0x4D56504C; // "MVPL"
-    static final int VERSION = 1;
+    static final int VERSION = 2;
     static final int MAX_PLAYERS = 4096;
     static final int MAX_PAYLOAD_BYTES = 16 * 1024 * 1024;
     private static final int DIGEST_BYTES = 32;

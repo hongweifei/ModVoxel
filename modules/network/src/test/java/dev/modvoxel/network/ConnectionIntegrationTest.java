@@ -413,7 +413,7 @@ class ConnectionIntegrationTest extends NetworkIntegrationTestBase {
             try (RawConnection raw = new RawConnection(server.port())) {
                 raw.send(hello("mover"));
                 assertInstanceOf(Packet.LoginAccepted.class, raw.read());
-                raw.send(new Packet.ClientMove(0.5, -1000.0, 0.5, 0.0f, 0.0f));
+                raw.send(new Packet.ClientMove(0.5, -1000.0, 0.5, 0.0f, 0.0f, false, false));
                 Packet.Disconnect disconnect = raw.readUntil(Packet.Disconnect.class);
                 assertNotNull(disconnect);
                 assertTrue(disconnect.reason().contains("movement"), disconnect.reason());

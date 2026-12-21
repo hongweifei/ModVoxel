@@ -15,6 +15,10 @@ import dev.modvoxel.engine.entity.EntityPhysics;
 import dev.modvoxel.engine.fluid.FluidContact;
 import dev.modvoxel.engine.fluid.FluidEvents;
 import dev.modvoxel.engine.fluid.FluidState;
+import dev.modvoxel.engine.inventory.Container;
+import dev.modvoxel.engine.survival.Consumables;
+import dev.modvoxel.engine.survival.FallDamage;
+import dev.modvoxel.engine.survival.RespawnPoints;
 import dev.modvoxel.engine.world.World;
 import dev.modvoxel.render.scene.Camera;
 
@@ -75,12 +79,21 @@ public final class PlayerBody implements EquipmentHolder {
     private final World world;
     private final Entity entity;
     private final PlayerSurvival survival = new PlayerSurvival();
+    private final FallDamage.Tracker fallTracker = new FallDamage.Tracker();
     private Vec3 velocity = Vec3.ZERO;
     private float yawDegrees;
     private float pitchDegrees;
     private boolean flying;
     private boolean sprinting;
     private boolean sneaking;
+    private boolean creative;
+    private boolean slowFalling;
+    private Vec3 respawnPoint;
+    private Vec3 lastDeathPosition;
+    private Consumables.ConsumableUse activeItemUse;
+    private Container itemUseContainer;
+    private int itemUseSlot = -1;
+    private Consumables.ConsumeStatus lastItemUseStatus;
 
     /**
      * 创建一个脚位于 {@code feetPosition} 的身体。调用者负责选择一个不重叠的生成（参见 {@link #spawn(World)}）。
@@ -94,6 +107,7 @@ public final class PlayerBody implements EquipmentHolder {
         }
         this.entity.setOnGround(PlayerSupport.hasSupportAt(
                 world, feetPosition.x(), feetPosition.z(), feetPosition.y()));
+        this.fallTracker.observe(feetPosition.y(), this.entity.isOnGround(), false);
     }
 
     /** 在区块 （0, 0）处的最高碰撞形状上方找到确定性起始点生成。 */
@@ -143,6 +157,7 @@ public final class PlayerBody implements EquipmentHolder {
         velocity = Vec3.ZERO;
         sprinting = false;
         sneaking = false;
+        fallTracker.reset(feetPosition.y());
     }
 
     public World world() {
@@ -209,6 +224,158 @@ public final class PlayerBody implements EquipmentHolder {
         return entity.maxHealth();
     }
 
+    public int foodLevel() {
+        return entity.foodLevel();
+    }
+
+    public float saturation() {
+        return entity.saturation();
+    }
+
+    public float exhaustion() {
+        return entity.exhaustion();
+    }
+
+    public boolean isCreative() {
+        return creative;
+    }
+
+    public void setCreative(boolean creative) {
+        this.creative = creative;
+        if (creative) {
+            fallTracker.reset(entity.position().y());
+        }
+    }
+
+    public boolean isSlowFalling() {
+        return slowFalling;
+    }
+
+    /** 缓降状态会阻止落地伤害并重置累计坠落距离。 */
+    public void setSlowFalling(boolean slowFalling) {
+        this.slowFalling = slowFalling;
+        if (slowFalling) {
+            fallTracker.reset(entity.position().y());
+        }
+    }
+
+    /** 当前床重生点（脚部位置），不存在时为空。 */
+    public Optional<Vec3> respawnPoint() {
+        return Optional.ofNullable(respawnPoint);
+    }
+
+    /** 设置当前本地玩家的重生脚部位置。 */
+    public void setRespawnPoint(Vec3 point) {
+        Objects.requireNonNull(point, "point");
+        if (!PlayerSupport.isFinite(point)) {
+            throw new IllegalArgumentException("Respawn point must be finite");
+        }
+        this.respawnPoint = point;
+    }
+
+    public void clearRespawnPoint() {
+        this.respawnPoint = null;
+    }
+
+    /** 最近一次死亡时的脚部位置，用于生成死亡掉落物。 */
+    public Optional<Vec3> lastDeathPosition() {
+        return Optional.ofNullable(lastDeathPosition);
+    }
+
+    /** 当前预测使用状态的归一化进度 {@code [0, 1]}。 */
+    public float useProgress() {
+        return activeItemUse == null ? 0.0f : activeItemUse.progress();
+    }
+
+    public float itemUseProgress() {
+        return useProgress();
+    }
+
+    public boolean isUsingItem() {
+        return activeItemUse != null && !activeItemUse.finished();
+    }
+
+    public int useTicks() {
+        return activeItemUse == null ? 0 : activeItemUse.ticksUsed();
+    }
+
+    public int itemUseTicks() {
+        return useTicks();
+    }
+
+    public int useRequiredTicks() {
+        return activeItemUse == null ? 0 : activeItemUse.requiredTicks();
+    }
+
+    public int itemUseRequiredTicks() {
+        return useRequiredTicks();
+    }
+
+    public int useSlot() {
+        return activeItemUse == null ? -1 : itemUseSlot;
+    }
+
+    public Optional<dev.modvoxel.api.content.Item> itemInUse() {
+        return activeItemUse == null ? Optional.empty() : Optional.of(activeItemUse.expectedItem());
+    }
+
+    /** 最近一次使用结果（未使用过时为 null）。 */
+    public Consumables.ConsumeStatus lastItemUseStatus() {
+        return lastItemUseStatus;
+    }
+
+    /**
+     * 开始预测使用容器槽位中的消耗品。空槽、不可消耗物品、死亡或食物已满时返回 false。
+     */
+    public boolean startUsingItem(Container container, int slot) {
+        Objects.requireNonNull(container, "container");
+        if (activeItemUse != null) {
+            stopUsingItem();
+        }
+        try {
+            Consumables.ConsumableUse use = Consumables.begin(world, entity, container.getStack(slot));
+            activeItemUse = use;
+            itemUseContainer = container;
+            itemUseSlot = slot;
+            lastItemUseStatus = null;
+            return true;
+        } catch (IllegalArgumentException | IllegalStateException | IndexOutOfBoundsException rejected) {
+            return false;
+        }
+    }
+
+    /** 取消当前预测使用。 */
+    public void stopUsingItem() {
+        if (activeItemUse != null) {
+            activeItemUse.cancel();
+            lastItemUseStatus = Consumables.ConsumeStatus.CANCELLED;
+        }
+        activeItemUse = null;
+        itemUseContainer = null;
+        itemUseSlot = -1;
+    }
+
+    void tickItemUse() {
+        if (activeItemUse == null) {
+            return;
+        }
+        if (entity.isDead()) {
+            activeItemUse.cancel();
+            lastItemUseStatus = Consumables.ConsumeStatus.CANCELLED;
+            activeItemUse = null;
+            itemUseContainer = null;
+            itemUseSlot = -1;
+            return;
+        }
+        Consumables.ConsumeStatus status = activeItemUse.tick(itemUseContainer, itemUseSlot);
+        lastItemUseStatus = status;
+        if (status != Consumables.ConsumeStatus.IN_PROGRESS) {
+            activeItemUse = null;
+            itemUseContainer = null;
+            itemUseSlot = -1;
+        }
+    }
+
     /** 剩余气源；当眼睛淹没在溺水流体中时，会排水。 */
     public int airSupply() {
         return entity.airSupply();
@@ -249,6 +416,7 @@ public final class PlayerBody implements EquipmentHolder {
                 entity.setOnGround(PlayerSupport.hasSupportAt(
                         world, entity.position().x(), entity.position().z(), entity.position().y()));
             }
+            fallTracker.reset(entity.position().y());
         }
         this.flying = flying;
     }
@@ -340,11 +508,32 @@ public final class PlayerBody implements EquipmentHolder {
         } else {
             PlayerMotion.updateWalking(this, deltaSeconds, input, moveX, moveZ);
         }
+        if (!entity.isDead()) {
+            boolean protectedFall = flying || creative || slowFalling
+                    || EntityPhysics.isInLiquid(world, entity)
+                    || EntityPhysics.isInClimbable(world, entity)
+                    || EntityPhysics.isInScaffolding(world, entity)
+                    || EntityPhysics.isInSinking(world, entity);
+            double fallDistance = fallTracker.observe(
+                    entity.position().y(), entity.isOnGround(), protectedFall);
+            if (fallDistance > 0.0) {
+                FallDamage.apply(world, entity, fallDistance);
+            }
+        }
         survival.update(this, deltaSeconds);
     }
 
     void respawnAtSpawn() {
+        stopUsingItem();
+        lastDeathPosition = entity.position();
         Vec3 spawn = findSpawnFeet(world);
+        if (respawnPoint != null) {
+            if (RespawnPoints.isSafeFeet(world, respawnPoint)) {
+                spawn = respawnPoint;
+            } else {
+                respawnPoint = null;
+            }
+        }
         FluidEvents.update(world, entity, FluidContact.NONE);
         entity.revive(entity.maxHealth());
         entity.setAirSupply(Entity.MAX_AIR_SUPPLY);
@@ -354,6 +543,7 @@ public final class PlayerBody implements EquipmentHolder {
         FluidEvents.reset(entity);
         flying = false;
         teleport(spawn);
+        fallTracker.reset(spawn.y());
     }
 
     void setVelocityInternal(Vec3 velocity) {

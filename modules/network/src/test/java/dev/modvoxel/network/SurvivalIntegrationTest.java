@@ -210,11 +210,19 @@ class SurvivalIntegrationTest extends NetworkIntegrationTestBase {
             setServerSlotAndAwait(server, alice, aliceId, 1,
                     ItemStack.of(serverItem(server, STONE), 2));
 
-            // 死亡拒绝行动并 RespawnRequest 恢复生成状态保留库存/设备。
+            // 死亡掉落库存/设备、关闭容器并广播；RespawnRequest 恢复生成状态。
             server.damagePlayer(aliceId, 100.0, "death");
             alice.await(snapshot -> snapshot.survival().dead() && snapshot.survival().health() == 0.0,
                     Duration.ofSeconds(10));
             bob.await(snapshot -> snapshot.playerSurvival().get(aliceId).dead(), Duration.ofSeconds(10));
+            alice.await(snapshot -> snapshot.inventory().stream().allMatch(ItemStack::isEmpty)
+                    && snapshot.equipment().values().stream().allMatch(ItemStack::isEmpty),
+                    Duration.ofSeconds(10));
+            bob.await(snapshot -> snapshot.equipment().values().stream()
+                    .allMatch(ItemStack::isEmpty), Duration.ofSeconds(10));
+            boolean droppedItems = server.callOnServer(world -> world.entities().stream()
+                    .anyMatch(ItemEntity.class::isInstance));
+            assertTrue(droppedItems, "death must spawn item drops");
             alice.openContainer(new BlockPos(8, (int) Math.floor(alice.state().spawnY()), 8));
             assertTrue(aliceEvents.await(listener -> listener.containerOpenRejections.stream()
                     .anyMatch(entry -> entry.contains("Player is dead")), Duration.ofSeconds(10)));
@@ -222,8 +230,8 @@ class SurvivalIntegrationTest extends NetworkIntegrationTestBase {
             ClientState respawned = alice.await(snapshot ->
                     !snapshot.survival().dead() && snapshot.survival().equals(defaultSurvival),
                     Duration.ofSeconds(10));
-            assertEquals(1, respawned.equipment().get(EquipmentSlot.MAIN_HAND).count());
-            assertEquals(2, respawned.inventory().get(1).count());
+            assertTrue(respawned.equipment().get(EquipmentSlot.MAIN_HAND).isEmpty());
+            assertTrue(respawned.inventory().get(1).isEmpty());
             PlayerSnapshot snapshotAfterRespawn = server.playerSnapshot(aliceId);
             assertEquals(8.5, snapshotAfterRespawn.x());
             assertEquals(8.5, snapshotAfterRespawn.z());

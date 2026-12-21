@@ -40,7 +40,27 @@ public record ClientState(
         long equipmentRevision,
         Map<EquipmentSlot, ItemStack> equipment,
         OpenContainer openContainer,
-        Map<Integer, RemoteEntity> entities) {
+        Map<Integer, RemoteEntity> entities,
+        ItemUseState itemUse,
+        RespawnPoint respawnPoint,
+        long respawnRevision,
+        BlockUseOutcome lastBlockUse) {
+
+    public boolean usingItem() {
+        return itemUse != null && itemUse.active();
+    }
+
+    public boolean dead() {
+        return survival != null && survival.dead();
+    }
+
+    public double health() {
+        return survival == null ? 0.0 : survival.health();
+    }
+
+    public int food() {
+        return survival == null ? 0 : survival.food();
+    }
 
     public ClientState {
         Objects.requireNonNull(players, "players");
@@ -52,5 +72,8 @@ public record ClientState(
         Objects.requireNonNull(playerSurvival, "playerSurvival");
         Objects.requireNonNull(equipment, "equipment");
         Objects.requireNonNull(entities, "entities");
+        if (respawnRevision < 0) {
+            throw new IllegalArgumentException("respawnRevision must not be negative");
+        }
     }
 }

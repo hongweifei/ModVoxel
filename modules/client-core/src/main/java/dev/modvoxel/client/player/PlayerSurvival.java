@@ -27,6 +27,7 @@ final class PlayerSurvival {
             }
             FluidContact contact = body.fluidContact();
             FluidEvents.update(world, entity, contact);
+            body.tickItemUse();
             Survival.tick(world, entity, ticks);
             if (!entity.isDead()) {
                 FluidPhysics.updateContact(world, entity, contact, ticks, 1.0);

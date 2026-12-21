@@ -1,8 +1,10 @@
 package dev.modvoxel.network.server;
 
+import dev.modvoxel.api.ResourceLocation;
 import dev.modvoxel.api.content.EquipmentSlot;
 import dev.modvoxel.api.content.ItemStack;
 import dev.modvoxel.engine.inventory.Inventory;
+import dev.modvoxel.engine.survival.FallDamage;
 import dev.modvoxel.engine.world.ChunkPos;
 import dev.modvoxel.network.protocol.Packet;
 import dev.modvoxel.network.protocol.PacketCodec;
@@ -64,6 +66,8 @@ final class ClientSession {
     volatile double z;
     volatile float yaw;
     volatile float pitch;
+    boolean onGround = true;
+    boolean flying;
     final long createdNanos = System.nanoTime();
     volatile long lastActivityNanos;
     long lastKeepaliveSentNanos;
@@ -84,10 +88,19 @@ final class ClientSession {
     float exhaustion;
     int airSupply = Protocol.MAX_AIR_SUPPLY;
     boolean dead;
+    boolean deathHandled;
     long survivalRevision;
     PlayerSurvival lastBroadcastSurvival;
     final EnumMap<EquipmentSlot, ItemStack> equipment = new EnumMap<>(EquipmentSlot.class);
     long equipmentRevision;
+    final FallDamage.Tracker fallTracker = new FallDamage.Tracker();
+    SurvivalService.ActiveItemUse activeItemUse;
+    boolean hasRespawnPoint;
+    ResourceLocation respawnDimension;
+    double respawnX;
+    double respawnY;
+    double respawnZ;
+    long respawnRevision;
 
     // 刻-仅限线程容器状态。
     ContainerHandle openContainer;
@@ -113,6 +126,13 @@ final class ClientSession {
 
     PlayerSurvival currentSurvival() {
         return new PlayerSurvival(health, food, saturation, exhaustion, airSupply, dead);
+    }
+
+    PlayerRespawnPoint currentRespawnPoint() {
+        if (!hasRespawnPoint) {
+            return null;
+        }
+        return new PlayerRespawnPoint(respawnDimension, respawnX, respawnY, respawnZ);
     }
 
     void start() {

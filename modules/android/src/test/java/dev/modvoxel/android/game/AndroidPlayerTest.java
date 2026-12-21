@@ -298,6 +298,56 @@ class AndroidPlayerTest {
     }
 
     @Test
+    void consumablesAndSurvivalRespawnStateRestoreDeterministically() {
+        try (Workspace workspace = Workspace.create(); Fixture fixture = new Fixture(workspace)) {
+            AndroidPlayer player = fixture.player;
+            ChunkRenderer chunks = fixture.chunks;
+            var items = fixture.runtime.registries().registry(Registries.ITEM);
+            var apple = items.getOrThrow(ResourceLocation.parse("modvoxel.farming:apple"));
+            player.inventory().setStack(0, ItemStack.of(apple, 2));
+            player.body().entity().setFoodLevel(10);
+            player.body().entity().setSaturation(0.0f);
+
+            player.update(new TouchSnapshot(
+                    0, 0, 0, 0, false, false, false, true, 0, false, false),
+                    1.0f / 60.0f, chunks, fixture.atlas);
+            assertTrue(player.body().isUsingItem());
+            for (int index = 0; index < 40; index++) {
+                player.update(TouchSnapshot.EMPTY, 0.05f, chunks, fixture.atlas);
+            }
+            assertFalse(player.body().isUsingItem());
+            assertEquals(1, player.inventory().getStack(0).count());
+            assertEquals(14, player.body().foodLevel());
+            assertEquals(2.4f, player.body().saturation(), 1.0e-5f);
+
+            player.body().entity().setHealth(12.5);
+            player.body().entity().setFoodLevel(13);
+            player.body().entity().setSaturation(7.5f);
+            player.body().entity().setExhaustion(2.0f);
+            player.body().entity().setAirSupply(240);
+            Vec3 respawn = player.feetPosition();
+            player.body().setRespawnPoint(respawn);
+            PlayerState captured = player.captureState(0.4f);
+            assertEquals(12.5, captured.health(), 0.0);
+            assertEquals(13, captured.foodLevel());
+            assertEquals(7.5f, captured.saturation(), 0.0f);
+            assertEquals(2.0f, captured.exhaustion(), 0.0f);
+            assertEquals(240, captured.airSupply());
+            assertTrue(captured.hasRespawnPoint());
+
+            AndroidPlayer restored = new AndroidPlayer(
+                    fixture.runtime.world(), fixture.runtime.events(), AndroidPlayer.HOTBAR_SIZE);
+            restored.restoreState(captured);
+            assertEquals(12.5, restored.body().health(), 0.0);
+            assertEquals(13, restored.body().foodLevel());
+            assertEquals(7.5f, restored.body().saturation(), 0.0f);
+            assertEquals(2.0f, restored.body().exhaustion(), 0.0f);
+            assertEquals(240, restored.body().airSupply());
+            assertEquals(respawn, restored.body().respawnPoint().orElseThrow());
+        }
+    }
+
+    @Test
     void statePersistenceAndSceneHudCachesSurviveMutations() {
         captureAndRestoreStatePreservesPoseSlotModeAndTime();
         cachesSceneAndHudStatesUntilCameraOrInventoryChanges();
@@ -336,7 +386,8 @@ class AndroidPlayerTest {
             assertTrue(restored.isFlying());
 
             // 恢复时超出范围的高度被夹在世界封套中。
-            PlayerState high = new PlayerState(8.5, 1_000_000.0, 8.5, 0.0f, 0.0f, 0, false, 0.25f);
+            PlayerState high = new PlayerState(8.5, 1_000_000.0, 8.5, 0.0f, 0.0f, 0, false, 0.25f,
+                    20.0, 20, 5.0f, 0.0f, 300, false, false, 0.0, 0.0, 0.0);
             restored.restoreState(high);
             assertEquals(fixture.runtime.world().maxYExclusive() + 64.0, restored.feetPosition().y(), 1.0e-6);
         }
@@ -400,8 +451,8 @@ class AndroidPlayerTest {
             assertEquals(SceneState.HOTBAR_SLOTS, hud.durability().size());
             assertNotNull(hud.bars().health());
             assertNotNull(hud.bars().air());
-            assertNull(hud.bars().hunger());
-            assertNull(hud.bars().armor());
+            assertEquals((float) fixture.player.body().foodLevel(), hud.bars().hunger(), 1.0e-3);
+            assertNotNull(hud.bars().armor());
             float expectedHealth = (float) (fixture.player.body().health()
                     * HudState.HEALTH_MAX / fixture.player.body().maxHealth());
             assertEquals(expectedHealth, hud.bars().health(), 1.0e-3);

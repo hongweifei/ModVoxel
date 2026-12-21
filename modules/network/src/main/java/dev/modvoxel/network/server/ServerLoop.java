@@ -35,6 +35,8 @@ import static dev.modvoxel.network.server.ServerCommands.MoveCommand;
 import static dev.modvoxel.network.server.ServerCommands.RespawnCommand;
 import static dev.modvoxel.network.server.ServerCommands.ServerCommand;
 import static dev.modvoxel.network.server.ServerCommands.SessionClosedCommand;
+import static dev.modvoxel.network.server.ServerCommands.UseBlockCommand;
+import static dev.modvoxel.network.server.ServerCommands.UseItemCommand;
 
 /**
  * 有界命令队列和固定频率刻循环。读取器线程将解码后的数据包作为命令提交；所有命令执行和世界维护都发生在单个刻线程上。
@@ -130,6 +132,10 @@ final class ServerLoop {
                     submitClientCommand(session, new ContainerClickCommand(session, click));
             case Packet.ContainerClose close ->
                     submitClientCommand(session, new ContainerCloseCommand(session, close));
+            case Packet.UseItemRequest request ->
+                    submitClientCommand(session, new UseItemCommand(session, request));
+            case Packet.UseBlockRequest request ->
+                    submitClientCommand(session, new UseBlockCommand(session, request));
             case Packet.Disconnect ignored -> {
                 // Reader 关闭 socket；SessionClosedCommand 移除刻线程上的玩家。
                 yield false;
@@ -306,6 +312,10 @@ final class ServerLoop {
             case ContainerClickCommand click -> server.containers.handleClick(click.session(), click.click());
             case ContainerCloseCommand close ->
                     server.containers.handleCloseRequest(close.session(), close.close());
+            case UseItemCommand useItem ->
+                    server.survival.handleUseItemRequest(useItem.session(), useItem.request());
+            case UseBlockCommand useBlock ->
+                    server.survival.handleUseBlockRequest(useBlock.session(), useBlock.request());
         }
     }
 

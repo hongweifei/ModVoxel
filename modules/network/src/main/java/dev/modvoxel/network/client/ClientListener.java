@@ -55,4 +55,16 @@ public interface ClientListener {
     void onEntityUpdate(RemoteEntity entity);
 
     void onEntityRemove(int entityId);
+
+    /** 在权威消耗品使用状态更新后触发。 */
+    default void onItemUseChanged(ItemUseState state) {
+    }
+
+    /** 在权威方块使用请求完成后触发。 */
+    default void onBlockUseResult(BlockUseOutcome outcome) {
+    }
+
+    /** 在权威重生点变化后触发；没有重生点时 {@code respawnPoint} 为 null。 */
+    default void onRespawnPointChanged(long playerId, RespawnPoint respawnPoint, long revision) {
+    }
 }

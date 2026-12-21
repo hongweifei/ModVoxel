@@ -23,7 +23,8 @@ public sealed interface Packet
         Packet.ContainerOpenRequest, Packet.ContainerOpen, Packet.ContainerOpenRejected,
         Packet.ContainerSlotUpdate, Packet.ContainerCursorUpdate, Packet.ContainerClick,
         Packet.ContainerReject, Packet.ContainerClose, Packet.EntitySpawn, Packet.EntityUpdate,
-        Packet.EntityRemove {
+        Packet.EntityRemove, Packet.UseItemRequest, Packet.UseItemResult, Packet.UseBlockRequest,
+        Packet.UseBlockResult, Packet.RespawnPointUpdate {
 
     int id();
 
@@ -270,14 +271,24 @@ public sealed interface Packet
         }
     }
 
-    /** {@code C->S} 更新发送玩家自己的位置和视线方向。 */
-    record ClientMove(double x, double y, double z, float yaw, float pitch) implements Packet {
+    /** {@code C->S} 更新发送玩家自己的位置、视线方向、落地与飞行状态。 */
+    record ClientMove(
+            double x,
+            double y,
+            double z,
+            float yaw,
+            float pitch,
+            boolean onGround,
+            boolean flying) implements Packet {
         public ClientMove {
             requireFinite(x, "x");
             requireFinite(y, "y");
             requireFinite(z, "z");
             requireFinite(yaw, "yaw");
             requireFinite(pitch, "pitch");
+            if (onGround && flying) {
+                throw new IllegalArgumentException("ClientMove cannot be both onGround and flying");
+            }
         }
 
         @Override
@@ -476,6 +487,113 @@ public sealed interface Packet
         @Override
         public int id() {
             return PacketIds.RESPAWN_REQUEST;
+        }
+    }
+
+    /** {@code C->S} 开始或释放一次消耗品使用。 */
+    record UseItemRequest(long sequenceId, UseItemAction action, int hotbarSlot) implements Packet {
+        public UseItemRequest {
+            Objects.requireNonNull(action, "action");
+            requireHeldSlot(hotbarSlot);
+        }
+
+        @Override
+        public int id() {
+            return PacketIds.USE_ITEM_REQUEST;
+        }
+    }
+
+    /** {@code S->C} 权威消耗品使用结果。 */
+    record UseItemResult(
+            long playerId,
+            long sequenceId,
+            int hotbarSlot,
+            UseItemStatus status,
+            int ticksUsed,
+            int requiredTicks,
+            String reason) implements Packet {
+        public UseItemResult {
+            if (playerId < 0) {
+                throw new IllegalArgumentException("playerId must not be negative: " + playerId);
+            }
+            Objects.requireNonNull(status, "status");
+            requireHeldSlot(hotbarSlot);
+            if (ticksUsed < 0 || requiredTicks < 0 || ticksUsed > requiredTicks) {
+                throw new IllegalArgumentException(
+                        "ticksUsed " + ticksUsed + " and requiredTicks " + requiredTicks
+                                + " must satisfy 0 <= ticksUsed <= requiredTicks");
+            }
+            Objects.requireNonNull(reason, "reason");
+            if (reason.length() > Protocol.MAX_EDIT_REASON_LENGTH) {
+                throw new IllegalArgumentException("use item reason too long");
+            }
+        }
+
+        @Override
+        public int id() {
+            return PacketIds.USE_ITEM_RESULT;
+        }
+    }
+
+    /** {@code C->S} 使用或交互一个方块（例如床设置重生点）。 */
+    record UseBlockRequest(long sequenceId, BlockPos position) implements Packet {
+        public UseBlockRequest {
+            Objects.requireNonNull(position, "position");
+        }
+
+        @Override
+        public int id() {
+            return PacketIds.USE_BLOCK_REQUEST;
+        }
+    }
+
+    /** {@code S->C} 方块使用请求的结果。 */
+    record UseBlockResult(long sequenceId, boolean accepted, String reason) implements Packet {
+        public UseBlockResult {
+            Objects.requireNonNull(reason, "reason");
+            if (reason.length() > Protocol.MAX_EDIT_REASON_LENGTH) {
+                throw new IllegalArgumentException("use block reason too long");
+            }
+        }
+
+        @Override
+        public int id() {
+            return PacketIds.USE_BLOCK_RESULT;
+        }
+    }
+
+    /** {@code S->C} 玩家重生点更新；{@code present=false} 表示没有有效重生点。 */
+    record RespawnPointUpdate(
+            long playerId,
+            long revision,
+            boolean hasRespawnPoint,
+            ResourceLocation dimensionId,
+            double x,
+            double y,
+            double z) implements Packet {
+        public RespawnPointUpdate {
+            if (playerId < 0) {
+                throw new IllegalArgumentException("playerId must not be negative: " + playerId);
+            }
+            requireRevision(revision);
+            if (hasRespawnPoint) {
+                Objects.requireNonNull(dimensionId, "dimensionId");
+                requireFinite(x, "x");
+                requireFinite(y, "y");
+                requireFinite(z, "z");
+                if (Math.abs(x) > Protocol.MAX_WORLD_COORDINATE
+                        || Math.abs(z) > Protocol.MAX_WORLD_COORDINATE) {
+                    throw new IllegalArgumentException("respawn coordinates exceed world limit");
+                }
+            } else if (dimensionId != null) {
+                throw new IllegalArgumentException(
+                        "dimensionId must be null when no respawn point is present");
+            }
+        }
+
+        @Override
+        public int id() {
+            return PacketIds.RESPAWN_POINT_UPDATE;
         }
     }
 

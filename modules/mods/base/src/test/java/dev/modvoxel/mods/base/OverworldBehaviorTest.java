@@ -29,6 +29,7 @@ class OverworldBehaviorTest {
     void togglesAndNeighborConnectionsUpdateBlockStates() {
         doorsTrapdoorsFenceGatesButtonsAndPressurePlatesToggle();
         fencesAndWallsUpdateConnectionStates();
+        bedsRequireHeadroomAndAreHandledByBlockUse();
     }
 
     @Test
@@ -88,6 +89,22 @@ class OverworldBehaviorTest {
         assertTrue(Boolean.TRUE.equals(world.getBlockState(platePos).values().get("powered")));
         BaseTestHarness.tick(world, 10);
         assertFalse(Boolean.TRUE.equals(world.getBlockState(platePos).values().get("powered")));
+    }
+
+    private void bedsRequireHeadroomAndAreHandledByBlockUse() {
+        BaseTestHarness harness = BaseTestHarness.boot();
+        World world = harness.newWorld(105L);
+        world.getOrCreateChunk(0, 0);
+        BlockPos bedPos = new BlockPos(4, 100, 4);
+        world.setBlockState(new BlockPos(4, 99, 4), harness.block("stone").defaultState());
+        world.setBlockState(bedPos, harness.block("red_bed").defaultState());
+        world.setBlockState(new BlockPos(4, 101, 4), world.emptyState());
+        world.setBlockState(new BlockPos(4, 102, 4), world.emptyState());
+        assertTrue(BlockActions.useBlock(world, harness.events, null, -1, bedPos));
+
+        world.setBlockState(new BlockPos(4, 101, 4), harness.block("stone").defaultState());
+        assertFalse(BlockActions.useBlock(world, harness.events, null, -1, bedPos),
+                "obstructed bed cannot be used");
     }
 
     private void fencesAndWallsUpdateConnectionStates() {

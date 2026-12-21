@@ -14,6 +14,7 @@ import dev.modvoxel.api.registry.Registries;
 import dev.modvoxel.api.registry.Registry;
 import dev.modvoxel.client.effect.ParticleSystem;
 import dev.modvoxel.client.player.PlayerBody;
+import dev.modvoxel.client.player.PlayerDeathDrops;
 import dev.modvoxel.client.scene.HotbarSlot;
 import dev.modvoxel.client.scene.SceneCamera;
 import dev.modvoxel.client.scene.SceneState;
@@ -25,6 +26,7 @@ import dev.modvoxel.engine.action.BlockActions;
 import dev.modvoxel.engine.action.BreakResult;
 import dev.modvoxel.engine.block.SignBlockEntity;
 import dev.modvoxel.engine.inventory.Inventory;
+import dev.modvoxel.engine.survival.RespawnPoints;
 import dev.modvoxel.engine.world.World;
 import dev.modvoxel.render.texture.AtlasSprite;
 
@@ -78,7 +80,10 @@ public final class AndroidPlayer {
     private ItemStack cachedOffhandStack;
     private float cachedHealth = Float.NaN;
     private float cachedAir = Float.NaN;
+    private float cachedFood = Float.NaN;
+    private float cachedArmor = Float.NaN;
     private boolean hudCacheValid;
+    private int lastRespawnCount;
     private PlayerBody.MoveInput cachedMoveInput;
     private int breakCount;
     private int placeCount;
@@ -134,6 +139,7 @@ public final class AndroidPlayer {
         float pitchDirection = invertY ? -1.0f : 1.0f;
         body.addLook(input.lookYawDegrees() * lookSensitivity,
                 input.lookPitchDegrees() * lookSensitivity * pitchDirection);
+        int previousSlot = selectedSlot;
         if (input.flyToggled()) {
             body.toggleFlying();
         }
@@ -142,6 +148,9 @@ public final class AndroidPlayer {
         }
         if (input.cycleHotbar()) {
             selectedSlot = Math.floorMod(selectedSlot + 1, hotbarSize);
+        }
+        if (selectedSlot != previousSlot && body.isUsingItem()) {
+            body.stopUsingItem();
         }
 
         boolean poseChanged = refreshPose();
@@ -160,12 +169,24 @@ public final class AndroidPlayer {
             breakTargeted(chunks, hit, atlas);
             acted = true;
         }
-        if (input.placePressed() && hit != null) {
-            if (signBlockEntityAt(hit.block())) {
-                signOpenRequest = hit.block();
-            } else {
-                placeTargeted(chunks, hit, atlas);
+        if (input.placePressed()) {
+            ItemStack held = inventory.getStack(selectedSlot);
+            if (body.isUsingItem()) {
+                body.stopUsingItem();
                 acted = true;
+            } else if (hit != null && RespawnPoints.isBed(world, hit.block())) {
+                RespawnPoints.bedRespawnPoint(world, hit.block()).ifPresent(body::setRespawnPoint);
+                acted = true;
+            } else if (!held.isEmpty() && held.item().settings().isConsumable()
+                    && body.startUsingItem(inventory, selectedSlot)) {
+                acted = true;
+            } else if (hit != null) {
+                if (signBlockEntityAt(hit.block())) {
+                    signOpenRequest = hit.block();
+                } else {
+                    placeTargeted(chunks, hit, atlas);
+                    acted = true;
+                }
             }
         }
         if (acted) {
@@ -189,6 +210,15 @@ public final class AndroidPlayer {
             cachedMoveInput = movement;
         }
         body.update(deltaSeconds, movement);
+        if (body.respawnCount() > lastRespawnCount) {
+            lastRespawnCount = body.respawnCount();
+            if (!body.isCreative()) {
+                body.lastDeathPosition().ifPresent(position ->
+                        PlayerDeathDrops.dropInventoryAndEquipment(world, position, inventory, body));
+            }
+            hudCacheValid = false;
+            sceneCacheValid = false;
+        }
         if (refreshPose()) {
             targetDirty = true;
         }
@@ -205,6 +235,7 @@ public final class AndroidPlayer {
     /** 将持续的客户端状态、夹紧位置和槽位恢复到安全的世界范围。 */
     public void restoreState(PlayerState state) {
         Objects.requireNonNull(state, "state");
+        body.stopUsingItem();
         double x = clampCoord(state.x());
         double z = clampCoord(state.z());
         double minY = world.minY() + 0.25;
@@ -214,21 +245,47 @@ public final class AndroidPlayer {
         body.setYawDegrees(state.yawDegrees());
         body.setPitchDegrees(state.pitchDegrees());
         body.setFlying(state.flying());
+        if (state.dead()) {
+            body.entity().markDead();
+        } else {
+            body.entity().revive(state.health());
+        }
+        body.entity().setFoodLevel(state.foodLevel());
+        body.entity().setSaturation(state.saturation());
+        body.entity().setExhaustion(state.exhaustion());
+        body.entity().setAirSupply(state.airSupply());
+        if (state.hasRespawnPoint()) {
+            body.setRespawnPoint(new Vec3(state.respawnX(), state.respawnY(), state.respawnZ()));
+        } else {
+            body.clearRespawnPoint();
+        }
         selectedSlot = Math.floorMod(state.selectedSlot(), hotbarSize);
         refreshPose();
         targetDirty = true;
         currentTarget = null;
+        hudCacheValid = false;
     }
 
-    /** 捕获当前玩家状态以保持所提供的标准化时间。 */
+    /** 捕获当前玩家状态、生存字段与重生点以保持所提供的标准化时间。 */
     public PlayerState captureState(float timeOfDay) {
         Vec3 feet = body.feetPosition();
+        var respawn = body.respawnPoint();
         return new PlayerState(
                 feet.x(), feet.y(), feet.z(),
                 body.yawDegrees(), body.pitchDegrees(),
                 Math.floorMod(selectedSlot, SceneState.HOTBAR_SLOTS),
                 body.isFlying(),
-                timeOfDay);
+                timeOfDay,
+                body.health(),
+                body.foodLevel(),
+                body.saturation(),
+                body.exhaustion(),
+                body.airSupply(),
+                body.entity().isDead(),
+                respawn.isPresent(),
+                respawn.map(Vec3::x).orElse(0.0),
+                respawn.map(Vec3::y).orElse(0.0),
+                respawn.map(Vec3::z).orElse(0.0));
     }
 
     private void breakTargeted(ChunkRenderer chunks, Targeting.RayHit hit, ProceduralAtlas atlas) {
@@ -355,13 +412,25 @@ public final class AndroidPlayer {
                 ? (float) (HudState.HEALTH_MAX / body.maxHealth()) : 1.0f;
         float health = (float) (body.health() * healthScale);
         float air = (float) body.airSupply();
+        float food = (float) body.foodLevel();
+        int armorPoints = 0;
+        for (EquipmentSlot slot : new EquipmentSlot[] {
+                EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+            ItemStack equipped = body.get(slot);
+            if (equipped != null && !equipped.isEmpty()) {
+                armorPoints += equipped.item().settings().armorPoints();
+            }
+        }
+        float armor = Math.min(HudState.ARMOR_MAX, armorPoints);
         int selected = scene.selectedHotbarSlot();
         int displayedSlots = Math.min(hotbarSize, SceneState.HOTBAR_SLOTS);
         boolean changed = !hudCacheValid || cachedHudAtlas != atlas
                 || cachedHudSelected != selected
                 || cachedOffhandStack != offhandStack
                 || Float.compare(cachedHealth, health) != 0
-                || Float.compare(cachedAir, air) != 0;
+                || Float.compare(cachedAir, air) != 0
+                || Float.compare(cachedFood, food) != 0
+                || Float.compare(cachedArmor, armor) != 0;
         if (!changed) {
             for (int index = 0; index < displayedSlots; index++) {
                 if (inventory.getStack(index) != cachedHudStacks[index]) {
@@ -393,7 +462,7 @@ public final class AndroidPlayer {
         HotbarSlot offhand = offhandStack == null || offhandStack.isEmpty()
                 ? HotbarSlot.EMPTY
                 : HotbarSlot.fromStack(offhandStack, atlas, itemName(items, offhandStack.item()));
-        HudState.Bars bars = new HudState.Bars(health, null, air, null, null, null);
+        HudState.Bars bars = new HudState.Bars(health, food, air, armor, null, null);
         cachedHudState = new HudState(
                 selected, hotbar, durability, offhand, bars,
                 null, "", HudState.CrosshairStyle.DEFAULT, false,
@@ -403,6 +472,8 @@ public final class AndroidPlayer {
         cachedOffhandStack = offhandStack;
         cachedHealth = health;
         cachedAir = air;
+        cachedFood = food;
+        cachedArmor = armor;
         hudCacheValid = true;
         return cachedHudState;
     }
