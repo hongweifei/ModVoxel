@@ -2,9 +2,13 @@ package dev.modvoxel.client.audio;
 
 import dev.modvoxel.api.ResourceLocation;
 import dev.modvoxel.api.sound.SoundCategory;
+import dev.modvoxel.client.audio.data.SoundRoutingData;
+
+import java.util.List;
 
 /**
  * UI、音乐/光盘、环境、天气和事件奇偶校验 ID 的映射规则。保持背景床、自动点唱机曲目和一次性提示的循环策略和频道/音量默认值一致。
+ * 关键词顺序、曲目列表与默认值来自核心音频资源。
  */
 final class WorldSoundMapper {
 
@@ -12,97 +16,92 @@ final class WorldSoundMapper {
     }
 
     static SoundMapping mapUi(String[] parts, ResourceLocation eventId, long hash) {
+        SoundRoutingData.UiData data = SoundRoutingData.get().worldMapper().ui();
         String joined = SoundMapperTokens.join(parts, 1).replace('/', '.');
-        if (joined.contains("toast.in")) {
-            return new SoundMapping(SoundIds.UI_OPEN, SoundCategory.UI, 0.65f, 1.0f, 16.0f, false);
+        for (SoundRoutingData.UiRule rule : data.rules()) {
+            if (containsAny(joined, rule.matchAny())) {
+                return rule.mapping();
+            }
         }
-        if (joined.contains("toast.out")) {
-            return new SoundMapping(SoundIds.UI_CLOSE, SoundCategory.UI, 0.65f, 1.0f, 16.0f, false);
-        }
-        if (joined.contains("toast.challenge")) {
-            return new SoundMapping(SoundIds.UI_CONFIRM, SoundCategory.UI, 0.75f, 1.0f, 16.0f, false);
-        }
-        if (joined.contains("bubble")) {
-            return new SoundMapping(SoundIds.UI_POP, SoundCategory.UI, 0.6f, 1.0f, 16.0f, false);
-        }
-        if (joined.contains("page")) {
-            return new SoundMapping(SoundIds.UI_PAGE_TURN, SoundCategory.UI, 0.6f, 1.0f, 16.0f, false);
-        }
-        if (joined.contains("select") || joined.contains("loom")) {
-            return new SoundMapping(SoundIds.UI_TAB, SoundCategory.UI, 0.65f, 1.0f, 16.0f, false);
-        }
-        if (joined.contains("click") || joined.contains("take_result")) {
-            return new SoundMapping(SoundIds.UI_CLICK, SoundCategory.UI, 0.7f, 1.0f, 16.0f, false);
-        }
-        return new SoundMapping(SoundIds.UI_NAVIGATE, SoundCategory.UI, 0.6f, 1.0f, 16.0f, false);
+        return data.defaultMapping();
     }
 
     static SoundMapping mapDisc(long hash) {
-        ResourceLocation[] tracks = {
-                SoundIds.MUSIC_JUKEBOX_1, SoundIds.MUSIC_JUKEBOX_2,
-                SoundIds.MUSIC_JUKEBOX_3, SoundIds.MUSIC_JUKEBOX_4};
-        ResourceLocation track = tracks[(int) Math.floorMod(hash, tracks.length)];
-        return new SoundMapping(track, SoundCategory.MUSIC, 0.42f, 1.0f, 64.0f, true);
+        SoundRoutingData.DiscData data = SoundRoutingData.get().worldMapper().disc();
+        ResourceLocation track = data.tracks().get(Math.floorMod(hash, data.tracks().size()));
+        return new SoundMapping(track, data.category(), data.volume(), data.pitch(), data.range(), data.looping());
     }
 
     static SoundMapping mapMusic(String[] parts, long hash) {
+        SoundRoutingData.MusicData data = SoundRoutingData.get().worldMapper().music();
         String joined = SoundMapperTokens.join(parts, 1);
-        ResourceLocation track;
-        if (joined.contains("menu") || joined.contains("creative") || joined.equals("credits")) {
-            track = SoundIds.MUSIC_MENU;
-        } else if (joined.contains("under_water") || joined.contains("underwater")) {
-            track = SoundIds.MUSIC_UNDERWATER;
-        } else if (joined.contains("nether") || joined.contains("deep_dark") || joined.contains("frozen")
-                || joined.contains("snowy") || joined.contains("grove") || joined.contains("jagged")
-                || joined.contains("dripstone") || joined.contains("sulfur")) {
-            track = SoundIds.MUSIC_DEEPFREEZE;
-        } else if (joined.contains("swamp") || joined.contains("badlands") || joined.contains("end")
-                || joined.contains("dragon") || joined.contains("old_growth")) {
-            track = SoundIds.MUSIC_OVERWORLD_NIGHT;
-        } else if (joined.contains("game") || joined.contains("overworld")) {
-            track = SoundIds.MUSIC_OVERWORLD_DAY;
-        } else {
-            track = SoundIds.MUSIC_MENU;
+        ResourceLocation track = data.defaultSound();
+        for (SoundRoutingData.MusicRule rule : data.rules()) {
+            if (containsAny(joined, rule.matchAny()) || exactAny(joined, rule.exactAny())) {
+                track = rule.sound();
+                break;
+            }
         }
-        return new SoundMapping(track, SoundCategory.MUSIC, 0.42f, 1.0f, 64.0f, true);
+        return new SoundMapping(track, data.category(), data.volume(), data.pitch(), data.range(), data.looping());
     }
 
     static SoundMapping mapAmbient(String[] parts, long hash) {
+        SoundRoutingData.AmbientData data = SoundRoutingData.get().worldMapper().ambient();
         String all = SoundMapperTokens.join(parts, 1);
-        if (all.equals("cave")) {
-            return new SoundMapping(SoundIds.AMBIENT_CAVE, SoundCategory.AMBIENT, 0.3f, 1.0f, 24.0f, true);
+        if (all.equals(data.caveExact())) {
+            return data.cave();
         }
-        if (all.startsWith("underwater")) {
-            if (all.contains("enter") || all.contains("exit")) {
-                return new SoundMapping(SoundIds.PLAYER_SPLASH, SoundCategory.PLAYER, 0.6f, 0.9f, 16.0f, false);
+        if (all.startsWith(data.underwaterPrefix())) {
+            if (containsAny(all, data.underwaterTransitionKeywords())) {
+                return data.underwaterTransition();
             }
-            return new SoundMapping(SoundIds.AMBIENT_UNDERWATER, SoundCategory.AMBIENT, 0.32f, 1.0f, 24.0f, true);
+            return data.underwaterLoop();
         }
-        String subject = parts.length > 1 ? SoundMapperTokens.sanitize(parts[1]) : "wind";
-        String action = parts.length > 2 ? SoundMapperTokens.join(parts, 2) : "loop";
-        boolean looping = !action.contains("addition") && !action.equals("enter") && !action.equals("exit");
+        String subject = parts.length > 1 ? SoundMapperTokens.sanitize(parts[1]) : data.defaultSubject();
+        String action = parts.length > 2 ? SoundMapperTokens.join(parts, 2) : data.defaultAction();
+        boolean looping = data.loopingByDefault() && !containsAny(action, data.nonLoopingActionContains())
+                && !exactAny(action, data.nonLoopingActionExact());
         ResourceLocation sound = ResourceLocation.of(ResourceLocation.DEFAULT_NAMESPACE,
-                "ambient/" + subject + "/" + SoundMapperTokens.sanitize(action));
-        return new SoundMapping(sound, SoundCategory.AMBIENT, 0.32f, 1.0f, 24.0f, looping);
+                data.soundPrefix() + subject + "/" + SoundMapperTokens.sanitize(action));
+        return new SoundMapping(sound, data.category(), data.volume(), data.pitch(), data.range(), looping);
     }
 
     static SoundMapping mapWeather(String[] parts, long hash) {
+        SoundRoutingData.WeatherData data = SoundRoutingData.get().worldMapper().weather();
         String all = SoundMapperTokens.join(parts, 1);
-        if (all.contains("end_flash")) {
-            return new SoundMapping(SoundIds.WEATHER_LIGHTNING, SoundCategory.WEATHER, 0.9f, 1.0f, 48.0f, false);
+        for (SoundRoutingData.WeatherRule rule : data.rules()) {
+            if (containsAny(all, rule.matchAny())) {
+                return rule.mapping();
+            }
         }
-        if (all.contains("rain")) {
-            return new SoundMapping(SoundIds.WEATHER_RAIN, SoundCategory.WEATHER, 0.4f, 1.0f, 24.0f, true);
-        }
-        return new SoundMapping(SoundIds.WEATHER_SNOW, SoundCategory.WEATHER, 0.32f, 1.0f, 24.0f, true);
+        return data.defaultMapping();
     }
 
     static SoundMapping mapEvent(String[] parts, long hash) {
+        SoundRoutingData.EventData data = SoundRoutingData.get().worldMapper().event();
         String all = SoundMapperTokens.join(parts, 1);
-        if (all.contains("horn")) {
-            return new SoundMapping(SoundIds.EVENT_HORN, SoundCategory.UI, 0.8f, 1.0f, 32.0f, false);
+        if (containsAny(all, data.hornKeywords())) {
+            SoundRoutingData.EventHorn horn = data.horn();
+            return new SoundMapping(horn.sound(), data.category(), horn.volume(), horn.pitch(),
+                    data.range(), data.looping());
         }
-        float pitch = 0.9f + ((hash >>> 40) & 0xFF) / 255.0f * 0.2f;
-        return new SoundMapping(SoundIds.EVENT_OMEN, SoundCategory.UI, 0.75f, pitch, 32.0f, false);
+        SoundRoutingData.EventOmen omen = data.omen();
+        float pitch = omen.pitchBase()
+                + (((hash >>> omen.hashShift()) & omen.hashMask()) / omen.hashDivisor()) * omen.pitchSpan();
+        return new SoundMapping(omen.sound(), data.category(), omen.volume(), pitch,
+                data.range(), data.looping());
+    }
+
+    private static boolean containsAny(String value, List<String> keywords) {
+        for (String keyword : keywords) {
+            if (value.contains(keyword)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean exactAny(String value, List<String> values) {
+        return values.contains(value);
     }
 }

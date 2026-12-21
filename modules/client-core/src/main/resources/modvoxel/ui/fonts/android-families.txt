@@ -1,0 +1,2 @@
+# ModVoxel Android glyph source logical font families, highest priority first.
+sans-serif

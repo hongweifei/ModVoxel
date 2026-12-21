@@ -9,7 +9,6 @@ final class ServerConstants {
     static final double PLAYER_HEIGHT = 1.8;
     static final double PLAYER_EYE_HEIGHT = 1.62;
 
-    static final long TICK_NANOS = 50_000_000L;
     static final int MAX_CATCHUP_TICKS = 5;
     static final int MAX_COMMANDS_PER_ITERATION = 512;
     static final int MAX_QUEUED_COMMANDS = 8192;

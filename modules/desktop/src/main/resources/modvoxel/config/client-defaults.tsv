@@ -1,0 +1,47 @@
+# ModVoxel 桌面客户端默认配置与取值范围
+key	type	default	min	max	allowed	auto
+setting.theme	enum	dark			dark|light|high-contrast	
+setting.language	enum	en_us			en_us|zh_cn	
+setting.uiScale	float	0.0	1.0	3.0		0.0
+setting.renderDistance	int	6	2	16		
+setting.fov	float	70.0	50.0	110.0		
+setting.vsync	bool	true				
+setting.windowMode	enum	WINDOWED			WINDOWED|BORDERLESS|FULLSCREEN	
+setting.resolutionWidth	int	1280	1	7680		
+setting.resolutionHeight	int	720	1	7680		
+setting.particleLevel	int	2	0	3		
+setting.smoothLighting	bool	false				
+setting.reducedMotion	bool	false				
+setting.subtitles	bool	false				
+setting.mouseSensitivity	float	1.0	0.2	3.0		
+setting.invertY	bool	false				
+setting.touchControls	bool	false				
+setting.masterVolume	float	0.8	0.0	1.0		
+setting.musicVolume	float	0.6	0.0	1.0		
+setting.effectsVolume	float	0.8	0.0	1.0		
+setting.ambientVolume	float	0.65	0.0	1.0		
+setting.audioMuted	bool	false				
+setting.audioDevice	string					
+cli.backend	enum	opengl			opengl|gles|vulkan	
+cli.mods	string	mods				
+cli.frames	int	0	0			
+cli.seed	long	0				
+cli.timeOfDay	float	0.25	0.0	1.0		
+cli.fly	bool	false				
+cli.demo	bool	false				
+cli.screen	enum	none			none|inventory|inventory-crafting|inventory-equipment|pause|pause-confirm|debug|sign|title|worlds|settings|settings-controls|settings-audio|settings-language|settings-accessibility|settings-mods|settings-about|chat|death|loading|hud|container|furnace|icons	
+cli.benchmark	bool	false				
+cli.vsync	bool	true				
+cli.underwater	bool	false				
+cli.waterView	bool	false				
+cli.imeDebug	bool	false				
+cli.noConfig	bool	false				
+cli.resizeTest	bool	false				
+cli.noAudio	bool	false				
+cli.audioTest	bool	false				
+cli.audioDevice	string					
+cli.resizeTestWidth	int	1568	1			
+cli.resizeTestHeight	int	1056	1			
+cli.resizeTestMinFrames	int	30	0			
+window.width	int	960	1			
+window.height	int	540	1			

@@ -3,6 +3,7 @@ package dev.modvoxel.desktop.session;
 import dev.modvoxel.client.ui.UiSettings;
 import dev.modvoxel.client.ui.UiViewport;
 import dev.modvoxel.desktop.client.ClientWindow;
+import dev.modvoxel.desktop.config.ClientDefaults;
 import dev.modvoxel.render.RenderException;
 
 import java.nio.file.Path;
@@ -60,9 +61,10 @@ final class ResizeSmoke {
     }
 
     private int[] target(int stage) {
+        ClientDefaults defaults = ClientDefaults.get();
         return switch (stage) {
             case 0 -> new int[] {ctx.options.width(), ctx.options.height()};
-            case 1 -> new int[] {960, 540};
+            case 1 -> new int[] {defaults.windowWidth(), defaults.windowHeight()};
             case 2 -> new int[] {1920, 1080};
             case 3 -> new int[] {1280, 720};
             default -> new int[] {640, 360};

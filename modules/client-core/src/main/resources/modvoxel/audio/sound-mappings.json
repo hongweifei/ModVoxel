@@ -1,0 +1,550 @@
+{
+  "defaultMapping": {
+    "sound": "modvoxel:ui/click",
+    "category": "UI",
+    "volume": 0.6,
+    "pitch": 1.0,
+    "range": 16.0,
+    "looping": false
+  },
+  "dispatch": {
+    "handlers": {
+      "ui": "UI",
+      "block": "BLOCK",
+      "entity": "ENTITY",
+      "item": "ITEM",
+      "music_disc": "DISC",
+      "music": "MUSIC",
+      "ambient": "AMBIENT",
+      "weather": "WEATHER",
+      "event": "EVENT"
+    },
+    "fixed": {
+      "enchant": {
+        "sound": "modvoxel:combat/thorns",
+        "category": "ENTITY",
+        "volume": 0.7,
+        "pitch": 1.0,
+        "range": 16.0,
+        "looping": false
+      },
+      "particle": {
+        "sound": "modvoxel:ambient/soul_escape",
+        "category": "AMBIENT",
+        "volume": 0.35,
+        "pitch": 1.0,
+        "range": 16.0,
+        "looping": false
+      }
+    },
+    "defaultHandler": "KEYWORDS"
+  },
+  "builtin": {
+    "eventId": {
+      "ui": {
+        "minParts": 2,
+        "template": {"category": "UI", "volume": 0.65, "pitch": 1.0, "range": 16.0, "looping": false}
+      },
+      "item": {
+        "minParts": 2,
+        "template": {"category": "PLAYER", "volume": 0.7, "pitch": 1.0, "range": 16.0, "looping": false}
+      },
+      "music": {
+        "minParts": 2,
+        "template": {"category": "MUSIC", "volume": 0.42, "pitch": 1.0, "range": 64.0, "looping": true}
+      },
+      "event": {
+        "minParts": 2,
+        "template": {"category": "UI", "volume": 0.75, "pitch": 1.0, "range": 32.0, "looping": false}
+      },
+      "player": {
+        "minParts": 2,
+        "category": "PLAYER",
+        "pitch": 1.0,
+        "range": 16.0,
+        "looping": false,
+        "volumeRules": [
+          {"matchAny": ["step", "land", "fall"], "volume": 0.45},
+          {"matchAny": ["death", "hurt"], "volume": 0.85}
+        ],
+        "defaultVolume": 0.65
+      },
+      "combat": {
+        "minParts": 2,
+        "category": "ENTITY",
+        "pitch": 1.0,
+        "looping": false,
+        "explosionKeywords": ["explosion"],
+        "explosion": {"volume": 1.0, "range": 32.0},
+        "default": {"volume": 0.8, "range": 16.0}
+      },
+      "weather": {
+        "minParts": 2,
+        "category": "WEATHER",
+        "pitch": 1.0,
+        "loopKeywords": ["rain", "snow", "wind"],
+        "loop": {"volume": 0.4, "range": 24.0, "looping": true},
+        "default": {"volume": 0.85, "range": 48.0, "looping": false}
+      },
+      "ambient": {
+        "minParts": 2,
+        "category": "AMBIENT",
+        "volume": 0.32,
+        "pitch": 1.0,
+        "range": 24.0,
+        "loopingByDefault": true,
+        "nonLoopingSubjectExact": ["soul_escape"]
+      },
+      "block": {
+        "minParts": 3,
+        "category": "BLOCK",
+        "pitch": 1.0,
+        "range": 16.0,
+        "looping": false,
+        "actionVolumes": {
+          "step": 0.45,
+          "hit": 0.6,
+          "open": 0.62,
+          "close": 0.62,
+          "click": 0.62,
+          "fall": 0.7,
+          "land": 0.7,
+          "chime": 0.7
+        },
+        "defaultVolume": 0.85
+      }
+    },
+    "block": {
+      "defaultSubject": "stone",
+      "defaultAction": "break",
+      "category": "BLOCK",
+      "range": 16.0,
+      "looping": false,
+      "pitchBase": 1.0,
+      "pitchSpread": 0.04,
+      "actionVolumes": {
+        "step": 0.45,
+        "hit": 0.6,
+        "open": 0.62,
+        "close": 0.62,
+        "click": 0.62,
+        "fall": 0.7,
+        "land": 0.7,
+        "chime": 0.7
+      },
+      "defaultVolume": 0.85,
+      "rules": [
+        {"action": "break", "matchAny": ["break", "destroy"]},
+        {"action": "place", "matchAny": ["place", "spawn"]},
+        {"action": "fall", "matchAny": ["fall"]},
+        {"action": "land", "matchAny": ["land"]},
+        {"action": "step", "matchAny": ["step"]},
+        {"action": "hit", "matchAny": ["hit", "crack", "catch"]},
+        {"action": "open", "matchAny": ["open"]},
+        {"action": "close", "matchAny": ["close"]},
+        {"action": "chime", "matchAny": ["chime", "resonate"]},
+        {"action": "click", "matchAny": ["click", "press", "toggle", "lock", "unlock", "power", "switch", "tilt", "trip", "attach", "detach", "flick"]},
+        {"action": "fill", "matchAny": ["fill"]},
+        {"action": "empty", "matchAny": ["empty", "drain"]},
+        {"action": "use", "matchAny": ["extinguish", "fizz"]},
+        {"action": "use", "matchAny": ["ambient", "loop", "mood", "bubble", "crackle", "idle"]}
+      ],
+      "defaultNormalizedAction": "use"
+    },
+    "blockSynth": {
+      "defaultSubject": "stone",
+      "defaultAction": "break",
+      "rules": [
+        {"action": "break", "matchAny": ["break", "destroy"]},
+        {"action": "place", "matchAny": ["place", "spawn"]},
+        {"action": "fall", "matchAny": ["fall"]},
+        {"action": "land", "matchAny": ["land"]},
+        {"action": "step", "matchAny": ["step"]},
+        {"action": "hit", "matchAny": ["hit", "crack"]},
+        {"action": "chime", "matchAny": ["chime", "resonate"]},
+        {"action": "open", "matchAny": ["open"]},
+        {"action": "close", "matchAny": ["close"]},
+        {"action": "click", "matchAny": ["click", "press", "toggle", "lock", "power", "tilt", "attach", "detach", "flick", "switch", "trip"]},
+        {"action": "fill", "matchAny": ["fill"]},
+        {"action": "empty", "matchAny": ["empty", "drain"]}
+      ],
+      "defaultNormalizedAction": "use"
+    }
+  },
+  "blockMapper": {
+    "defaultSubject": "stone",
+    "defaultAction": "break",
+    "category": "BLOCK",
+    "range": 16.0,
+    "looping": false,
+    "pitchBase": 1.0,
+    "pitchSpread": 0.04,
+    "actionVolumes": {
+      "step": 0.45,
+      "hit": 0.6,
+      "open": 0.62,
+      "close": 0.62,
+      "click": 0.62,
+      "fall": 0.7,
+      "land": 0.7,
+      "chime": 0.7
+    },
+    "defaultVolume": 0.85,
+    "rules": [
+      {"action": "break", "matchAny": ["break", "destroy"]},
+      {"action": "place", "matchAny": ["place", "spawn"]},
+      {"action": "fall", "matchAny": ["fall"]},
+      {"action": "land", "matchAny": ["land"]},
+      {"action": "step", "matchAny": ["step"]},
+      {"action": "hit", "matchAny": ["hit", "crack", "catch"]},
+      {"action": "open", "matchAny": ["open"]},
+      {"action": "close", "matchAny": ["close"]},
+      {"action": "chime", "matchAny": ["chime", "resonate"]},
+      {"action": "click", "matchAny": ["click", "press", "toggle", "lock", "unlock", "power", "switch", "tilt", "trip", "attach", "detach", "flick"]},
+      {"action": "fill", "matchAny": ["fill"]},
+      {"action": "empty", "matchAny": ["empty", "drain"]},
+      {"action": "use", "matchAny": ["extinguish", "fizz"]},
+      {"action": "use", "matchAny": ["ambient", "loop", "mood", "bubble", "crackle", "idle"]}
+    ],
+    "defaultNormalizedAction": "use"
+  },
+  "itemMapper": {
+    "defaultSound": "modvoxel:item/equip_generic",
+    "volume": 0.7,
+    "pageTurnSound": "modvoxel:ui/page_turn",
+    "pageTurnVolume": 0.55,
+    "hornSound": "modvoxel:item/horn",
+    "hornVariants": 7,
+    "hornPitchBase": 0.82,
+    "hornPitchStep": 0.055,
+    "category": "PLAYER",
+    "pitch": 1.0,
+    "range": 16.0,
+    "looping": false,
+    "rules": [
+      {"matchAny": ["equip_generic"], "sound": "modvoxel:item/equip_generic"},
+      {"matchAny": ["equip_iron", "equip_gold", "equip_diamond", "equip_copper", "equip_chain", "equip_netherite", "armor.equip_chain", "armor.equip_copper"], "sound": "modvoxel:item/equip_metal"},
+      {"matchAny": ["armor.equip"], "sound": "modvoxel:item/equip_leather"},
+      {"matchAny": ["unequip"], "sound": "modvoxel:item/unequip"},
+      {"matchAny": ["axe."], "sound": "modvoxel:item/axe", "ifContains": [{"contains": "wax", "sound": "modvoxel:item/wax"}]},
+      {"matchAny": ["bone_meal"], "sound": "modvoxel:item/bone_meal"},
+      {"matchAny": ["book.page_turn"], "sound": "modvoxel:ui/page_turn"},
+      {"matchAny": ["book.put"], "sound": "modvoxel:item/bundle"},
+      {"matchAny": ["honey_bottle"], "sound": "modvoxel:player/drink"},
+      {"matchAny": ["bottle.", "ominous_bottle"], "sound": "modvoxel:item/bottle"},
+      {"matchAny": ["brush."], "sound": "modvoxel:item/brush"},
+      {"matchAny": ["bucket.fill_lava", "bucket.empty_lava"], "sound": "modvoxel:item/bucket_lava"},
+      {"matchAny": ["bucket.fill"], "sound": "modvoxel:item/bucket_fill"},
+      {"matchAny": ["bucket.empty"], "sound": "modvoxel:item/bucket_empty"},
+      {"matchAny": ["bundle."], "sound": "modvoxel:item/bundle"},
+      {"matchAny": ["crop.plant", "nether_wart.plant"], "sound": "modvoxel:item/plant"},
+      {"matchAny": ["crossbow.loading", "crossbow.quick_charge"], "sound": "modvoxel:combat/crossbow_load"},
+      {"matchAny": ["crossbow.shoot"], "sound": "modvoxel:combat/crossbow_shoot"},
+      {"matchAny": ["crossbow.hit"], "sound": "modvoxel:combat/crossbow_hit"},
+      {"matchAny": ["dye.use", "ink_sac", "glow_ink", "golden_dandelion"], "sound": "modvoxel:item/dye"},
+      {"matchAny": ["elytra"], "sound": "modvoxel:player/wings"},
+      {"matchAny": ["firecharge", "flintandsteel"], "sound": "modvoxel:item/ignite"},
+      {"matchAny": ["goat_horn"], "sound": "modvoxel:item/horn"},
+      {"matchAny": ["hoe.till", "shovel.flatten"], "sound": "modvoxel:item/tool_dig"},
+      {"matchAny": ["honeycomb.wax", "wax_on"], "sound": "modvoxel:item/wax"},
+      {"matchAny": ["mace"], "sound": "modvoxel:combat/mace_smash"},
+      {"matchAny": ["shears"], "sound": "modvoxel:item/shears"},
+      {"matchAny": ["shield.block"], "sound": "modvoxel:combat/shield_block"},
+      {"matchAny": ["shield.break"], "sound": "modvoxel:combat/shield_break"},
+      {"matchAny": ["spear"], "sound": "modvoxel:combat/sword_swing", "ifContains": [{"contains": "hit", "sound": "modvoxel:combat/sword_hit"}]},
+      {"matchAny": ["spyglass"], "sound": "modvoxel:item/spyglass"},
+      {"matchAny": ["totem"], "sound": "modvoxel:item/totem"},
+      {"matchAny": ["trident.hit"], "sound": "modvoxel:combat/trident_hit"},
+      {"matchAny": ["trident.riptide"], "sound": "modvoxel:combat/trident_riptide"},
+      {"matchAny": ["trident"], "sound": "modvoxel:combat/trident_throw"}
+    ]
+  },
+  "entityMapper": {
+    "defaultSubject": "generic",
+    "defaultAction": "ambient",
+    "playerSubject": "player",
+    "lightningSubject": "lightning_bolt",
+    "category": "ENTITY",
+    "pitch": 1.0,
+    "looping": false,
+    "defaultRange": 16.0,
+    "explodeFamily": "explode",
+    "explodeRange": 24.0,
+    "familyVolumes": {
+      "death": 0.85,
+      "hurt": 0.75,
+      "attack": 0.8,
+      "step": 0.42,
+      "jump": 0.42,
+      "eat": 0.55,
+      "drink": 0.55,
+      "swim": 0.5,
+      "splash": 0.5,
+      "equip": 0.6,
+      "use": 0.6,
+      "explode": 0.95
+    },
+    "defaultFamilyVolume": 0.55,
+    "familyRules": [
+      {"family": "death", "matchAny": ["death"]},
+      {"family": "hurt", "matchAny": ["hurt", "damage"]},
+      {"family": "explode", "matchAny": ["explode", "explosion", "primed", "fuse"]},
+      {"family": "drink", "matchAny": ["milk"]},
+      {"family": "eat", "matchAny": ["eat", "beg_for_food"]},
+      {"family": "drink", "matchAny": ["drink", "potion"]},
+      {"family": "swim", "matchAny": ["swim", "squirt"]},
+      {"family": "splash", "matchAny": ["splash", "flop", "dash"]},
+      {"family": "step", "matchAny": ["step", "gallop", "shamble"]},
+      {"family": "jump", "matchAny": ["jump", "land", "fall", "roll", "unroll", "flap"]},
+      {"family": "equip", "matchAny": ["equip", "saddle", "swag", "harness", "shear", "armor", "horn_break"]},
+      {"family": "attack", "matchAny": ["attack", "bite", "sting", "ram", "impact", "hit", "smash", "lunge", "sonic", "shoot", "throw", "spit", "cast", "charge", "roar", "scream", "howl", "growl", "angry", "hiss", "stunned", "retreat", "warning"]},
+      {"family": "use", "matchAny": ["open", "close", "break", "place", "add_item", "remove_item", "rotate_item", "chest", "use"]}
+    ],
+    "defaultFamily": "ambient",
+    "lightning": {
+      "thunderKeyword": "thunder",
+      "thunder": {
+        "sound": "modvoxel:weather/thunder",
+        "category": "WEATHER",
+        "volume": 0.95,
+        "pitch": 1.0,
+        "range": 48.0,
+        "looping": false
+      },
+      "default": {
+        "sound": "modvoxel:weather/lightning",
+        "category": "WEATHER",
+        "volume": 0.9,
+        "pitch": 1.0,
+        "range": 48.0,
+        "looping": false
+      }
+    },
+    "projectiles": [
+      {
+        "subjectKeyword": "arrow",
+        "actionKeyword": "hit",
+        "mapping": {"sound": "modvoxel:combat/arrow_hit", "category": "ENTITY", "volume": 0.65, "pitch": 1.0, "range": 16.0, "looping": false}
+      },
+      {
+        "subjectKeyword": "arrow",
+        "actionKeyword": "shoot",
+        "mapping": {"sound": "modvoxel:combat/arrow_shoot", "category": "ENTITY", "volume": 0.65, "pitch": 1.0, "range": 16.0, "looping": false}
+      }
+    ],
+    "player": {
+      "category": "PLAYER",
+      "pitch": 1.0,
+      "range": 16.0,
+      "looping": false,
+      "rules": [
+        {"matchAny": ["death"], "sound": "modvoxel:player/death", "volume": 0.9},
+        {"matchAny": ["drown"], "sound": "modvoxel:player/hurt_drown", "volume": 0.8},
+        {"matchAny": ["freeze"], "sound": "modvoxel:player/hurt_freeze", "volume": 0.8},
+        {"matchAny": ["on_fire", "burn"], "sound": "modvoxel:player/hurt_fire", "volume": 0.8},
+        {"matchAny": ["berry"], "sound": "modvoxel:player/hurt_berry", "volume": 0.7},
+        {"matchAny": ["hurt"], "sound": "modvoxel:player/hurt", "volume": 0.85},
+        {"matchAny": ["attack.crit"], "sound": "modvoxel:player/attack_crit", "volume": 0.8},
+        {"matchAny": ["attack.sweep"], "sound": "modvoxel:player/attack_sweep", "volume": 0.75},
+        {"matchAny": ["attack.strong"], "sound": "modvoxel:player/attack_strong", "volume": 0.8},
+        {"matchAny": ["attack.knockback"], "sound": "modvoxel:player/attack_knockback", "volume": 0.75},
+        {"matchAny": ["attack"], "sound": "modvoxel:player/attack_weak", "volume": 0.7},
+        {"matchAny": ["big_fall"], "sound": "modvoxel:player/fall_big", "volume": 0.8},
+        {"matchAny": ["small_fall"], "sound": "modvoxel:player/fall_small", "volume": 0.6},
+        {"matchAny": ["splash.high"], "sound": "modvoxel:player/splash_high", "volume": 0.8},
+        {"matchAny": ["splash"], "sound": "modvoxel:player/splash", "volume": 0.75},
+        {"matchAny": ["swim"], "sound": "modvoxel:player/swim", "volume": 0.55},
+        {"matchAny": ["breath"], "sound": "modvoxel:player/breath", "volume": 0.55},
+        {"matchAny": ["burp"], "sound": "modvoxel:player/burp", "volume": 0.65},
+        {"matchAny": ["levelup"], "sound": "modvoxel:player/levelup", "volume": 0.8},
+        {"matchAny": ["teleport"], "sound": "modvoxel:player/teleport", "volume": 0.75},
+        {"matchAny": ["eat"], "sound": "modvoxel:player/eat", "volume": 0.65},
+        {"matchAny": ["drink"], "sound": "modvoxel:player/drink", "volume": 0.65}
+      ],
+      "default": {"sound": "modvoxel:player/step", "volume": 0.45}
+    }
+  },
+  "worldMapper": {
+    "ui": {
+      "category": "UI",
+      "pitch": 1.0,
+      "range": 16.0,
+      "looping": false,
+      "rules": [
+        {"matchAny": ["toast.in"], "sound": "modvoxel:ui/open", "volume": 0.65},
+        {"matchAny": ["toast.out"], "sound": "modvoxel:ui/close", "volume": 0.65},
+        {"matchAny": ["toast.challenge"], "sound": "modvoxel:ui/confirm", "volume": 0.75},
+        {"matchAny": ["bubble"], "sound": "modvoxel:ui/pop", "volume": 0.6},
+        {"matchAny": ["page"], "sound": "modvoxel:ui/page_turn", "volume": 0.6},
+        {"matchAny": ["select", "loom"], "sound": "modvoxel:ui/tab", "volume": 0.65},
+        {"matchAny": ["click", "take_result"], "sound": "modvoxel:ui/click", "volume": 0.7}
+      ],
+      "default": {"sound": "modvoxel:ui/navigate", "volume": 0.6}
+    },
+    "disc": {
+      "tracks": ["modvoxel:music/jukebox_1", "modvoxel:music/jukebox_2", "modvoxel:music/jukebox_3", "modvoxel:music/jukebox_4"],
+      "category": "MUSIC",
+      "volume": 0.42,
+      "pitch": 1.0,
+      "range": 64.0,
+      "looping": true
+    },
+    "music": {
+      "category": "MUSIC",
+      "volume": 0.42,
+      "pitch": 1.0,
+      "range": 64.0,
+      "looping": true,
+      "rules": [
+        {"matchAny": ["menu", "creative"], "sound": "modvoxel:music/menu"},
+        {"exactAny": ["credits"], "sound": "modvoxel:music/menu"},
+        {"matchAny": ["under_water", "underwater"], "sound": "modvoxel:music/underwater"},
+        {"matchAny": ["nether", "deep_dark", "frozen", "snowy", "grove", "jagged", "dripstone", "sulfur"], "sound": "modvoxel:music/deepfreeze"},
+        {"matchAny": ["swamp", "badlands", "end", "dragon", "old_growth"], "sound": "modvoxel:music/overworld_night"},
+        {"matchAny": ["game", "overworld"], "sound": "modvoxel:music/overworld_day"}
+      ],
+      "defaultSound": "modvoxel:music/menu"
+    },
+    "ambient": {
+      "defaultSubject": "wind",
+      "defaultAction": "loop",
+      "caveExact": "cave",
+      "cave": {"sound": "modvoxel:ambient/cave", "category": "AMBIENT", "volume": 0.3, "pitch": 1.0, "range": 24.0, "looping": true},
+      "underwaterPrefix": "underwater",
+      "underwaterTransitionKeywords": ["enter", "exit"],
+      "underwaterTransition": {"sound": "modvoxel:player/splash", "category": "PLAYER", "volume": 0.6, "pitch": 0.9, "range": 16.0, "looping": false},
+      "underwaterLoop": {"sound": "modvoxel:ambient/underwater", "category": "AMBIENT", "volume": 0.32, "pitch": 1.0, "range": 24.0, "looping": true},
+      "category": "AMBIENT",
+      "volume": 0.32,
+      "pitch": 1.0,
+      "range": 24.0,
+      "loopingByDefault": true,
+      "nonLoopingActionContains": ["addition"],
+      "nonLoopingActionExact": ["enter", "exit"],
+      "soundPrefix": "ambient/"
+    },
+    "weather": {
+      "category": "WEATHER",
+      "pitch": 1.0,
+      "rules": [
+        {"matchAny": ["end_flash"], "sound": "modvoxel:weather/lightning", "volume": 0.9, "range": 48.0, "looping": false},
+        {"matchAny": ["rain"], "sound": "modvoxel:weather/rain", "volume": 0.4, "range": 24.0, "looping": true}
+      ],
+      "default": {"sound": "modvoxel:weather/snow", "volume": 0.32, "range": 24.0, "looping": true}
+    },
+    "event": {
+      "category": "UI",
+      "range": 32.0,
+      "looping": false,
+      "hornKeywords": ["horn"],
+      "horn": {"sound": "modvoxel:event/horn", "volume": 0.8, "pitch": 1.0},
+      "omen": {"sound": "modvoxel:event/omen", "volume": 0.75, "pitchBase": 0.9, "pitchSpan": 0.2, "hashShift": 40, "hashMask": 255, "hashDivisor": 255.0}
+    }
+  },
+  "keywordMapper": {
+    "rules": [
+      {"handler": "player", "matchAny": ["hurt", "death"]},
+      {"handler": "fixed", "matchAny": ["explosion", "explode"], "mapping": {"sound": "modvoxel:combat/explosion", "category": "ENTITY", "volume": 1.0, "pitch": 1.0, "range": 32.0, "looping": false}},
+      {"handler": "fixed", "matchAny": ["thunder", "lightning"], "mapping": {"sound": "modvoxel:weather/thunder", "category": "WEATHER", "volume": 0.9, "pitch": 1.0, "range": 48.0, "looping": false}},
+      {"handler": "fixed", "matchAny": ["rain"], "mapping": {"sound": "modvoxel:weather/rain", "category": "WEATHER", "volume": 0.4, "pitch": 1.0, "range": 24.0, "looping": true}},
+      {"handler": "fixed", "matchAny": ["music", "song"], "mapping": {"sound": "modvoxel:music/menu", "category": "MUSIC", "volume": 0.42, "pitch": 1.0, "range": 64.0, "looping": true}},
+      {"handler": "fixed", "matchAny": ["step"], "mapping": {"sound": "modvoxel:block/stone/step", "category": "BLOCK", "volume": 0.45, "pitch": 1.0, "range": 16.0, "looping": false}},
+      {"handler": "fixed", "matchAny": ["break"], "mapping": {"sound": "modvoxel:block/stone/break", "category": "BLOCK", "volume": 0.85, "pitch": 1.0, "range": 16.0, "looping": false}},
+      {"handler": "fixed", "matchAny": ["place"], "mapping": {"sound": "modvoxel:block/stone/place", "category": "BLOCK", "volume": 0.8, "pitch": 1.0, "range": 16.0, "looping": false}},
+      {"handler": "fixed", "matchAny": ["hit", "attack"], "mapping": {"sound": "modvoxel:combat/hit", "category": "ENTITY", "volume": 0.75, "pitch": 1.0, "range": 16.0, "looping": false}},
+      {"handler": "fixed", "matchAny": ["pickup", "item"], "mapping": {"sound": "modvoxel:player/pickup", "category": "PLAYER", "volume": 0.65, "pitch": 1.0, "range": 16.0, "looping": false}},
+      {"handler": "fixed", "matchAny": ["click", "button"], "mapping": {"sound": "modvoxel:ui/click", "category": "UI", "volume": 0.65, "pitch": 1.0, "range": 16.0, "looping": false}},
+      {"handler": "fixed", "matchAny": ["water", "splash"], "mapping": {"sound": "modvoxel:player/splash", "category": "PLAYER", "volume": 0.65, "pitch": 1.0, "range": 16.0, "looping": false}},
+      {"handler": "fixed", "matchAny": ["wind", "ambient", "loop"], "mapping": {"sound": "modvoxel:ambient/wind", "category": "AMBIENT", "volume": 0.3, "pitch": 1.0, "range": 24.0, "looping": true}}
+    ],
+    "defaultMapping": {"sound": "modvoxel:ambient/cave", "category": "AMBIENT", "volume": 0.3, "pitch": 1.0, "range": 24.0, "looping": false}
+  },
+  "gameplay": {
+    "material": {
+      "range": 16.0,
+      "pitchVariationSpread": 0.12,
+      "triggers": {
+        "break": {"action": "break", "volume": 0.9, "pitch": 1.0, "priority": 2, "maxConcurrent": 2},
+        "place": {"action": "place", "volume": 0.82, "pitch": 1.0, "priority": 2, "maxConcurrent": 2},
+        "hit": {"action": "hit", "volume": 0.55, "pitch": 1.0, "priority": 1, "maxConcurrent": 2},
+        "stepWalk": {"action": "step", "volume": 0.38, "pitch": 1.0, "priority": 0, "maxConcurrent": 3},
+        "stepSprint": {"action": "step", "volume": 0.52, "pitch": 1.08, "priority": 0, "maxConcurrent": 3},
+        "stepSneak": {"action": "step", "volume": 0.22, "pitch": 0.94, "priority": 0, "maxConcurrent": 3},
+        "fall": {"action": "fall", "volume": 0.8, "pitch": 1.0, "priority": 2, "maxConcurrent": 2},
+        "land": {"action": "land", "volume": 0.85, "pitch": 1.0, "priority": 2, "maxConcurrent": 2},
+        "blockUse": {"interactiveAction": "use", "nonInteractiveAction": "hit", "volume": 0.55, "pitch": 1.05, "priority": 1, "maxConcurrent": 2},
+        "open": {"action": "open", "volume": 0.65, "pitch": 1.0, "priority": 2, "maxConcurrent": 2},
+        "close": {"action": "close", "volume": 0.65, "pitch": 1.0, "priority": 2, "maxConcurrent": 2}
+      }
+    },
+    "entitySound": {"priority": 1, "maxConcurrent": 2},
+    "playEvent": {"loopingPriority": 1, "loopingMaxConcurrent": 1, "nonLoopingPriority": 1, "nonLoopingMaxConcurrent": 4},
+    "directCues": {
+      "pickup": {"sound": "modvoxel:player/pickup", "category": "PLAYER", "volume": 0.7, "pitch": 1.0, "range": 8.0, "priority": 3, "maxConcurrent": 2, "seed": 0},
+      "eat": {"sound": "modvoxel:player/eat", "category": "PLAYER", "volume": 0.68, "pitch": 1.0, "range": 8.0, "priority": 2, "maxConcurrent": 1, "seed": 0},
+      "drink": {"sound": "modvoxel:player/drink", "category": "PLAYER", "volume": 0.68, "pitch": 1.0, "range": 8.0, "priority": 2, "maxConcurrent": 1, "seed": 0},
+      "death": {"sound": "modvoxel:player/death", "category": "PLAYER", "volume": 0.95, "pitch": 1.0, "range": 16.0, "priority": 8, "maxConcurrent": 1, "seed": 0}
+    },
+    "itemUse": {
+      "emptyStack": {"sound": "modvoxel:ui/click", "category": "PLAYER", "volume": 0.45, "pitch": 1.0, "range": 8.0, "priority": 1, "maxConcurrent": 2, "seed": 0},
+      "drinkKeywords": ["milk", "honey", "potion", "bottle", "stew"],
+      "armorKeywords": ["armor", "shield"],
+      "equip": {"sound": "modvoxel:item/equip", "category": "PLAYER", "volume": 0.65, "pitch": 1.0, "range": 16.0, "priority": 2, "maxConcurrent": 2, "seed": 0},
+      "bucketKeyword": "bucket",
+      "bucketFuel": {"sound": "modvoxel:item/bucket_lava", "category": "PLAYER", "volume": 0.7, "pitch": 1.0, "range": 16.0, "priority": 2, "maxConcurrent": 2, "seed": 0},
+      "bucketFill": {"sound": "modvoxel:item/bucket_fill", "category": "PLAYER", "volume": 0.7, "pitch": 1.0, "range": 16.0, "priority": 2, "maxConcurrent": 2, "seed": 0},
+      "fallback": {"sound": "modvoxel:ui/click", "category": "PLAYER", "volume": 0.45, "pitch": 1.0, "range": 8.0, "priority": 1, "maxConcurrent": 2, "seed": 0}
+    },
+    "hurt": {
+      "sound": "modvoxel:player/hurt",
+      "category": "PLAYER",
+      "baseVolume": 0.65,
+      "amountFactor": 0.02,
+      "minVolume": 0.5,
+      "maxVolume": 1.0,
+      "pitch": 1.0,
+      "range": 12.0,
+      "priority": 6,
+      "maxConcurrent": 1,
+      "seed": 0
+    },
+    "explosion": {
+      "sound": "modvoxel:combat/explosion",
+      "category": "ENTITY",
+      "minPower": 0.1,
+      "maxPower": 8.0,
+      "volume": 1.0,
+      "pitch": 1.0,
+      "baseRange": 24.0,
+      "rangePerPower": 4.0,
+      "priority": 9,
+      "maxConcurrent": 2,
+      "seed": 0
+    },
+    "fluidEnter": {
+      "lava": {
+        "material": "LAVA",
+        "action": "place",
+        "category": "BLOCK",
+        "volume": 0.85,
+        "pitch": 0.65,
+        "range": 16.0,
+        "priority": 3,
+        "maxConcurrent": 2,
+        "seed": 0
+      },
+      "other": {"sound": "modvoxel:player/splash", "category": "PLAYER", "volume": 0.8, "pitch": 1.0, "range": 12.0, "priority": 3, "maxConcurrent": 2, "seed": 0}
+    },
+    "uiPlayback": {
+      "HOVER": {"sound": "modvoxel:ui/hover", "category": "UI", "volume": 0.45, "pitch": 1.0, "range": 16.0, "priority": 0, "maxConcurrent": 4, "seed": 0},
+      "PRESS": {"sound": "modvoxel:ui/click", "category": "UI", "volume": 0.72, "pitch": 1.0, "range": 16.0, "priority": 0, "maxConcurrent": 4, "seed": 0},
+      "NAVIGATE": {"sound": "modvoxel:ui/navigate", "category": "UI", "volume": 0.58, "pitch": 1.0, "range": 16.0, "priority": 0, "maxConcurrent": 4, "seed": 0},
+      "OPEN": {"sound": "modvoxel:ui/open", "category": "UI", "volume": 0.62, "pitch": 1.0, "range": 16.0, "priority": 0, "maxConcurrent": 4, "seed": 0},
+      "CLOSE": {"sound": "modvoxel:ui/close", "category": "UI", "volume": 0.62, "pitch": 1.0, "range": 16.0, "priority": 0, "maxConcurrent": 4, "seed": 0},
+      "ERROR": {"sound": "modvoxel:ui/error", "category": "UI", "volume": 0.68, "pitch": 1.0, "range": 16.0, "priority": 0, "maxConcurrent": 4, "seed": 0},
+      "CONFIRM": {"sound": "modvoxel:ui/confirm", "category": "UI", "volume": 0.72, "pitch": 1.0, "range": 16.0, "priority": 0, "maxConcurrent": 4, "seed": 0},
+      "TAB": {"sound": "modvoxel:ui/tab", "category": "UI", "volume": 0.6, "pitch": 1.0, "range": 16.0, "priority": 0, "maxConcurrent": 4, "seed": 0},
+      "SCROLL": {"sound": "modvoxel:ui/scroll", "category": "UI", "volume": 0.5, "pitch": 1.0, "range": 16.0, "priority": 0, "maxConcurrent": 4, "seed": 0}
+    }
+  }
+}

@@ -1,0 +1,380 @@
+{
+  "dyeColors": [
+    {"token": "light_blue", "color": "#4FB4E8"},
+    {"token": "light_gray", "color": "#A9B0B8"},
+    {"token": "silver", "color": "#A9B0B8"},
+    {"token": "white", "color": "#E9ECEF"},
+    {"token": "orange", "color": "#F08A24"},
+    {"token": "magenta", "color": "#C74BD6"},
+    {"token": "yellow", "color": "#F2D43C"},
+    {"token": "lime", "color": "#7CCB3E"},
+    {"token": "pink", "color": "#F29BB6"},
+    {"token": "gray", "color": "#6E737B"},
+    {"token": "grey", "color": "#6E737B"},
+    {"token": "cyan", "color": "#2FB9C9"},
+    {"token": "purple", "color": "#8B4BC9"},
+    {"token": "blue", "color": "#3A5BD0"},
+    {"token": "brown", "color": "#8B5A32"},
+    {"token": "green", "color": "#4C9A3F"},
+    {"token": "red", "color": "#C93B3B"},
+    {"token": "black", "color": "#2A2A2E"}
+  ],
+  "woodColors": [
+    {"token": "dark_oak", "color": "#4A3320"},
+    {"token": "spruce", "color": "#6B4F32"},
+    {"token": "birch", "color": "#D7C9A3"},
+    {"token": "jungle", "color": "#9A7A4A"},
+    {"token": "acacia", "color": "#B56A3A"},
+    {"token": "mangrove", "color": "#7A463A"},
+    {"token": "cherry", "color": "#C98A8E"},
+    {"token": "pale_oak", "color": "#B8B0A0"},
+    {"token": "poplar", "color": "#9CA85A"},
+    {"token": "crimson", "color": "#7A3B55"},
+    {"token": "warped", "color": "#3A8C84"},
+    {"token": "bamboo", "color": "#B6C46A"},
+    {"token": "timber", "color": "#8A6A40"},
+    {"token": "oak", "color": "#9C7A4B"}
+  ],
+  "woodDefaults": {
+    "log": "#8A6A40",
+    "planks": "#9C7A4B"
+  },
+  "leafPalettes": {
+    "rules": [
+      {"token": "cherry", "colors": ["#D98FA4", "#A95D76", "#F3BDC9"]},
+      {"token": "pale_oak", "colors": ["#8C9A80", "#5E6C56", "#B8C2A6"]},
+      {"token": "birch", "colors": ["#6B9C49", "#477233", "#9AC868"]},
+      {"token": "spruce", "colors": ["#3F6B45", "#274A31", "#5C8C5E"]},
+      {"token": "acacia", "colors": ["#6E8F3D", "#4A662A", "#98B45A"]},
+      {"token": "crimson", "colors": ["#8A3B5A", "#5F2239", "#B85C7E"]},
+      {"token": "warped", "colors": ["#3C8C84", "#28605B", "#62B8AD"]},
+      {"token": "poplar", "colors": ["#7BA34A", "#567A32", "#A8C86A"]},
+      {"token": "dark_oak", "colors": ["#3A5F2E", "#24401F", "#5A8A42"]},
+      {"token": "jungle", "colors": ["#4C8F35", "#326A24", "#78B852"]}
+    ],
+    "default": ["#4C8A3A", "#326A28", "#78B852"]
+  },
+  "copper": {
+    "oxidizedTokens": ["oxidized", "oxidised"],
+    "oxidizedColor": "#4E9C82",
+    "weatheredToken": "weathered",
+    "weatheredColor": "#6E9C7E",
+    "exposedToken": "exposed",
+    "exposedColor": "#A9704F",
+    "defaultColor": "#C57A45",
+    "waxedToken": "waxed",
+    "waxColor": "#FFF0D0",
+    "waxAmount": 0.16
+  },
+  "coral": {
+    "rules": [
+      {"token": "brain", "color": "#D86AB8"},
+      {"token": "bubble", "color": "#A86AE8"},
+      {"token": "fire", "color": "#E85A5A"},
+      {"token": "horn", "color": "#E8B84A"},
+      {"token": "tube", "color": "#4AB8D8"}
+    ],
+    "defaultColor": "#E88A6A",
+    "deadToken": "dead",
+    "deadBlendColor": "#6A6E68",
+    "deadBlendAmount": 0.68
+  },
+  "flowers": {
+    "rules": [
+      {"when": {"pathContains": "wither_rose"}, "color": "#4A4450"},
+      {"when": {"pathContains": "cactus_flower"}, "color": "#F28AB0"},
+      {"when": {"pathContains": "chorus_flower"}, "color": "#B88AE8"},
+      {"when": {"pathContains": "closed_eyeblossom"}, "color": "#B8B0C8"},
+      {"when": {"pathContains": "open_eyeblossom"}, "color": "#E8E2F2"},
+      {"when": {"pathContains": "wildflower"}, "color": "#F29BB6"},
+      {"when": {"pathContains": "golden_dandelion"}, "color": "#FFD84A"},
+      {"when": {"pathContains": "torchflower"}, "color": "#FF8A3A"},
+      {"when": {"any": [
+        {"pathContains": "poppy"},
+        {"pathContains": "rose"},
+        {"all": [
+          {"pathContains": "tulip"},
+          {"not": {"pathContains": "white"}},
+          {"not": {"pathContains": "orange"}},
+          {"not": {"pathContains": "pink"}}
+        ]}
+      ]}, "color": "#D83B3B"},
+      {"when": {"pathContainsAny": ["dandelion", "sunflower"]}, "color": "#F2D43C"},
+      {"when": {"pathContains": "azure"}, "color": "#E8F2FF"},
+      {"when": {"pathContains": "blue_orchid"}, "color": "#5AB8E8"},
+      {"when": {"pathContains": "cornflower"}, "color": "#3A6AD8"},
+      {"when": {"pathContains": "orchid"}, "color": "#4A8AE8"},
+      {"when": {"pathContains": "blue"}, "color": "#4A8AE8"},
+      {"when": {"pathContainsAny": ["allium", "lilac", "purple"]}, "color": "#A86AE8"},
+      {"when": {"pathContainsAny": ["peony", "pink", "petals"]}, "color": "#F29BB6"},
+      {"when": {"all": [{"pathContains": "tulip"}, {"pathContains": "orange"}]}, "color": "#F29A3A"},
+      {"when": {"all": [{"pathContains": "tulip"}, {"pathContains": "white"}]}, "color": "#F2EEE2"},
+      {"when": {"all": [{"pathContains": "tulip"}, {"pathContains": "pink"}]}, "color": "#F29BB6"},
+      {"when": {"pathContains": "lily"}, "color": "#F2EEE2"},
+      {"when": {"pathContains": "spore"}, "color": "#F28AB8"}
+    ],
+    "defaultColor": "#F2C94C"
+  },
+  "toolMaterials": {
+    "rules": [
+      {"when": {"pathContainsAny": ["wooden", "wood"]}, "color": "#9C7A4B"},
+      {"when": {"pathContains": "stone"}, "color": "#8A8F96"},
+      {"when": {"pathContains": "iron"}, "color": "#D7DCE2"},
+      {"when": {"pathContainsAny": ["golden", "gold"]}, "color": "#F2C94C"},
+      {"when": {"pathContains": "diamond"}, "color": "#4FE3E0"},
+      {"when": {"pathContains": "copper"}, "color": "#D07A4A"},
+      {"when": {"pathContains": "netherite"}, "color": "#4A3F4F"},
+      {"when": {"pathContainsAny": ["chainmail", "chain"]}, "color": "#A9B0B8"},
+      {"when": {"pathContains": "leather"}, "color": "#A56A3E"},
+      {"when": {"pathContains": "emerald"}, "color": "#35C46A"},
+      {"when": {"pathContains": "lapis_"}, "color": "#2C4FA8"},
+      {"when": {"pathContains": "redstone"}, "color": "#C93B3B"},
+      {"when": {"pathContains": "quartz"}, "color": "#ECE7DD"},
+      {"when": {"pathContains": "amethyst"}, "color": "#9A6BE0"}
+    ],
+    "fallbackColor": "#C8CED6"
+  },
+  "oreColors": {
+    "rules": [
+      {"token": "diamond", "color": "#4FE3E0"},
+      {"token": "emerald", "color": "#35C46A"},
+      {"token": "gold", "color": "#F2C94C"},
+      {"token": "iron", "color": "#D8C8B0"},
+      {"token": "copper", "color": "#D07A4A"},
+      {"token": "redstone", "color": "#C93B3B"},
+      {"token": "lapis_", "color": "#2C4FA8"},
+      {"token": "coal", "color": "#242428"},
+      {"token": "quartz", "color": "#ECE7DD"},
+      {"token": "amethyst", "color": "#9A6BE0"},
+      {"token": "sulfur", "color": "#E6D32E"},
+      {"token": "netherite", "color": "#4A3F4F"}
+    ],
+    "defaultColor": "#C8B8A0"
+  },
+  "eggColors": {
+    "rules": [
+      {"when": {"pathEquals": "blue_egg"}, "action": "fixed", "color": "#5AA8D8"},
+      {"when": {"pathEquals": "brown_egg"}, "action": "fixed", "color": "#9A6A3A"},
+      {"when": {"pathEquals": "egg"}, "action": "fixed", "color": "#F2EEE2"},
+      {"when": {"pathContains": "dragon"}, "action": "fixed", "color": "#3A2A4A"},
+      {"when": {"pathContains": "turtle"}, "action": "fixed", "color": "#4E9A6A"},
+      {"when": {"pathContains": "sniffer"}, "action": "fixed", "color": "#D86A4A"},
+      {"when": {"pathContains": "frost"}, "action": "fixed", "color": "#8AD8E8"},
+      {"when": {"pathContains": "drift"}, "action": "fixed", "color": "#B8C8D8"},
+      {"when": {"pathContains": "sulfur"}, "action": "fixed", "color": "#E6D32E"},
+      {"when": {"pathContains": "copper"}, "action": "fixed", "color": "#D07A4A"},
+      {"when": {"pathContains": "iron"}, "action": "fixed", "color": "#C8CED6"},
+      {"when": {"pathContains": "diamond"}, "action": "fixed", "color": "#4FE3E0"},
+      {"when": {"pathContains": "spawn"}, "action": "spawn_hue"}
+    ],
+    "spawnHue": {"multiplier": 2246822507, "saturation": 0.62, "lightness": 0.56},
+    "defaultColor": "#D8C8A0"
+  },
+  "disc": {
+    "multiplier": 2654435769,
+    "saturation": 0.68,
+    "lightness": 0.56
+  },
+  "grassTints": {
+    "grass": "#5E9C3B",
+    "mycelium": "#8B7A86",
+    "podzol": "#9A6A3A",
+    "dirt": "#7B5639"
+  },
+  "bookshelfBooks": ["#A83A3A", "#3A6AA8", "#3A8A4A", "#D8B04A", "#7A4A9A", "#C86A3A"],
+  "dustColors": {
+    "rules": [
+      {"when": {"pathContains": "redstone"}, "color": "#D83B32"},
+      {"when": {"pathContains": "gunpowder"}, "color": "#5A5E66"},
+      {"when": {"pathContains": "sugar"}, "color": "#F8F4EA"},
+      {"when": {"pathContains": "bone_meal"}, "color": "#C8BEAE"},
+      {"when": {"pathContains": "glowstone"}, "color": "#F2D46A"},
+      {"when": {"pathContains": "blaze"}, "color": "#F29A2E"},
+      {"when": {"pathContains": "magma"}, "color": "#E86A2E"},
+      {"when": {"pathContainsAny": ["glow_ink", "glow_squid"]}, "color": "#4AD6C8"},
+      {"when": {"pathContains": "ink"}, "color": "#22242A"}
+    ],
+    "fallbackColor": "#B8A090"
+  },
+  "bucketContents": {
+    "rules": [
+      {"when": {"pathContains": "water"}, "color": "#3A9AD8"},
+      {"when": {"pathContains": "lava"}, "color": "#F27A2E"},
+      {"when": {"pathContains": "milk"}, "color": "#F2F2F2"},
+      {"when": {"pathContains": "powder_snow"}, "color": "#D8F2FF"},
+      {"when": {"pathContains": "sulfur"}, "color": "#E6D32E"},
+      {"when": {"pathContains": "pufferfish"}, "color": "#E8C84A"},
+      {"when": {"pathContains": "tropical"}, "color": "#4AB8D8"},
+      {"when": {"pathContains": "salmon"}, "color": "#E87A6A"},
+      {"when": {"pathContains": "cod"}, "color": "#9AA8B0"},
+      {"when": {"pathContains": "fish"}, "color": "#E88A6A"},
+      {"when": {"pathContains": "axolotl"}, "color": "#F29BB6"},
+      {"when": {"pathContains": "tadpole"}, "color": "#8A9A5A"}
+    ],
+    "emptyColor": "#3A3E46"
+  },
+  "bottleLiquids": {
+    "rules": [
+      {"when": {"pathContains": "ominous"}, "color": "#3A5A4A"},
+      {"when": {"pathContains": "water"}, "color": "#3A9AD8"},
+      {"when": {"pathContains": "heal"}, "color": "#E85A7A"},
+      {"when": {"pathContains": "poison"}, "color": "#6EBA3A"},
+      {"when": {"pathContains": "regen"}, "color": "#F29BB6"},
+      {"when": {"pathContains": "swift"}, "color": "#5AD8E8"},
+      {"when": {"pathContains": "strength"}, "color": "#C93B3B"},
+      {"when": {"pathContains": "night"}, "color": "#3A3A8A"},
+      {"when": {"pathContains": "fire"}, "color": "#F27A2E"},
+      {"when": {"pathContains": "honey"}, "color": "#F2B83A"},
+      {"when": {"pathContainsAny": ["experience", "enchant"]}, "color": "#8AE84A"},
+      {"when": {"pathContains": "dragon"}, "color": "#D85AE8"}
+    ],
+    "emptyPath": "glass_bottle",
+    "fallbackColor": "#B85AE8"
+  },
+  "ingotOverrides": {
+    "rules": [
+      {"when": {"pathContains": "netherite"}, "color": "#4A3F4F"},
+      {"when": {"pathContains": "nether_brick"}, "color": "#5A2A32"},
+      {"when": {"pathContains": "resin_brick"}, "color": "#D87A3A"},
+      {"when": {"all": [{"pathContains": "mud"}, {"pathContains": "brick"}]}, "color": "#9A7A5A"},
+      {"when": {"pathContains": "brick"}, "color": "#A85A45"}
+    ]
+  },
+  "rawOreColors": {
+    "rules": [
+      {"when": {"pathContains": "copper"}, "color": "#D07A4A"},
+      {"when": {"pathContains": "gold"}, "color": "#E8B84A"}
+    ],
+    "defaultColor": "#B8A090"
+  },
+  "classification": {
+    "log": {"any": [
+      {"pathContainsAny": ["log", "wood", "hyphae"]},
+      {"all": [{"pathContains": "stem"}, {"not": {"pathContains": "system"}}]}
+    ]},
+    "leaves": {"pathContainsAny": ["leaves", "leaf", "foliage"]},
+    "wool": {"pathContainsAny": ["wool", "carpet"]},
+    "mineral": {"any": [
+      {"pathContainsAny": [
+        "diamond_block", "emerald_block", "gold_block", "iron_block", "lapis_block",
+        "redstone_block", "coal_block", "netherite_block", "quartz_block",
+        "amethyst_block", "sulfur_block", "steel_block"
+      ]},
+      {"all": [
+        {"pathContains": "copper_block"},
+        {"not": {"pathContains": "grate"}},
+        {"not": {"pathContains": "bulb"}}
+      ]}
+    ]},
+    "colorable": {"any": [
+      {"tokens": ["wool", "carpet", "concrete", "terracotta", "candle", "banner", "bed"]},
+      {"pathContainsAny": [
+        "stained_glass", "shulker_box", "concrete_powder", "wool_slab",
+        "wool_stairs", "concrete_slab", "concrete_stairs"
+      ]}
+    ]}
+  },
+  "blockBase": {
+    "rules": [
+      {"when": {"isLogPath": true}, "action": "wood", "fallbackKey": "log"},
+      {"when": {"any": [
+        {"pathContains": "planks"},
+        {"pathContains": "mosaic"},
+        {"pathContains": "shelf"}
+      ]}, "action": "wood", "fallbackKey": "planks"},
+      {"when": {"isLeavesPath": true}, "action": "leaf_primary"},
+      {"when": {"dyePresent": true}, "action": "dye"},
+      {"when": {"pathContains": "copper"}, "action": "copper"},
+      {"when": {"all": [
+        {"pathContains": "command_block"},
+        {"pathContains": "chain_command"}
+      ]}, "action": "fixed", "color": "#4A9A6A"},
+      {"when": {"all": [
+        {"pathContains": "command_block"},
+        {"pathContains": "repeating"}
+      ]}, "action": "fixed", "color": "#9A6A9A"},
+      {"when": {"pathContains": "command_block"}, "action": "fixed", "color": "#D89A5A"},
+      {"when": {"pathContains": "pale_moss"}, "action": "fixed", "color": "#9AA88A"},
+      {"when": {"all": [
+        {"pathContains": "red"},
+        {"pathContains": "mushroom_block"}
+      ]}, "action": "fixed", "color": "#C94A3A"},
+      {"when": {"pathContains": "mushroom_block"}, "action": "fixed", "color": "#9A6A4A"},
+      {"when": {"pathEquals": "mushroom_stem"}, "action": "fixed", "color": "#D8CCB8"},
+      {"when": {"pathContains": "nether_wart_block"}, "action": "fixed", "color": "#7A1E2A"},
+      {"when": {"pathContains": "warped_wart_block"}, "action": "fixed", "color": "#1E8A8A"},
+      {"when": {"pathContains": "dried_kelp_block"}, "action": "fixed", "color": "#3A5A3A"},
+      {"when": {"pathContains": "trial_spawner"}, "action": "fixed", "color": "#4A8A9A"},
+      {"when": {"pathEquals": "note_block"}, "action": "fixed", "color": "#8A5A3A"},
+      {"when": {"pathContains": "jukebox"}, "action": "fixed", "color": "#6A4A2A"},
+      {"when": {"pathContains": "coral"}, "action": "coral"},
+      {"when": {"pathContains": "red_sandstone"}, "action": "fixed", "color": "#C9784F"},
+      {"when": {"pathContains": "red_sand"}, "action": "fixed", "color": "#C26B42"},
+      {"when": {"pathContains": "redstone"}, "action": "fixed", "color": "#B3261E"},
+      {"when": {"pathContains": "blackstone"}, "action": "fixed", "color": "#3A343E"},
+      {"when": {"pathContains": "blue_ice"}, "action": "fixed", "color": "#3F84D6"},
+      {"when": {"pathContains": "packed_ice"}, "action": "fixed", "color": "#7FC8E8"},
+      {"when": {"pathContains": "frosted_ice"}, "action": "fixed", "color": "#C5E6F4"},
+      {"when": {"pathContains": "brittle_ice"}, "action": "fixed", "color": "#9AD4EE"},
+      {"when": {"pathContains": "ice"}, "action": "fixed", "color": "#8FCBE8"},
+      {"when": {"pathContains": "snow"}, "action": "fixed", "color": "#EEF5FA"},
+      {"when": {"pathContains": "calcite"}, "action": "fixed", "color": "#E6E0D0"},
+      {"when": {"pathContains": "tuff"}, "action": "fixed", "color": "#6E6F66"},
+      {"when": {"pathContains": "deepslate"}, "action": "fixed", "color": "#4A4D55"},
+      {"when": {"pathContains": "basalt"}, "action": "fixed", "color": "#4B4B52"},
+      {"when": {"pathContains": "granite"}, "action": "fixed", "color": "#A7766A"},
+      {"when": {"pathContains": "diorite"}, "action": "fixed", "color": "#D6D6D2"},
+      {"when": {"pathContains": "andesite"}, "action": "fixed", "color": "#9A9C9F"},
+      {"when": {"pathContainsAny": ["cobblestone", "cobbled"]}, "action": "fixed", "color": "#7D8289"},
+      {"when": {"pathContains": "sandstone"}, "action": "fixed", "color": "#D8C78A"},
+      {"when": {"pathContains": "sand"}, "action": "fixed", "color": "#D9C98A"},
+      {"when": {"pathContains": "gravel"}, "action": "fixed", "color": "#7F8285"},
+      {"when": {"pathContains": "clay"}, "action": "fixed", "color": "#9CA4B0"},
+      {"when": {"pathContains": "mud"}, "action": "fixed", "color": "#4B3B35"},
+      {"when": {"any": [
+        {"pathContains": "dirt"},
+        {"pathContains": "farmland"},
+        {"pathEquals": "dirt_path"},
+        {"pathContains": "rooted"}
+      ]}, "action": "fixed", "color": "#7B5639"},
+      {"when": {"any": [
+        {"pathContains": "grass"},
+        {"all": [{"pathContains": "moss"}, {"not": {"pathContains": "mossy_"}}]}
+      ]}, "action": "fixed", "color": "#5E9C3B"},
+      {"when": {"pathContains": "soulshale"}, "action": "fixed", "color": "#3D3448"},
+      {"when": {"pathContains": "obsidian"}, "action": "fixed", "color": "#221C2E"},
+      {"when": {"pathContains": "purpur"}, "action": "fixed", "color": "#A87CA8"},
+      {"when": {"pathContains": "prismarine"}, "action": "fixed", "color": "#5FA89A"},
+      {"when": {"pathContains": "amethyst"}, "action": "fixed", "color": "#9A6BE0"},
+      {"when": {"pathContains": "sulfur"}, "action": "fixed", "color": "#E6D32E"},
+      {"when": {"pathContains": "quartz"}, "action": "fixed", "color": "#ECE7DD"},
+      {"when": {"pathContains": "netherite"}, "action": "fixed", "color": "#4A3F4F"},
+      {"when": {"pathContains": "diamond"}, "action": "fixed", "color": "#4FE3E0"},
+      {"when": {"pathContains": "emerald"}, "action": "fixed", "color": "#35C46A"},
+      {"when": {"pathContains": "lapis_"}, "action": "fixed", "color": "#2C4FA8"},
+      {"when": {"pathContains": "gold"}, "action": "fixed", "color": "#F2C94C"},
+      {"when": {"pathContains": "iron"}, "action": "fixed", "color": "#D7DCE2"},
+      {"when": {"pathContains": "coal"}, "action": "fixed", "color": "#2A2A2E"},
+      {"when": {"pathContains": "pumpkin"}, "action": "fixed", "color": "#D97824"},
+      {"when": {"pathContains": "melon"}, "action": "fixed", "color": "#7BA33A"},
+      {"when": {"pathContains": "cactus"}, "action": "fixed", "color": "#3F7D3A"},
+      {"when": {"pathContains": "stripped_bamboo"}, "action": "fixed", "color": "#D4C888"},
+      {"when": {"pathContains": "bamboo"}, "action": "fixed", "color": "#B6C46A"},
+      {"when": {"pathContains": "hay"}, "action": "fixed", "color": "#D9B23C"},
+      {"when": {"pathContains": "honey"}, "action": "fixed", "color": "#E8A93C"},
+      {"when": {"pathContains": "sponge"}, "action": "fixed", "color": "#C9C45A"},
+      {"when": {"pathContains": "sea_lantern"}, "action": "fixed", "color": "#9ADBD3"},
+      {"when": {"pathContains": "glowstone"}, "action": "fixed", "color": "#F2C96A"},
+      {"when": {"pathContains": "sculk"}, "action": "fixed", "color": "#1B4A4E"},
+      {"when": {"pathContains": "spawner"}, "action": "fixed", "color": "#2E3640"},
+      {"when": {"pathContains": "beacon"}, "action": "fixed", "color": "#58D8E0"},
+      {"when": {"pathContains": "conduit"}, "action": "fixed", "color": "#4AD6D0"},
+      {"when": {"pathContains": "stone_brick"}, "action": "fixed", "color": "#8A8F96"},
+      {"when": {"pathContains": "brick"}, "action": "fixed", "color": "#9A5A48"},
+      {"when": {"pathContainsAny": ["stone", "rock", "cobble"]}, "action": "fixed", "color": "#8A8F96"},
+      {"when": {"pathContainsAny": ["wood", "log", "timber"]}, "action": "wood", "fallbackKey": "log"},
+      {"when": {"pathContainsAny": ["leaves", "leaf"]}, "action": "leaf_primary"},
+      {"action": "fallback"}
+    ]
+  }
+}

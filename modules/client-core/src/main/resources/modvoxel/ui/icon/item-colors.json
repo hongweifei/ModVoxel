@@ -1,0 +1,22 @@
+{
+  "palettes": {
+    "ItemMaterials.drawGemItem": {
+      "lazuli": "#6A8AE0",
+      "prismarineCrystal": "#2E8A80",
+      "echo": "#2A6A78",
+      "eye": "#2F8A6A",
+      "eye2": "#1E3A34",
+      "eye3": "#9AE85A",
+      "eye4": "#14201C",
+      "eye5": "#5AB84A",
+      "ender": "#2F5A5A",
+      "ender2": "#6AD0C8",
+      "star": "#FFF2B8",
+      "star2": "#E8C86A",
+      "heartOfTheSea": "#4AC8D8",
+      "charcoal": "#3A3634",
+      "charcoal2": "#8A8A92",
+      "charcoal3": "#5A5A62"
+    }
+  }
+}

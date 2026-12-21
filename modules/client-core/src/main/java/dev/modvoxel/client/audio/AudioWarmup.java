@@ -21,10 +21,13 @@ final class AudioWarmup {
     private final LongSupplier delayMillis;
     private final IntSupplier maxEntries;
     private final LongSupplier maxBytes;
+    private volatile int priority;
+    private final Runnable onPrewarmed;
     private volatile Thread thread;
 
     AudioWarmup(SoundBank bank, AudioMixer mixer, AtomicBoolean running, AtomicBoolean closed,
-            AtomicLong prewarmedCount, LongSupplier delayMillis, IntSupplier maxEntries, LongSupplier maxBytes) {
+            AtomicLong prewarmedCount, LongSupplier delayMillis, IntSupplier maxEntries, LongSupplier maxBytes,
+            int priority, Runnable onPrewarmed) {
         this.bank = bank;
         this.mixer = mixer;
         this.running = running;
@@ -33,12 +36,14 @@ final class AudioWarmup {
         this.delayMillis = delayMillis;
         this.maxEntries = maxEntries;
         this.maxBytes = maxBytes;
+        this.priority = priority;
+        this.onPrewarmed = onPrewarmed;
     }
 
     void start() {
         Thread worker = new Thread(this::warmupLoop, "ModVoxel-AudioWarmup");
         worker.setDaemon(true);
-        worker.setPriority(Thread.MIN_PRIORITY + 1);
+        worker.setPriority(priority);
         thread = worker;
         worker.start();
     }
@@ -78,6 +83,7 @@ final class AudioWarmup {
             if (bank.generatedCount() != before) {
                 generated++;
                 prewarmedCount.incrementAndGet();
+                onPrewarmed.run();
             }
             // 产量在物品之间，因此预热仅占一个核心的一小部分（适合移动设备）。
             try {
@@ -92,6 +98,14 @@ final class AudioWarmup {
         Thread worker = thread;
         if (worker != null) {
             worker.interrupt();
+        }
+    }
+
+    void setPriority(int newPriority) {
+        priority = newPriority;
+        Thread worker = thread;
+        if (worker != null) {
+            worker.setPriority(newPriority);
         }
     }
 

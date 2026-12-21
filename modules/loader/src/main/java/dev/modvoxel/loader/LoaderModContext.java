@@ -4,6 +4,7 @@ import dev.modvoxel.api.event.EventBus;
 import dev.modvoxel.api.log.ModLog;
 import dev.modvoxel.api.mod.ModContext;
 import dev.modvoxel.api.registry.RegistryAccess;
+import dev.modvoxel.api.resource.ResourceManager;
 import dev.modvoxel.api.sound.SoundRegistry;
 import dev.modvoxel.api.version.SemanticVersion;
 
@@ -16,5 +17,6 @@ record LoaderModContext(
         RegistryAccess registries,
         EventBus events,
         ModLog logger,
-        SoundRegistry sounds) implements ModContext {
+        SoundRegistry sounds,
+        ResourceManager resources) implements ModContext {
 }

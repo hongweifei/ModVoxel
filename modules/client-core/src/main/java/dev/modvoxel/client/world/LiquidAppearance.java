@@ -13,8 +13,13 @@ import java.util.Locale;
 import java.util.Objects;
 
 /**
- * 任何液体的确定性视觉轮廓方块。配置文件源自已注册的 {@code BlockSettings.liquid()} 状态和方块 id：类水 id 获得凉爽的蓝色水材质，热
- * id（熔岩、岩浆、熔融、余烬、火、地狱）获得发光的橙色/黄色熔岩材质，所有其他液体 id 获得稳定的 HSV 派生的自定义液体调色板。渲染代码中没有硬编码具体的方块 id；未知模组流体自动接收动画程序帧、水下雾/色调和半透明渲染。
+ * 任何液体的确定性视觉轮廓方块。轮廓颜色、透明度、雾和发射来自
+ * {@code modvoxel:world/liquid/{water,lava,custom}.json}，流体元数据投影来自
+ * {@code modvoxel:world/liquid/rules.json}；代码只保留分类、调色算法和结果校验。
+ *
+ * <p>类水 id 获得凉爽的蓝色水材质，热/熔岩类 id 获得发光的橙色/黄色熔岩材质，所有其他液体 id
+ * 获得稳定的 HSV 派生的自定义液体调色板。渲染代码中没有硬编码的具体方块 id；未知模组流体自动
+ * 接收动画程序帧、水下雾/色调和半透明渲染。</p>
  */
 public record LiquidAppearance(
         ResourceLocation id,
@@ -43,10 +48,17 @@ public record LiquidAppearance(
         CUSTOM
     }
 
+    private static final LiquidConfig CONFIG = LiquidConfig.get();
+    private static final LiquidConfig.Water WATER = CONFIG.water();
+    private static final LiquidConfig.Lava LAVA = CONFIG.lava();
+    private static final LiquidConfig.Custom CUSTOM = CONFIG.custom();
+    private static final LiquidConfig.FluidProjection PROJECTION = CONFIG.fluidProjection();
+    private static final LiquidConfig.KindTokens KIND_TOKENS = CONFIG.kindTokens();
+
     /** 类似水的液体使用的共享图集组 ID。 */
-    public static final ResourceLocation WATER_GROUP = ResourceLocation.of("modvoxel", "water");
+    public static final ResourceLocation WATER_GROUP = WATER.groupId();
     /** 热/熔岩类液体使用的共享图集组 ID。 */
-    public static final ResourceLocation LAVA_GROUP = ResourceLocation.of("modvoxel", "lava");
+    public static final ResourceLocation LAVA_GROUP = LAVA.groupId();
 
     public LiquidAppearance {
         Objects.requireNonNull(id, "id");
@@ -80,9 +92,10 @@ public record LiquidAppearance(
     public static LiquidAppearance forBlock(Block block, Fluid fluid, ResourceLocation id) {
         Objects.requireNonNull(block, "block");
         Objects.requireNonNull(id, "id");
-        float emission = block.settings().lightEmission() / 15.0f;
+        float divisor = PROJECTION.lightEmissionDivisor();
+        float emission = block.settings().lightEmission() / divisor;
         if (fluid != null) {
-            emission = Math.max(emission, fluid.settings().lightEmission() / 15.0f);
+            emission = Math.max(emission, fluid.settings().lightEmission() / divisor);
         }
         LiquidAppearance base = create(id, kindOf(id), emission);
         return fluid == null ? base : applyFluid(base, fluid.settings());
@@ -92,7 +105,7 @@ public record LiquidAppearance(
     public static LiquidAppearance forBlockId(ResourceLocation id) {
         Objects.requireNonNull(id, "id");
         Kind kind = kindOf(id);
-        return create(id, kind, kind == Kind.LAVA ? 1.0f : 0.0f);
+        return create(id, kind, kind == Kind.LAVA ? LAVA.emission() : 0.0f);
     }
 
     /** 查找与液体方块 id 关联的流体，或者当未注册流体时查找 null。 */
@@ -124,9 +137,12 @@ public record LiquidAppearance(
 
     /** 流体当前环境日光的雾颜色。 */
     public EnvironmentState.Color fogColor(EnvironmentState environment) {
-        float daylight = environment == null ? 1.0f : Math.max(0.0f, Math.min(1.0f, environment.daylight()));
-        float passiveBrightness = 0.45f + 0.55f * daylight;
-        float emissiveBrightness = 0.78f + 0.22f * daylight;
+        float daylight = environment == null ? PROJECTION.fogDaylightDefault()
+                : Math.max(0.0f, Math.min(1.0f, environment.daylight()));
+        float passiveBrightness = PROJECTION.fogPassiveBase()
+                + PROJECTION.fogPassiveDaylight() * daylight;
+        float emissiveBrightness = PROJECTION.fogEmissiveBase()
+                + PROJECTION.fogEmissiveDaylight() * daylight;
         float glow = clamp01(emission);
         float brightness = passiveBrightness + (emissiveBrightness - passiveBrightness) * glow;
         return new EnvironmentState.Color(
@@ -142,22 +158,25 @@ public record LiquidAppearance(
         if (kindOf(id) != Kind.CUSTOM) {
             return true;
         }
-        return containsToken(path, "liquid") || containsToken(path, "fluid")
-                || containsToken(path, "acid") || containsToken(path, "oil")
-                || containsToken(path, "brew") || containsToken(path, "nectar");
+        for (String token : KIND_TOKENS.liquidLike()) {
+            if (containsToken(path, token)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static Kind kindOf(ResourceLocation id) {
         String path = id.path().toLowerCase(Locale.ROOT);
-        if (containsToken(path, "lava") || containsToken(path, "magma")
-                || containsToken(path, "molten") || containsToken(path, "ember")
-                || containsToken(path, "inferno") || containsToken(path, "pyro")) {
-            return Kind.LAVA;
+        for (String token : KIND_TOKENS.lava()) {
+            if (containsToken(path, token)) {
+                return Kind.LAVA;
+            }
         }
-        if (containsToken(path, "water") || containsToken(path, "river")
-                || containsToken(path, "spring") || containsToken(path, "ocean")
-                || containsToken(path, "sea")) {
-            return Kind.WATER;
+        for (String token : KIND_TOKENS.water()) {
+            if (containsToken(path, token)) {
+                return Kind.WATER;
+            }
         }
         return Kind.CUSTOM;
     }
@@ -176,29 +195,35 @@ public record LiquidAppearance(
         float tintG = ((settings.tint() >>> 8) & 0xFF) / 255.0f;
         float tintB = (settings.tint() & 0xFF) / 255.0f;
         float density = (float) Math.max(0.0, Math.min(1.0, settings.fogDensity()));
-        float scale = 0.35f + 0.35f * density;
-        float fogRed = clamp01((fogR * 0.65f + tintR * 0.35f) * scale);
-        float fogGreen = clamp01((fogG * 0.65f + tintG * 0.35f) * scale);
-        float fogBlue = clamp01((fogB * 0.65f + tintB * 0.35f) * scale);
-        float fogEnd = clamp01(0.42f - 0.40f * density);
-        fogEnd = Math.max(0.12f, Math.min(0.45f, fogEnd));
-        float fogStart = fogEnd * 0.10f;
-        float tintAlpha = Math.max(0.08f, Math.min(0.45f, 0.12f + density * 0.33f));
+        float scale = PROJECTION.densityScaleBase() + PROJECTION.densityScaleFactor() * density;
+        float fogRed = clamp01((fogR * PROJECTION.fogColorWeight()
+                + tintR * PROJECTION.tintWeight()) * scale);
+        float fogGreen = clamp01((fogG * PROJECTION.fogColorWeight()
+                + tintG * PROJECTION.tintWeight()) * scale);
+        float fogBlue = clamp01((fogB * PROJECTION.fogColorWeight()
+                + tintB * PROJECTION.tintWeight()) * scale);
+        float fogEnd = clamp01(PROJECTION.fogEndBase() - PROJECTION.fogEndDensity() * density);
+        fogEnd = Math.max(PROJECTION.fogEndMin(), Math.min(PROJECTION.fogEndMax(), fogEnd));
+        float fogStart = fogEnd * PROJECTION.fogStartFactor();
+        float tintAlpha = Math.max(PROJECTION.tintMin(), Math.min(PROJECTION.tintMax(),
+                PROJECTION.tintBase() + density * PROJECTION.tintDensity()));
         boolean opaque = !settings.translucent()
-                || base.opaque() || settings.lightEmission() >= 15;
-        float alpha = opaque ? 1.0f : Math.min(base.alpha(), 0.62f);
-        int textureAlpha = opaque ? 255 : base.textureAlpha();
-        float emission = Math.max(base.emission(), settings.lightEmission() / 15.0f);
+                || base.opaque() || settings.lightEmission() >= PROJECTION.lightEmissionDivisor();
+        float alpha = opaque ? PROJECTION.opaqueAlpha()
+                : Math.min(base.alpha(), PROJECTION.translucentMaxAlpha());
+        int textureAlpha = opaque ? PROJECTION.opaqueTextureAlpha() : base.textureAlpha();
+        float emission = Math.max(base.emission(),
+                settings.lightEmission() / PROJECTION.lightEmissionDivisor());
         int deepColor = base.deepColor();
         int midColor = base.midColor();
         int lightColor = base.lightColor();
         int glintColor = base.glintColor();
         if (base.kind() == Kind.CUSTOM) {
             int tint = settings.tint();
-            deepColor = scaleColor(tint, 0.42f);
+            deepColor = scaleColor(tint, PROJECTION.customDeepScale());
             midColor = tint;
-            lightColor = lightenColor(tint, 0.58f);
-            glintColor = lightenColor(tint, 0.84f);
+            lightColor = lightenColor(tint, PROJECTION.customLightAmount());
+            glintColor = lightenColor(tint, PROJECTION.customGlintAmount());
         }
         return new LiquidAppearance(
                 base.id(),
@@ -226,39 +251,56 @@ public record LiquidAppearance(
         return switch (kind) {
             case WATER -> new LiquidAppearance(
                     id, kind,
-                    0x2866AC, 0x4C97D6, 0xB2E0F6, 0xDFF4FF,
-                    245, 0.62f, clampedSetting, clampedSetting >= 0.99f,
-                    0.035f, 0.15f, 0.31f,
-                    0.04f, 0.38f, 0.18f, 0.72f, true);
+                    WATER.colors().deep(), WATER.colors().mid(),
+                    WATER.colors().light(), WATER.colors().glint(),
+                    WATER.textureAlpha(), WATER.alpha(),
+                    clampedSetting, clampedSetting >= WATER.opaqueEmissionThreshold(),
+                    WATER.fogColor().red(), WATER.fogColor().green(), WATER.fogColor().blue(),
+                    WATER.fogStartFraction(), WATER.fogEndFraction(),
+                    WATER.tintAlpha(), WATER.ambientScale(), WATER.hideSky());
             case LAVA -> new LiquidAppearance(
                     id, kind,
-                    0xA8240A, 0xEE5A0E, 0xFFD04A, 0xFFF2A0,
-                    255, 1.0f, 1.0f, true,
-                    0.52f, 0.105f, 0.02f,
-                    0.012f, 0.18f, 0.30f, 0.95f, true);
+                    LAVA.colors().deep(), LAVA.colors().mid(),
+                    LAVA.colors().light(), LAVA.colors().glint(),
+                    LAVA.textureAlpha(), LAVA.alpha(), LAVA.emission(), LAVA.opaque(),
+                    LAVA.fogColor().red(), LAVA.fogColor().green(), LAVA.fogColor().blue(),
+                    LAVA.fogStartFraction(), LAVA.fogEndFraction(),
+                    LAVA.tintAlpha(), LAVA.ambientScale(), LAVA.hideSky());
             case CUSTOM -> custom(id, clampedSetting);
         };
     }
 
     private static LiquidAppearance custom(ResourceLocation id, float emission) {
+        LiquidConfig.Custom config = CUSTOM;
         long seed = stableHash(id.toString());
-        float hue = ((seed >>> 11) & 0xFFFF) / 65536.0f * 360.0f;
-        float saturation = 0.56f + ((seed >>> 29) & 0xFF) / 255.0f * 0.24f;
-        int deep = hsv(hue, Math.min(1.0f, saturation + 0.1f), 0.38f);
-        int mid = hsv(hue, saturation, 0.62f);
-        int light = hsv(hue, Math.max(0.2f, saturation - 0.18f), 0.92f);
-        int glint = hsv((hue + 28.0f) % 360.0f, Math.max(0.12f, saturation - 0.35f), 1.0f);
-        boolean glowing = emission >= 0.75f;
-        float alpha = glowing ? 1.0f : 0.60f;
-        int textureAlpha = glowing ? 255 : 246;
-        float fr = ((deep >>> 16) & 0xFF) / 255.0f * 0.62f + 0.02f;
-        float fg = ((deep >>> 8) & 0xFF) / 255.0f * 0.62f + 0.02f;
-        float fb = (deep & 0xFF) / 255.0f * 0.62f + 0.03f;
+        float hue = ((seed >>> config.hueShift()) & config.hueMask())
+                / config.hueDivisor() * config.hueRange();
+        float saturation = config.saturationBase()
+                + ((seed >>> config.saturationShift()) & config.saturationMask())
+                / config.saturationDivisor() * config.saturationRange();
+        int deep = hsvColor(config.deep(), hue, saturation);
+        int mid = hsvColor(config.mid(), hue, saturation);
+        int light = hsvColor(config.light(), hue, saturation);
+        int glint = hsvColor(config.glint(), hue, saturation);
+        boolean glowing = emission >= config.glowThreshold();
+        float alpha = glowing ? config.alphaGlowing() : config.alphaNormal();
+        int textureAlpha = glowing ? config.textureAlphaGlowing() : config.textureAlphaNormal();
+        float fr = ((deep >>> 16) & 0xFF) / 255.0f * config.fogRedScale() + config.fogRedOffset();
+        float fg = ((deep >>> 8) & 0xFF) / 255.0f * config.fogGreenScale() + config.fogGreenOffset();
+        float fb = (deep & 0xFF) / 255.0f * config.fogBlueScale() + config.fogBlueOffset();
         return new LiquidAppearance(
                 id, Kind.CUSTOM, deep, mid, light, glint,
                 textureAlpha, alpha, emission, glowing,
                 fr, fg, fb,
-                0.03f, 0.30f, 0.20f, glowing ? 0.92f : 0.82f, true);
+                config.fogStartFraction(), config.fogEndFraction(), config.tintAlpha(),
+                glowing ? config.ambientScaleGlowing() : config.ambientScaleNormal(),
+                config.hideSky());
+    }
+
+    private static int hsvColor(LiquidConfig.HsvColor spec, float hue, float saturation) {
+        float actualSaturation = Math.max(spec.saturationMin(),
+                Math.min(spec.saturationMax(), saturation + spec.saturationOffset()));
+        return hsv(hue + spec.hueOffset(), actualSaturation, spec.value());
     }
 
     private static long stableHash(String value) {

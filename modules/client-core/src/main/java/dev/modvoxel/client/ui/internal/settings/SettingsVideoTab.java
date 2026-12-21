@@ -6,6 +6,7 @@ import dev.modvoxel.client.ui.UiColumn;
 import dev.modvoxel.client.ui.UiDropdown;
 import dev.modvoxel.client.ui.UiHost;
 import dev.modvoxel.client.ui.UiLabel;
+import dev.modvoxel.client.ui.UiLayoutData;
 import dev.modvoxel.client.ui.UiNode;
 import dev.modvoxel.client.ui.UiSettings;
 import dev.modvoxel.client.ui.UiSlider;
@@ -85,7 +86,7 @@ public final class SettingsVideoTab {
                                 UiTheme.Status.INFO);
                     }
                 });
-        themeDropdown.id("video.theme").width(220.0f);
+        themeDropdown.id("video.theme").width(UiLayoutData.data().settings().controlWidth());
         content.add(SettingsLayout.settingRow(theme, strings.text("settings.video.theme"), "", themeDropdown));
 
         UiCheckbox vsync = SettingsLayout.checkbox(strings, theme, "video.vsync", "settings.video.vsync",
@@ -141,7 +142,7 @@ public final class SettingsVideoTab {
                                 UiTheme.Status.INFO);
                     }
                 });
-        dropdown.id(id).width(220.0f);
+        dropdown.id(id).width(UiLayoutData.data().settings().controlWidth());
         return dropdown;
     }
 
@@ -171,7 +172,7 @@ public final class SettingsVideoTab {
                                 UiTheme.Status.INFO);
                     }
                 });
-        dropdown.id("video.window_mode").width(220.0f);
+        dropdown.id("video.window_mode").width(UiLayoutData.data().settings().controlWidth());
         if (modes.size() <= 1) {
             String reason = windowCapabilities.unavailableReason().isEmpty()
                     ? strings.text("settings.video.fullscreen.reason")
@@ -212,7 +213,7 @@ public final class SettingsVideoTab {
                                 UiTheme.Status.INFO);
                     }
                 });
-        dropdown.id("video.resolution").width(220.0f);
+        dropdown.id("video.resolution").width(UiLayoutData.data().settings().controlWidth());
         if (!windowCapabilities.resolutionSupported()) {
             String reason = windowCapabilities.unavailableReason().isEmpty()
                     ? strings.text("settings.video.resolution.reason") : windowCapabilities.unavailableReason();

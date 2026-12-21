@@ -1,19 +1,25 @@
 package dev.modvoxel.desktop.client;
 
+import dev.modvoxel.api.resource.ResourceException;
 import dev.modvoxel.client.render.SceneShaders;
+import dev.modvoxel.client.render.ShaderResourceLoader;
+import dev.modvoxel.client.resource.ClientResources;
 import dev.modvoxel.render.BackendKind;
 import dev.modvoxel.render.RenderException;
 import dev.modvoxel.render.pipeline.ShaderSource;
 import dev.modvoxel.render.pipeline.ShaderStage;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
-
-/** 为每个后端加载着色器资源；Vulkan 着色器以十六进制形式预编译 SPIR-V。 */
+/**
+ * 按桌面后端加载核心命名空间着色器资源。
+ *
+ * <p>OpenGL 与 OpenGL ES 着色器位于 {@code modvoxel:shaders/gl/*} 与
+ * {@code modvoxel:shaders/gles/*}，Vulkan 着色器位于
+ * {@code modvoxel:shaders/vulkan/*.spv}，统一通过 {@link ClientResources} 读取。缺失或损坏的
+ * 资源立即以 {@link RenderException} 失败。</p>
+ */
 public final class ShaderResources {
 
-    private static final String[] VULKAN_ENTRY_POINTS = {"main"};
+    private static final String VULKAN_ENTRY_POINT = "main";
 
     private ShaderResources() {
     }
@@ -50,7 +56,7 @@ public final class ShaderResources {
         return source(kind, ShaderStage.FRAGMENT, "text.frag");
     }
 
-    /** 解析为桌面后端设置的完整地形/HUD/覆盖着色器。 */
+    /** 解析为桌面后端设置的完整地形、HUD、覆盖与文本着色器。 */
     public static SceneShaders sceneShaders(BackendKind kind) {
         if (kind == BackendKind.OPENGL_ES) {
             return SceneShaders.glesFromClasspath();
@@ -67,33 +73,26 @@ public final class ShaderResources {
     }
 
     private static ShaderSource source(BackendKind kind, ShaderStage stage, String file) {
-        switch (kind) {
-            case OPENGL -> {
-                return new ShaderSource(stage, "main", loadText("shaders/gl/" + file));
-            }
-            case OPENGL_ES -> {
-                return new ShaderSource(stage, "main", loadText("shaders/gles/" + file));
-            }
+        return switch (kind) {
+            case OPENGL -> new ShaderSource(stage, "main", loadText("modvoxel:shaders/gl/" + file));
+            case OPENGL_ES -> new ShaderSource(stage, "main", loadText("modvoxel:shaders/gles/" + file));
             case VULKAN -> {
-                byte[] spirv = loadBytes("shaders/vulkan/" + file + ".spv");
-                return new ShaderSource(stage, VULKAN_ENTRY_POINTS[0], toHex(spirv));
+                byte[] spirv = loadBytes("modvoxel:shaders/vulkan/" + file + ".spv");
+                yield new ShaderSource(stage, VULKAN_ENTRY_POINT, toHex(spirv));
             }
             default -> throw new RenderException("Unsupported backend kind " + kind);
-        }
+        };
     }
 
-    public static String loadText(String resource) {
-        return new String(loadBytes(resource), StandardCharsets.UTF_8);
+    public static String loadText(String resourceId) {
+        return ShaderResourceLoader.loadText(resourceId);
     }
 
-    public static byte[] loadBytes(String resource) {
-        try (InputStream stream = ShaderResources.class.getClassLoader().getResourceAsStream(resource)) {
-            if (stream == null) {
-                throw new RenderException("Missing shader resource '" + resource + "'");
-            }
-            return stream.readAllBytes();
-        } catch (IOException failure) {
-            throw new RenderException("Failed to read shader resource '" + resource + "'", failure);
+    public static byte[] loadBytes(String resourceId) {
+        try {
+            return ClientResources.readBytes(resourceId);
+        } catch (ResourceException failure) {
+            throw new RenderException("Failed to load shader resource '" + resourceId + "'", failure);
         }
     }
 

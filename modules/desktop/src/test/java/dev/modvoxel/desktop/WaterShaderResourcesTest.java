@@ -22,7 +22,7 @@ class WaterShaderResourcesTest {
     }
 
     private void glTerrainFragmentFiltersWaterWithBilinearAndFootprintMipAverage() {
-        String source = ShaderResources.loadText("shaders/gl/terrain.frag");
+        String source = ShaderResources.loadText("modvoxel:shaders/gl/terrain.frag");
         assertTrue(source.contains("sampleLiquidTileLod0"));
         assertTrue(source.contains("mod(base, tilePixels)"));
         assertTrue(source.contains("textureLod(uAtlas, frameOrigin + (p00 + 0.5) * atlasTexel, 0.0)"));
@@ -51,9 +51,6 @@ class WaterShaderResourcesTest {
 
     private void vulkanTerrainSourceCarriesTheSameGeneralLiquidSamplingContract() throws IOException {
         Path source = Path.of("shaders/vulkan/terrain.frag");
-        if (!Files.exists(source)) {
-            source = Path.of("modules/desktop/shaders/vulkan/terrain.frag");
-        }
         String text = Files.readString(source);
         assertTrue(text.contains("floor(strip.x / frames + 0.0001)"));
         assertTrue(text.contains("sampleLiquidTileLod0"));
@@ -79,7 +76,7 @@ class WaterShaderResourcesTest {
     }
 
     private void committedVulkanTerrainSpirvHasValidMagicAndSize() {
-        byte[] spirv = ShaderResources.loadBytes("shaders/vulkan/terrain.frag.spv");
+        byte[] spirv = ShaderResources.loadBytes("modvoxel:shaders/vulkan/terrain.frag.spv");
         assertTrue(spirv.length > 64 && spirv.length % 4 == 0, "SPIR-V word count must be non-trivial");
         assertEquals((byte) 0x03, spirv[0]);
         assertEquals((byte) 0x02, spirv[1]);

@@ -10,7 +10,8 @@ import java.util.Objects;
 /**
  * 不可变的白天/夜间环境描述。{@code timeOfDay} 标准化为 {@code [0, 1)}，其中 {@code 0.0} 是日出/黎明，{@code 0.25} 是中午，{@code 0.5} 是日落/黄昏，{@code 0.75} 是午夜。
  *
- * <p>所有颜色和照明值都是根据一天中的时间确定性地得出的，因此桌面和其他平台可以共享天空/雾/光行为。{@link #DAY} 是中午，再现原始恒定的白天天空/雾颜色 {@code (0.62, 0.78, 0.92)}。</p>
+ * <p>所有颜色和照明值都是根据一天中的时间确定性地得出的，数据与曲线由
+ * {@code modvoxel:visual/environment.json} 定义，因此桌面和其他平台共享天空/雾/光行为。</p>
  */
 public record EnvironmentState(float timeOfDay) {
 
@@ -33,27 +34,20 @@ public record EnvironmentState(float timeOfDay) {
         }
     }
 
+    private static final EnvironmentConfig CONFIG = EnvironmentConfig.get();
+    private static final EnvironmentConfig.Sky SKY = CONFIG.sky();
+
     /** 刻中桌面客户端使用的默认日长（20 TPS 为 20 分钟）。 */
-    public static final long DEFAULT_DAY_LENGTH_TICKS = 24_000L;
+    public static final long DEFAULT_DAY_LENGTH_TICKS = CONFIG.dayLengthTicks();
 
-    /** 中午：原始白天天空/雾的颜色。 */
-    public static final EnvironmentState DAY = new EnvironmentState(0.25f);
+    /** 中午：资源定义的白天天空/雾天气。 */
+    public static final EnvironmentState DAY = new EnvironmentState(CONFIG.times().day());
     /** 午夜：深蓝色的天空和低日照。 */
-    public static final EnvironmentState NIGHT = new EnvironmentState(0.75f);
+    public static final EnvironmentState NIGHT = new EnvironmentState(CONFIG.times().night());
     /** 日出。 */
-    public static final EnvironmentState DAWN = new EnvironmentState(0.0f);
+    public static final EnvironmentState DAWN = new EnvironmentState(CONFIG.times().dawn());
     /** 日落。 */
-    public static final EnvironmentState DUSK = new EnvironmentState(0.5f);
-
-    private static final Color NIGHT_SKY = new Color(0.030f, 0.045f, 0.115f);
-    private static final Color DAY_SKY = new Color(0.62f, 0.78f, 0.92f);
-    private static final Color TWILIGHT_SKY = new Color(0.86f, 0.47f, 0.34f);
-    private static final Color NIGHT_FOG = new Color(0.040f, 0.060f, 0.145f);
-    private static final Color DAY_FOG = new Color(0.62f, 0.78f, 0.92f);
-    private static final Color TWILIGHT_FOG = new Color(0.78f, 0.46f, 0.35f);
-    private static final Color WARM_SUN = new Color(1.0f, 0.55f, 0.30f);
-    private static final Color HIGH_SUN = new Color(1.0f, 0.96f, 0.84f);
-    private static final Color MOON = new Color(0.80f, 0.86f, 0.98f);
+    public static final EnvironmentState DUSK = new EnvironmentState(CONFIG.times().dusk());
 
     public EnvironmentState {
         if (!Float.isFinite(timeOfDay)) {
@@ -96,7 +90,7 @@ public record EnvironmentState(float timeOfDay) {
         double angle = 2.0 * Math.PI * timeOfDay;
         double x = Math.cos(angle);
         double y = Math.sin(angle);
-        double z = 0.28;
+        double z = SKY.sunDirectionZ();
         double length = Math.sqrt(x * x + y * y + z * z);
         return new Vec3(x / length, y / length, z / length);
     }
@@ -107,46 +101,56 @@ public record EnvironmentState(float timeOfDay) {
         return new Vec3(-sun.x(), -sun.y(), -sun.z());
     }
 
-    /** {@code [0.12, 1.0]} 中的白天环境系数：中午 1，午夜 0.12。 */
+    /** 白天环境系数：处于资源定义的白天强度区间。 */
     public float daylight() {
         float elevation = sunElevation();
-        float day = smoothstep(-0.12f, 0.35f, elevation);
-        return 0.12f + 0.88f * day;
+        EnvironmentConfig.DaylightCurve curve = SKY.daylight();
+        float day = smoothstep(curve.smoothMin(), curve.smoothMax(), elevation);
+        return curve.floor() + curve.range() * day;
     }
 
     /** 当前时间的天空/晴朗颜色（雾与地平线颜色匹配）。 */
     public Color skyColor() {
         float elevation = sunElevation();
-        float day = smoothstep(-0.12f, 0.35f, elevation);
-        float twilight = clamp01(1.0f - Math.abs(elevation) / 0.35f) * 0.85f;
-        Color base = NIGHT_SKY.mixed(DAY_SKY, day);
-        return base.mixed(TWILIGHT_SKY, twilight);
+        EnvironmentConfig.TwilightCurve curve = SKY.skyColor();
+        float day = smoothstep(curve.daySmoothMin(), curve.daySmoothMax(), elevation);
+        float twilight = clamp01(1.0f - Math.abs(elevation) / curve.twilightElevationRange())
+                * curve.twilightMax();
+        Color base = color(SKY.nightSky()).mixed(color(SKY.daySky()), day);
+        return base.mixed(color(SKY.twilightSky()), twilight);
     }
 
     /** 远距离雾色混合了黎明/黄昏的温暖薄雾和夜蓝色。 */
     public Color fogColor() {
         float elevation = sunElevation();
-        float day = smoothstep(-0.12f, 0.35f, elevation);
-        float twilight = clamp01(1.0f - Math.abs(elevation) / 0.35f) * 0.75f;
-        Color base = NIGHT_FOG.mixed(DAY_FOG, day);
-        return base.mixed(TWILIGHT_FOG, twilight);
+        EnvironmentConfig.TwilightCurve curve = SKY.fogColor();
+        float day = smoothstep(curve.daySmoothMin(), curve.daySmoothMax(), elevation);
+        float twilight = clamp01(1.0f - Math.abs(elevation) / curve.twilightElevationRange())
+                * curve.twilightMax();
+        Color base = color(SKY.nightFog()).mixed(color(SKY.dayFog()), day);
+        return base.mixed(color(SKY.twilightFog()), twilight);
     }
 
     /** 太阳圆盘色调：地平线附近温暖，中午呈淡白色。 */
     public Color sunColor() {
-        float day = smoothstep(-0.12f, 0.35f, sunElevation());
-        return WARM_SUN.mixed(HIGH_SUN, day);
+        EnvironmentConfig.SunCurve curve = SKY.sunColor();
+        float day = smoothstep(curve.daySmoothMin(), curve.daySmoothMax(), sunElevation());
+        return color(SKY.warmSun()).mixed(color(SKY.highSun()), day);
     }
 
     /** 月盘色调。 */
     public Color moonColor() {
-        return MOON;
+        return color(SKY.moon());
     }
 
     /** 星星能见度 {@code [0, 1]}；午夜最高，白天为零。 */
     public float starVisibility() {
+        EnvironmentConfig.StarCurve curve = SKY.starVisibility();
         float elevation = sunElevation();
-        return clamp01((-elevation + 0.05f) / 0.45f);
+        return clamp01((-elevation + curve.offset()) / curve.divisor());
     }
 
+    private static Color color(EnvironmentConfig.Rgb rgb) {
+        return new Color(rgb.red(), rgb.green(), rgb.blue());
+    }
 }

@@ -3,7 +3,7 @@
  *
  * <p>{@link dev.modvoxel.client.audio.synth.ProceduralSoundLibrary} 是公共外观：它标准化 ids，按声音系列调度并提供确定性的通用后备线索。系列合成器是内聚包私有协作者：</p>
  * <ul>
- * <li>{@code MaterialSynth}/{@code MaterialProfiles} 用于方块材料和互动方块。</li>
+ * <li>{@code MaterialSynth} 配合 {@code modvoxel:audio/synth/materials.json} 用于方块材料和互动方块。</li>
  * <li>{@code EntitySynth} 加上实体声部/生物/对象合成器，用于实体原型。</li>
  * <li>其他家庭为 {@code PlayerSynth}、{@code ItemSynth}、{@code CombatSynth}、{@code UiSynth}、{@code WeatherSynth}、{@code AmbientSynth}、{@code MusicSynth}、{@code EventSynth}；{@code SynthFx} 拥有共享的纹理助手。</li>
  * <li>{@code Dsp}、{@code DspOscillators}、{@code DspFilters} 和 {@code DspMastering} 提供免分配确定性 DSP 原语和响度/峰值安全整理。</li>

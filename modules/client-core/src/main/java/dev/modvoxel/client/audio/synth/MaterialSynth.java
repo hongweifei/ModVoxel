@@ -1,11 +1,13 @@
 package dev.modvoxel.client.audio.synth;
 
 import dev.modvoxel.api.sound.PcmBuffer;
+import dev.modvoxel.client.audio.data.MaterialData;
 
 import java.util.Locale;
 
 /**
  * 音频块材料和交互式音频块动作的分层物理建模合成：模态谐振器组、过滤噪声激励、颗粒碎片冲击、音调下降的重击声、饱和度、早期反射和短梳混响，然后是 RMS 归一化和软峰值限制。每种材料都有独特的光谱/衰减曲线；动作会改变能量、阻尼、粒度和持续时间。
+ * 材料剖面与动作缩放表来自核心音频资源。
  */
 final class MaterialSynth {
 
@@ -13,55 +15,25 @@ final class MaterialSynth {
     }
 
     static PcmBuffer synthesize(MaterialKind material, String action, int sampleRate, long seed) {
-        String normalized = normalizeAction(action);
+        MaterialData data = MaterialData.get();
+        String normalized = normalizeAction(action, data);
         Dsp.SplitMix64 rng = new Dsp.SplitMix64(Dsp.mixSeed(seed, material.ordinal() * 0x9E3779B97F4A7C15L));
-        MaterialProfiles.Profile profile = MaterialProfiles.profile(material);
+        MaterialData.Profile profile = data.profile(material);
+        MaterialData.SynthAction preset = data.synthAction(normalized);
         double variation = 0.97 + rng.nextUnit() * 0.06;
-        double actionDuration = switch (normalized) {
-            case "break" -> profile.duration();
-            case "place" -> profile.duration() * 0.58;
-            case "step" -> profile.duration() * 0.46;
-            case "hit" -> profile.duration() * 0.34;
-            case "fall" -> profile.duration() * 1.15;
-            case "land" -> profile.duration() * 0.85;
-            case "open" -> 0.58;
-            case "close" -> 0.48;
-            case "use" -> 0.42;
-            case "chime" -> 0.85;
-            case "click" -> 0.14;
-            case "fill" -> 0.5;
-            case "empty" -> 0.45;
-            default -> profile.duration() * 0.6;
-        };
-        double energy = switch (normalized) {
-            case "step" -> 0.5;
-            case "hit" -> 0.68;
-            case "place" -> 0.82;
-            case "fall", "land" -> 1.08;
-            default -> 1.0;
-        };
+        double actionDuration = preset.durationMode() == MaterialData.DurationMode.ABSOLUTE
+                ? preset.duration() : profile.duration() * preset.duration();
+        double energy = preset.energy();
         float[] out = Dsp.alloc(sampleRate, actionDuration);
-        double pitch = profile.pitch() * variation * switch (normalized) {
-            case "step" -> 0.92;
-            case "hit" -> 1.06;
-            case "place" -> 1.0;
-            case "fall", "land" -> 0.86;
-            default -> 1.0;
-        };
-        double decayScale = switch (normalized) {
-            case "break" -> 1.0;
-            case "place" -> 0.68;
-            case "step" -> 0.48;
-            case "hit" -> 0.36;
-            case "fall", "land" -> 1.1;
-            default -> 0.85;
-        };
+        double pitch = profile.pitch() * variation * preset.pitch();
+        double decayScale = preset.decay();
 
         boolean special = synthesizeInteractive(out, material, normalized, profile, sampleRate, rng, pitch, energy);
         if (!special) {
-            double[] freqs = new double[profile.modalFreqs().length];
+            double[] modalFreqs = profile.modalFreqs();
+            double[] freqs = new double[modalFreqs.length];
             for (int index = 0; index < freqs.length; index++) {
-                freqs[index] = profile.modalFreqs()[index] * pitch;
+                freqs[index] = modalFreqs[index] * pitch;
             }
             Dsp.addModalBank(out, sampleRate, 0.0, freqs, profile.modalGains(),
                     profile.modalDecay() * decayScale, rng, 0.025);
@@ -78,13 +50,12 @@ final class MaterialSynth {
                 Dsp.addNoiseBurst(out, rng, sampleRate, 0.0, 0.025, profile.clickGain() * energy,
                         0.008, 1400.0, 9000.0);
             }
-            int grains = switch (normalized) {
-                case "break" -> profile.grains();
-                case "fall", "land" -> Math.max(2, profile.grains() - 1);
-                case "place" -> Math.max(1, profile.grains() / 2);
-                case "hit" -> 1;
-                case "step" -> 1;
-                default -> 0;
+            int grains = switch (preset.grains()) {
+                case PROFILE -> profile.grains();
+                case MINUS_ONE -> Math.max(2, profile.grains() - 1);
+                case HALF -> Math.max(1, profile.grains() / 2);
+                case ONE -> 1;
+                case ZERO -> 0;
             };
             if (grains > 0) {
                 Dsp.addGranularImpacts(out, rng, sampleRate, 0.02, actionDuration * 0.5, grains,
@@ -107,7 +78,7 @@ final class MaterialSynth {
     }
 
     private static boolean synthesizeInteractive(float[] out, MaterialKind material, String action,
-            MaterialProfiles.Profile profile, int sampleRate, Dsp.SplitMix64 rng, double pitch, double energy) {
+            MaterialData.Profile profile, int sampleRate, Dsp.SplitMix64 rng, double pitch, double energy) {
         if (material == MaterialKind.DOOR || material == MaterialKind.TRAPDOOR || material == MaterialKind.CHEST
                 || material == MaterialKind.BARREL || material == MaterialKind.COPPER_CHEST
                 || material == MaterialKind.FURNACE) {
@@ -217,39 +188,19 @@ final class MaterialSynth {
         return false;
     }
 
-    private static String normalizeAction(String action) {
+    private static String normalizeAction(String action, MaterialData data) {
+        MaterialData.ActionNormalization normalization = data.actionNormalization();
         if (action == null || action.isBlank()) {
-            return "break";
+            return normalization.blankAction();
         }
         String lower = action.toLowerCase(Locale.ROOT);
-        if (lower.contains("break") || lower.contains("destroy")) {
-            return "break";
-        }
-        if (lower.contains("place") || lower.contains("spawn")) {
-            return "place";
-        }
-        if (lower.contains("step") || lower.contains("gallop")) {
-            return "step";
-        }
-        if (lower.contains("fall")) {
-            return "fall";
-        }
-        if (lower.contains("land")) {
-            return "land";
-        }
-        if (lower.contains("hit") || lower.contains("crack") || lower.contains("break")) {
-            return "hit";
-        }
-        if (lower.contains("open") || lower.contains("close") || lower.contains("use")
-                || lower.contains("chime") || lower.contains("resonate") || lower.contains("click")
-                || lower.contains("fill") || lower.contains("empty")) {
-            for (String candidate : new String[] {"open", "close", "chime", "click", "fill", "empty", "use"}) {
-                if (lower.contains(candidate)) {
-                    return candidate;
+        for (MaterialData.NormalizationRule rule : normalization.rules()) {
+            for (String keyword : rule.matchAny()) {
+                if (lower.contains(keyword)) {
+                    return rule.action();
                 }
             }
         }
-        return "use";
+        return normalization.defaultAction();
     }
-
 }

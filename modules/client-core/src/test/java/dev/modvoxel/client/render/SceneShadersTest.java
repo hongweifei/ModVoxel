@@ -44,7 +44,7 @@ class SceneShadersTest {
         assertTrue(shaders.terrainFragment().source().contains("sampler2D uAtlas"));
         assertTrue(SceneShaders.loadText(SceneShaders.GLES_HUD_FRAGMENT).contains("fragColor"));
         assertTrue(SceneShaders.loadText(SceneShaders.GLES_OVERLAY_FRAGMENT).contains("fragColor"));
-        assertThrows(RenderException.class, () -> SceneShaders.loadText("shaders/gles/missing.vert"));
+        assertThrows(RenderException.class, () -> SceneShaders.loadText("modvoxel:shaders/gles/missing.vert"));
     }
 
     private void sceneShadersRejectWrongStagesAndMissingResources() {
@@ -71,6 +71,6 @@ class SceneShadersTest {
                 () -> new SceneShaders(vertex, vertex, vertex, fragment));
         assertThrows(NullPointerException.class,
                 () -> new SceneShaders(null, fragment, vertex, fragment));
-        assertThrows(RenderException.class, () -> SceneShaders.loadText("shaders/gles/does-not-exist"));
+        assertThrows(RenderException.class, () -> SceneShaders.loadText("modvoxel:shaders/gles/does-not-exist"));
     }
 }

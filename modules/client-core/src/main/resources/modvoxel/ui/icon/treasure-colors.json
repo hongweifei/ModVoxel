@@ -1,0 +1,18 @@
+{
+  "palettes": {
+    "ItemTreasures.drawSnowballItem": {
+      "baseIce": "#EEF2F6",
+      "lightIce": "#E0F6FF",
+      "darkIce": "#4E9AC8",
+      "darkIce2": "#AAB6C2"
+    },
+    "ItemTreasures.drawRabbitFootItem": {
+      "fur": "#D8C0A0",
+      "rabbitFootFur": "#E8D0B8",
+      "rabbitFootShade": "#C89A8A"
+    },
+    "ItemTreasures.drawElytraItem": {
+      "elytraBand": "#5A5E6A"
+    }
+  }
+}

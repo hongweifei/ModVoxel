@@ -1,0 +1,118 @@
+{
+  "defaultRecipe": "click",
+  "routes": [
+    {"matchAny": ["toast.in"], "recipe": "open"},
+    {"matchAny": ["toast.out"], "recipe": "close"},
+    {"matchAny": ["toast.challenge"], "recipe": "confirm"},
+    {"matchAny": ["bubble"], "recipe": "pop"},
+    {"matchAny": ["page"], "recipe": "page_turn"},
+    {"matchAny": ["select", "tab", "loom"], "recipe": "tab"},
+    {"matchAny": ["click", "take_result"], "recipe": "click"}
+  ],
+  "recipes": {
+    "hover": {
+      "init": {"kind": "alloc", "durationSeconds": 0.055},
+      "ops": [
+        {"op": "modal", "start": 0.0, "frequency": 1220.0, "decay": 0.014, "gain": 0.35, "phaseOffset": 0.0, "pitchDropRatio": 0.0, "pitchEnvDecay": 0.01},
+        {"op": "modal", "start": 0.0, "frequency": 1840.0, "decay": 0.009, "gain": 0.14, "phaseOffset": 0.3, "pitchDropRatio": 0.0, "pitchEnvDecay": 0.01}
+      ],
+      "finish": {"rmsDb": -24.0, "peakCeiling": 0.6, "fadeInMs": 0.3, "fadeOutMs": 4.0, "stereoWidth": 0.0, "roomMs": 0.0, "wet": 0.0, "drive": 0.4, "rightDelayMs": 0.0}
+    },
+    "confirm": {
+      "init": {"kind": "alloc", "durationSeconds": 0.34},
+      "ops": [
+        {"op": "bell", "start": 0.0, "duration": 0.12, "hz": 659.25, "gain": 0.4, "decay": 0.07},
+        {"op": "bell", "start": 0.08, "duration": 0.14, "hz": 987.77, "gain": 0.42, "decay": 0.08},
+        {"op": "bell", "start": 0.16, "duration": 0.17, "hz": 1318.5, "gain": 0.36, "decay": 0.09}
+      ],
+      "finish": {"rmsDb": -20.0, "peakCeiling": 0.8, "fadeInMs": 0.4, "fadeOutMs": 8.0, "stereoWidth": 0.0, "roomMs": 0.0, "wet": 0.0, "drive": 0.5, "rightDelayMs": 0.0}
+    },
+    "error": {
+      "init": {"kind": "alloc", "durationSeconds": 0.32},
+      "ops": [
+        {"op": "modal", "start": 0.0, "frequency": 330.0, "decay": 0.06, "gain": 0.42, "phaseOffset": 0.0, "pitchDropRatio": 0.0, "pitchEnvDecay": 0.01},
+        {"op": "modal", "start": 0.0, "frequency": 495.0, "decay": 0.045, "gain": 0.18, "phaseOffset": 0.2, "pitchDropRatio": 0.0, "pitchEnvDecay": 0.01},
+        {"op": "modal", "start": 0.12, "frequency": 247.0, "decay": 0.08, "gain": 0.44, "phaseOffset": 0.0, "pitchDropRatio": 0.0, "pitchEnvDecay": 0.01},
+        {"op": "modal", "start": 0.12, "frequency": 370.5, "decay": 0.06, "gain": 0.15, "phaseOffset": 0.4, "pitchDropRatio": 0.0, "pitchEnvDecay": 0.01}
+      ],
+      "finish": {"rmsDb": -20.0, "peakCeiling": 0.8, "fadeInMs": 0.4, "fadeOutMs": 8.0, "stereoWidth": 0.0, "roomMs": 0.0, "wet": 0.0, "drive": 0.7, "rightDelayMs": 0.0}
+    },
+    "open": {
+      "init": {"kind": "alloc", "durationSeconds": 0.22},
+      "ops": [
+        {"op": "noise", "start": 0.0, "duration": 0.16, "gain": 0.25, "decay": 0.06, "lowCut": 900.0, "highCut": 6500.0},
+        {"op": "chirp", "start": 0.0, "duration": 0.17, "startHz": 420.0, "endHz": 820.0, "gain": 0.36, "decay": 0.08, "attack": 0.006, "phaseOffset": 0.0, "exponential": true}
+      ],
+      "finish": {"rmsDb": -21.0, "peakCeiling": 0.78, "fadeInMs": 0.5, "fadeOutMs": 8.0, "stereoWidth": 0.0, "roomMs": 0.0, "wet": 0.0, "drive": 0.5, "rightDelayMs": 0.0}
+    },
+    "close": {
+      "init": {"kind": "alloc", "durationSeconds": 0.22},
+      "ops": [
+        {"op": "noise", "start": 0.0, "duration": 0.16, "gain": 0.25, "decay": 0.06, "lowCut": 700.0, "highCut": 5200.0},
+        {"op": "chirp", "start": 0.0, "duration": 0.17, "startHz": 780.0, "endHz": 400.0, "gain": 0.36, "decay": 0.08, "attack": 0.006, "phaseOffset": 0.0, "exponential": true}
+      ],
+      "finish": {"rmsDb": -21.0, "peakCeiling": 0.78, "fadeInMs": 0.5, "fadeOutMs": 8.0, "stereoWidth": 0.0, "roomMs": 0.0, "wet": 0.0, "drive": 0.5, "rightDelayMs": 0.0}
+    },
+    "navigate": {
+      "init": {"kind": "alloc", "durationSeconds": 0.06},
+      "ops": [
+        {"op": "modal", "start": 0.0, "frequency": 1040.0, "decay": 0.014, "gain": 0.38, "phaseOffset": 0.0, "pitchDropRatio": 0.0, "pitchEnvDecay": 0.01}
+      ],
+      "finish": {"rmsDb": -23.0, "peakCeiling": 0.65, "fadeInMs": 0.3, "fadeOutMs": 4.0, "stereoWidth": 0.0, "roomMs": 0.0, "wet": 0.0, "drive": 0.4, "rightDelayMs": 0.0}
+    },
+    "tab": {
+      "init": {"kind": "alloc", "durationSeconds": 0.11},
+      "ops": [
+        {"op": "modal", "start": 0.0, "frequency": 880.0, "decay": 0.016, "gain": 0.34, "phaseOffset": 0.0, "pitchDropRatio": 0.0, "pitchEnvDecay": 0.01},
+        {"op": "modal", "start": 0.045, "frequency": 1175.0, "decay": 0.016, "gain": 0.28, "phaseOffset": 0.2, "pitchDropRatio": 0.0, "pitchEnvDecay": 0.01}
+      ],
+      "finish": {"rmsDb": -22.0, "peakCeiling": 0.7, "fadeInMs": 0.3, "fadeOutMs": 5.0, "stereoWidth": 0.0, "roomMs": 0.0, "wet": 0.0, "drive": 0.4, "rightDelayMs": 0.0}
+    },
+    "scroll": {
+      "init": {"kind": "alloc", "durationSeconds": 0.045},
+      "ops": [
+        {"op": "noise", "start": 0.0, "duration": 0.035, "gain": 0.3, "decay": 0.012, "lowCut": 1800.0, "highCut": 7000.0},
+        {"op": "modal", "start": 0.0, "frequency": 1500.0, "decay": 0.01, "gain": 0.18, "phaseOffset": 0.0, "pitchDropRatio": 0.0, "pitchEnvDecay": 0.01}
+      ],
+      "finish": {"rmsDb": -25.0, "peakCeiling": 0.55, "fadeInMs": 0.2, "fadeOutMs": 4.0, "stereoWidth": 0.0, "roomMs": 0.0, "wet": 0.0, "drive": 0.3, "rightDelayMs": 0.0}
+    },
+    "pop": {
+      "init": {"kind": "alloc", "durationSeconds": 0.09},
+      "ops": [
+        {"op": "chirp", "start": 0.0, "duration": 0.08, "startHz": 560.0, "endHz": 980.0, "gain": 0.4, "decay": 0.03, "attack": 0.004, "phaseOffset": 0.0, "exponential": true}
+      ],
+      "finish": {"rmsDb": -21.0, "peakCeiling": 0.75, "fadeInMs": 0.3, "fadeOutMs": 5.0, "stereoWidth": 0.0, "roomMs": 0.0, "wet": 0.0, "drive": 0.4, "rightDelayMs": 0.0}
+    },
+    "page_turn": {
+      "init": {"kind": "alloc", "durationSeconds": 0.2},
+      "ops": [
+        {"op": "noise", "start": 0.0, "duration": 0.18, "gain": 0.4, "decay": 0.07, "lowCut": 1200.0, "highCut": 7500.0},
+        {"op": "sweep", "mode": 1, "startCutoff": 1800.0, "endCutoff": 700.0, "q": 1.8, "start": 0.0, "duration": 0.18}
+      ],
+      "finish": {"rmsDb": -22.0, "peakCeiling": 0.7, "fadeInMs": 1.0, "fadeOutMs": 8.0, "stereoWidth": 0.0, "roomMs": 0.0, "wet": 0.0, "drive": 0.4, "rightDelayMs": 0.0}
+    },
+    "toggle_on": {
+      "init": {"kind": "alloc", "durationSeconds": 0.12},
+      "ops": [
+        {"op": "chirp", "start": 0.0, "duration": 0.11, "startHz": 620.0, "endHz": 880.0, "gain": 0.38, "decay": 0.05, "attack": 0.004, "phaseOffset": 0.0, "exponential": true}
+      ],
+      "finish": {"rmsDb": -21.5, "peakCeiling": 0.74, "fadeInMs": 0.3, "fadeOutMs": 5.0, "stereoWidth": 0.0, "roomMs": 0.0, "wet": 0.0, "drive": 0.4, "rightDelayMs": 0.0}
+    },
+    "toggle_off": {
+      "init": {"kind": "alloc", "durationSeconds": 0.12},
+      "ops": [
+        {"op": "chirp", "start": 0.0, "duration": 0.11, "startHz": 880.0, "endHz": 620.0, "gain": 0.38, "decay": 0.05, "attack": 0.004, "phaseOffset": 0.0, "exponential": true}
+      ],
+      "finish": {"rmsDb": -21.5, "peakCeiling": 0.74, "fadeInMs": 0.3, "fadeOutMs": 5.0, "stereoWidth": 0.0, "roomMs": 0.0, "wet": 0.0, "drive": 0.4, "rightDelayMs": 0.0}
+    },
+    "click": {
+      "init": {"kind": "alloc", "durationSeconds": 0.085},
+      "ops": [
+        {"op": "modal", "start": 0.0, "frequency": 880.0, "decay": 0.02, "gain": 0.4, "phaseOffset": 0.0, "pitchDropRatio": 0.0, "pitchEnvDecay": 0.01},
+        {"op": "modal", "start": 0.0, "frequency": 1760.0, "decay": 0.012, "gain": 0.14, "phaseOffset": 0.3, "pitchDropRatio": 0.0, "pitchEnvDecay": 0.01},
+        {"op": "noise", "start": 0.0, "duration": 0.02, "gain": 0.16, "decay": 0.007, "lowCut": 1500.0, "highCut": 7500.0}
+      ],
+      "finish": {"rmsDb": -21.0, "peakCeiling": 0.76, "fadeInMs": 0.3, "fadeOutMs": 5.0, "stereoWidth": 0.0, "roomMs": 0.0, "wet": 0.0, "drive": 0.45, "rightDelayMs": 0.0}
+    }
+  }
+}

@@ -1,0 +1,13 @@
+# ModVoxel desktop glyph source preferred font families, highest priority first.
+Microsoft YaHei UI
+Microsoft YaHei
+Noto Sans SC
+SimSun
+DengXian
+Microsoft JhengHei
+Yu Gothic
+Malgun Gothic
+Segoe UI
+Arial
+Dialog
+SansSerif

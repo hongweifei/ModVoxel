@@ -249,7 +249,6 @@ inv.equipment	EQUIPMENT
 inv.storage	STORAGE
 inv.hotbar	HOTBAR
 inv.hint	Drag to move · RMB split/one · Shift quick move · Double-click collect · E/Esc close
-inv.hint.touch	Tap pick/place · hold-drag move · double-tap collect
 inv.search.placeholder	Search items…
 inv.search.clear	Clear search
 inv.sort	Sort
@@ -382,7 +381,6 @@ hud.minimal	Minimal HUD
 debug.title	DEBUG
 debug.performance	PERFORMANCE
 debug.world	WORLD
-debug.renderer	RENDERER
 debug.system	SYSTEM
 debug.fps	FPS
 debug.frame	Frame time

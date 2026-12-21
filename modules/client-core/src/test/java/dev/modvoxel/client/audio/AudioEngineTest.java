@@ -18,6 +18,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AudioEngineTest {
 
+    private static final long WAIT_TIMEOUT_MILLIS = 15_000L;
+
     @Test
     void outputThreadWritesPacesAndSurfacesFailures() throws InterruptedException {
         backgroundThreadWritesBlocksToSinkAndStopsOnClose();
@@ -57,10 +59,16 @@ class AudioEngineTest {
             public void close() {
             }
         };
-        AudioEngine engine = new AudioEngine(new SoundBank(), AudioSettings.DEFAULT, sink, 22_050, 128);
+        AudioEngine engine = new AudioEngine(new SoundBank(), AudioSettings.DEFAULT, sink, 22_050, 128)
+                .setThreadPriority(Thread.NORM_PRIORITY);
         engine.start();
         assertTrue(engine.isRunning());
-        assertTrue(written.await(10, TimeUnit.SECONDS), "audio thread did not write blocks");
+        assertTrue(engine.awaitOutputReady(WAIT_TIMEOUT_MILLIS),
+                "audio thread did not become ready: " + state(engine));
+        assertTrue(engine.awaitFirstBlock(WAIT_TIMEOUT_MILLIS),
+                "audio thread did not write first block: " + state(engine));
+        assertTrue(written.await(WAIT_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS),
+                "audio thread did not write blocks: " + state(engine));
         engine.playAt(SoundIds.UI_CLICK, SoundCategory.UI, Vec3.ZERO, 1.0f, 1.0f);
         engine.close();
         assertFalse(engine.isRunning());
@@ -88,48 +96,29 @@ class AudioEngineTest {
     }
 
     private void idleEnginePacesSilenceInsteadOfSpinningCpu() throws InterruptedException {
-        AtomicInteger writes = new AtomicInteger();
-        CountDownLatch first = new CountDownLatch(1);
-        AudioSink sink = new AudioSink() {
-            @Override
-            public int channels() {
-                return 2;
-            }
-
-            @Override
-            public void write(short[] interleavedStereo, int frames) {
-                writes.incrementAndGet();
-                first.countDown();
-            }
-
-            @Override
-            public void close() {
-            }
-        };
+        WriteSignalSink sink = new WriteSignalSink();
         AudioEngine engine = new AudioEngine(new SoundBank(), AudioSettings.DEFAULT, sink, 48_000, 512)
-                .setPrewarmEnabled(false);
+                .setPrewarmEnabled(false)
+                .setThreadPriority(Thread.NORM_PRIORITY);
         engine.start();
-        assertTrue(first.await(10, TimeUnit.SECONDS), "audio thread did not start");
+        assertTrue(engine.awaitOutputReady(WAIT_TIMEOUT_MILLIS),
+                "audio thread did not become ready: " + state(engine));
+        assertTrue(engine.awaitFirstBlock(WAIT_TIMEOUT_MILLIS),
+                "audio thread did not start: " + state(engine));
         // 在加载的共享跑步者上，第一个配速方块可以通过调度来延迟。等待
         // 循环在采样之前建立稳定的节奏，然后断言它既不忙旋转
         // 在对暖间隔进行采样时也不会停止。
-        long warmupDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-        while (writes.get() < 5 && System.nanoTime() < warmupDeadline) {
-            Thread.sleep(2L);
-        }
-        assertTrue(writes.get() >= 5, "idle audio loop did not keep writing blocks: " + writes.get());
-        int beforeWindow = writes.get();
+        assertTrue(sink.awaitWrites(5, WAIT_TIMEOUT_MILLIS),
+                "idle audio loop did not keep writing blocks: " + sink.writes() + " " + state(engine));
+        int beforeWindow = sink.writes();
         long windowStart = System.nanoTime();
         Thread.sleep(500L);
         long windowNanos = Math.max(1L, System.nanoTime() - windowStart);
-        int idleWrites = writes.get() - beforeWindow;
-        long nextDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-        int nextTarget = writes.get() + 1;
-        while (writes.get() < nextTarget && System.nanoTime() < nextDeadline) {
-            Thread.sleep(2L);
-        }
-        assertTrue(writes.get() >= nextTarget, "idle audio loop stopped writing blocks");
-        assertTrue(engine.closeAndAwait(5000L), "audio thread did not stop promptly");
+        int idleWrites = sink.writes() - beforeWindow;
+        int nextTarget = sink.writes() + 1;
+        assertTrue(sink.awaitWrites(nextTarget, WAIT_TIMEOUT_MILLIS),
+                "idle audio loop stopped writing blocks: " + sink.writes() + " " + state(engine));
+        assertTrue(engine.closeAndAwait(WAIT_TIMEOUT_MILLIS), "audio thread did not stop promptly");
         // 512 帧 @ 48 kHz 在 500 毫秒内每方块 => ~47 方块约为 10.67 毫秒。一个旋转的循环
         // 会写数千个；按实际睡眠窗口缩放最大值，以便睡过头
         // CI 调度程序不能超出上限，同时仍然捕获忙等待。
@@ -158,13 +147,13 @@ class AudioEngineTest {
             public void close() {
             }
         };
-        AudioEngine engine = new AudioEngine(new SoundBank(), AudioSettings.DEFAULT, sink, 22_050, 64);
+        AudioEngine engine = new AudioEngine(new SoundBank(), AudioSettings.DEFAULT, sink, 22_050, 64)
+                .setThreadPriority(Thread.NORM_PRIORITY);
         engine.start();
-        assertTrue(failedLatch.await(10, TimeUnit.SECONDS));
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
-        while (engine.isRunning() && System.nanoTime() < deadline) {
-            Thread.onSpinWait();
-        }
+        assertTrue(failedLatch.await(WAIT_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS),
+                "audio thread did not attempt sink write: " + state(engine));
+        assertTrue(engine.awaitOutputStopped(WAIT_TIMEOUT_MILLIS),
+                "audio thread did not stop after failure: " + state(engine));
         assertFalse(engine.isRunning());
         assertTrue(engine.isFailed());
         assertTrue(engine.failureReason().contains("disconnected"));
@@ -238,5 +227,52 @@ class AudioEngineTest {
         assertTrue(requested.contains(ResourceLocation.of("modvoxel", "player/splash")));
         assertEquals(6, engine.mixer().stats().activeVoices());
         engine.close();
+    }
+
+    private static String state(AudioEngine engine) {
+        return "running=" + engine.isRunning() + " failed=" + engine.isFailed()
+                + " reason='" + engine.failureReason() + "'";
+    }
+
+    private static final class WriteSignalSink implements AudioSink {
+        private final Object monitor = new Object();
+        private int writes;
+
+        @Override
+        public int channels() {
+            return 2;
+        }
+
+        @Override
+        public void write(short[] interleavedStereo, int frames) {
+            synchronized (monitor) {
+                writes++;
+                monitor.notifyAll();
+            }
+        }
+
+        @Override
+        public void close() {
+        }
+
+        int writes() {
+            synchronized (monitor) {
+                return writes;
+            }
+        }
+
+        boolean awaitWrites(int target, long timeoutMillis) throws InterruptedException {
+            long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMillis);
+            synchronized (monitor) {
+                while (writes < target) {
+                    long remaining = deadline - System.nanoTime();
+                    if (remaining <= 0L) {
+                        return false;
+                    }
+                    TimeUnit.NANOSECONDS.timedWait(monitor, remaining);
+                }
+                return true;
+            }
+        }
     }
 }

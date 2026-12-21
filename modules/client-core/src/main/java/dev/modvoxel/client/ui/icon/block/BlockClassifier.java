@@ -1,5 +1,7 @@
 package dev.modvoxel.client.ui.icon.block;
 
+import dev.modvoxel.client.ui.icon.IconPaletteData;
+
 import java.util.Set;
 
 import static dev.modvoxel.client.ui.icon.IconPixelOps.*;
@@ -221,12 +223,7 @@ public final class BlockClassifier {
     }
 
     public static boolean isColorable(String path, Set<String> t) {
-        return t.contains("wool") || t.contains("carpet") || t.contains("concrete")
-                || t.contains("terracotta") || path.contains("stained_glass") || t.contains("candle")
-                || t.contains("banner") || t.contains("bed") || path.contains("shulker_box")
-                || path.contains("concrete_powder") || path.contains("wool_slab")
-                || path.contains("wool_stairs") || path.contains("concrete_slab")
-                || path.contains("concrete_stairs");
+        return IconPaletteData.get().isColorable(path, t);
     }
 
 }

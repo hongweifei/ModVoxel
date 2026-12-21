@@ -6,11 +6,13 @@ import dev.modvoxel.api.content.ItemStack;
 import dev.modvoxel.api.math.BlockPos;
 import dev.modvoxel.api.math.Vec3;
 import dev.modvoxel.api.sound.SoundCategory;
+import dev.modvoxel.client.audio.data.SoundRoutingData;
 import dev.modvoxel.client.audio.synth.MaterialKind;
 import dev.modvoxel.client.ui.UiSound;
 import dev.modvoxel.engine.fluid.FluidState;
 import dev.modvoxel.engine.world.World;
 
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -18,18 +20,15 @@ import java.util.Locale;
  * 的每个实例覆盖。
  *
  * <p>热门游戏/UI 方法使用引擎的免分配池化原始游戏路径（游戏/刻线程上没有 {@code PositionalSound}、{@code Vec3}、句柄或构建器分配）。缓存的协作者保持触发路由便宜，并且内聚：{@link BlockMaterialCache}、{@link ItemPathCache}、{@link EntityCueCache}、{@link SoundMappingBook} 和
- * {@link SoundTriggerMath}。{@code null} 的引擎使每次调用都成为无操作（无头 / {@code --no-audio}）。</p>
+ * {@link SoundTriggerMath}。触发参数来自 {@code modvoxel:audio/sound-mappings.json}；{@code null} 的引擎使每次调用都成为无操作（无头 / {@code --no-audio}）。</p>
  *
  * <p><strong>线程：</strong>路由状态是可变/惰性缓存的，用于游戏或刻线程；底层的 {@link AudioEngine} 入队方法是线程安全的。</p>
  */
 public final class GameplaySoundSink {
 
-    private static final float WALK_STEP_VOLUME = 0.38f;
-    private static final float SPRINT_STEP_VOLUME = 0.52f;
-    private static final float SNEAK_STEP_VOLUME = 0.22f;
-
     private final AudioEngine engine;
     private final World world;
+    private final SoundRoutingData routing;
     private final BlockMaterialCache materialCache;
     private final ItemPathCache itemPaths;
     private final EntityCueCache entityCues = new EntityCueCache();
@@ -39,6 +38,7 @@ public final class GameplaySoundSink {
     public GameplaySoundSink(AudioEngine engine, World world) {
         this.engine = engine;
         this.world = world;
+        this.routing = SoundRoutingData.get();
         this.materialCache = new BlockMaterialCache(world);
         this.itemPaths = new ItemPathCache(world);
     }
@@ -78,11 +78,47 @@ public final class GameplaySoundSink {
         if (current == null) {
             return;
         }
+        SoundRoutingData.MaterialGameplay materialData = routing.gameplay().material();
         float variedPitch = Math.max(0.5f, Math.min(2.0f,
-                pitch * SoundTriggerMath.variation(x, y, z, action.hashCode(), 0.12f)));
+                pitch * SoundTriggerMath.variation(x, y, z, action.hashCode(),
+                        materialData.pitchVariationSpread())));
         current.playSpatial(material.soundId(action), SoundCategory.BLOCK, x, y, z,
-                volume, variedPitch, 16.0f, priority, Math.max(1, Math.min(64, maxConcurrent)),
+                volume, variedPitch, materialData.range(), priority, clampVoices(maxConcurrent),
                 SoundTriggerMath.positionSeed(x, y, z));
+    }
+
+    private void playMaterialTrigger(MaterialKind material, String triggerName,
+            double x, double y, double z) {
+        SoundRoutingData.MaterialTrigger trigger = routing.gameplay().material().triggers().get(triggerName);
+        playMaterial(material, trigger.action(), x, y, z, trigger.volume(), trigger.pitch(),
+                trigger.priority(), trigger.maxConcurrent());
+    }
+
+    private void playMaterialUse(MaterialKind material, double x, double y, double z) {
+        SoundRoutingData.BlockUseTrigger trigger = routing.gameplay().material().blockUse();
+        String action = material.interactive() ? trigger.interactiveAction() : trigger.nonInteractiveAction();
+        playMaterial(material, action, x, y, z, trigger.volume(), trigger.pitch(),
+                trigger.priority(), trigger.maxConcurrent());
+    }
+
+    private void playCue(SoundRoutingData.PlaybackCue cue, double x, double y, double z) {
+        AudioEngine current = engine;
+        if (current != null) {
+            current.playSpatial(cue.sound(), cue.category(), x, y, z, cue.volume(), cue.pitch(),
+                    cue.range(), cue.priority(), clampVoices(cue.maxConcurrent()), cue.seed());
+        }
+    }
+
+    private void playGlobalCue(SoundRoutingData.PlaybackCue cue) {
+        AudioEngine current = engine;
+        if (current != null) {
+            current.playGlobal(cue.sound(), cue.category(), cue.volume(), cue.pitch(), cue.priority(),
+                    clampVoices(cue.maxConcurrent()), cue.seed());
+        }
+    }
+
+    private static int clampVoices(int maxConcurrent) {
+        return Math.max(1, Math.min(64, maxConcurrent));
     }
 
     public void blockBreak(Vec3 position, BlockState state) {
@@ -94,7 +130,7 @@ public final class GameplaySoundSink {
     }
 
     public void blockBreak(double x, double y, double z, BlockState state) {
-        playMaterial(materialCache.materialOf(state), "break", x, y, z, 0.9f, 1.0f, 2, 2);
+        playMaterialTrigger(materialCache.materialOf(state), "break", x, y, z);
     }
 
     public void blockPlace(Vec3 position, BlockState state) {
@@ -106,7 +142,7 @@ public final class GameplaySoundSink {
     }
 
     public void blockPlace(double x, double y, double z, BlockState state) {
-        playMaterial(materialCache.materialOf(state), "place", x, y, z, 0.82f, 1.0f, 2, 2);
+        playMaterialTrigger(materialCache.materialOf(state), "place", x, y, z);
     }
 
     public void blockHit(Vec3 position, BlockState state) {
@@ -114,7 +150,7 @@ public final class GameplaySoundSink {
     }
 
     public void blockHit(double x, double y, double z, BlockState state) {
-        playMaterial(materialCache.materialOf(state), "hit", x, y, z, 0.55f, 1.0f, 1, 2);
+        playMaterialTrigger(materialCache.materialOf(state), "hit", x, y, z);
     }
 
     public void blockStep(Vec3 position, BlockState state, boolean sprinting) {
@@ -126,9 +162,7 @@ public final class GameplaySoundSink {
     }
 
     public void blockStep(double x, double y, double z, BlockState state, boolean sprinting) {
-        playMaterial(materialCache.materialOf(state), "step", x, y, z,
-                sprinting ? SPRINT_STEP_VOLUME : WALK_STEP_VOLUME,
-                sprinting ? 1.08f : 1.0f, 0, 3);
+        playMaterialTrigger(materialCache.materialOf(state), sprinting ? "stepSprint" : "stepWalk", x, y, z);
     }
 
     /**
@@ -158,8 +192,7 @@ public final class GameplaySoundSink {
             return false;
         }
         if (sneaking) {
-            playMaterial(materialCache.materialOf(groundState), "step", x, y, z,
-                    SNEAK_STEP_VOLUME, 0.94f, 0, 3);
+            playMaterialTrigger(materialCache.materialOf(groundState), "stepSneak", x, y, z);
         } else {
             blockStep(x, y, z, groundState, sprinting);
         }
@@ -171,7 +204,7 @@ public final class GameplaySoundSink {
     }
 
     public void blockFall(double x, double y, double z, BlockState state) {
-        playMaterial(materialCache.materialOf(state), "fall", x, y, z, 0.8f, 1.0f, 2, 2);
+        playMaterialTrigger(materialCache.materialOf(state), "fall", x, y, z);
     }
 
     public void blockLand(Vec3 position, BlockState state) {
@@ -179,7 +212,7 @@ public final class GameplaySoundSink {
     }
 
     public void blockLand(double x, double y, double z, BlockState state) {
-        playMaterial(materialCache.materialOf(state), "land", x, y, z, 0.85f, 1.0f, 2, 2);
+        playMaterialTrigger(materialCache.materialOf(state), "land", x, y, z);
     }
 
     public void blockUse(Vec3 position, BlockState state) {
@@ -191,8 +224,7 @@ public final class GameplaySoundSink {
     }
 
     public void blockUse(double x, double y, double z, BlockState state) {
-        MaterialKind material = materialCache.materialOf(state);
-        playMaterial(material, material.interactive() ? "use" : "hit", x, y, z, 0.55f, 1.05f, 1, 2);
+        playMaterialUse(materialCache.materialOf(state), x, y, z);
     }
 
     public void blockOpen(Vec3 position, BlockState state, boolean open) {
@@ -200,7 +232,7 @@ public final class GameplaySoundSink {
     }
 
     public void blockOpen(double x, double y, double z, BlockState state, boolean open) {
-        playMaterial(materialCache.materialOf(state), open ? "open" : "close", x, y, z, 0.65f, 1.0f, 2, 2);
+        playMaterialTrigger(materialCache.materialOf(state), open ? "open" : "close", x, y, z);
     }
 
     public void itemPickup(Vec3 position) {
@@ -208,11 +240,7 @@ public final class GameplaySoundSink {
     }
 
     public void itemPickup(double x, double y, double z) {
-        AudioEngine current = engine;
-        if (current != null) {
-            current.playSpatial(SoundIds.PLAYER_PICKUP, SoundCategory.PLAYER, x, y, z,
-                    0.7f, 1.0f, 8.0f, 3, 2, 0L);
-        }
+        playCue(routing.gameplay().directCues().get("pickup"), x, y, z);
     }
 
     /** 为物品堆栈播放适当的吃/喝/装备/使用提示。 */
@@ -221,46 +249,29 @@ public final class GameplaySoundSink {
     }
 
     public void itemUse(double x, double y, double z, ItemStack stack) {
+        SoundRoutingData.ItemUseData itemUse = routing.gameplay().itemUse();
         if (stack == null || stack.isEmpty()) {
-            AudioEngine current = engine;
-            if (current != null) {
-                current.playSpatial(SoundIds.UI_CLICK, SoundCategory.PLAYER, x, y, z,
-                        0.45f, 1.0f, 8.0f, 1, 2, 0L);
-            }
+            playCue(itemUse.emptyStack(), x, y, z);
             return;
         }
         String path = itemPaths.pathOf(stack);
         if (stack.item().settings().isConsumable()) {
-            if (path.contains("milk") || path.contains("honey") || path.contains("potion")
-                    || path.contains("bottle") || path.contains("stew")) {
+            if (containsAny(path, itemUse.drinkKeywords())) {
                 drink(x, y, z);
             } else {
                 eat(x, y, z);
             }
             return;
         }
-        if (stack.item().settings().isArmor() || path.contains("armor") || path.contains("shield")) {
-            AudioEngine current = engine;
-            if (current != null) {
-                current.playSpatial(SoundIds.ITEM_EQUIP, SoundCategory.PLAYER, x, y, z,
-                        0.65f, 1.0f, 16.0f, 2, 2, 0L);
-            }
+        if (stack.item().settings().isArmor() || containsAny(path, itemUse.armorKeywords())) {
+            playCue(itemUse.equip(), x, y, z);
             return;
         }
-        if (path.contains("bucket")) {
-            AudioEngine current = engine;
-            if (current != null) {
-                current.playSpatial(stack.item().settings().isFuel() ? SoundIds.ITEM_BUCKET_LAVA
-                        : SoundIds.ITEM_BUCKET_FILL, SoundCategory.PLAYER, x, y, z,
-                        0.7f, 1.0f, 16.0f, 2, 2, 0L);
-            }
+        if (path.contains(itemUse.bucketKeyword())) {
+            playCue(stack.item().settings().isFuel() ? itemUse.bucketFuel() : itemUse.bucketFill(), x, y, z);
             return;
         }
-        AudioEngine current = engine;
-        if (current != null) {
-            current.playSpatial(SoundIds.UI_CLICK, SoundCategory.PLAYER, x, y, z,
-                    0.45f, 1.0f, 8.0f, 1, 2, 0L);
-        }
+        playCue(itemUse.fallback(), x, y, z);
     }
 
     public void eat(Vec3 position) {
@@ -268,11 +279,7 @@ public final class GameplaySoundSink {
     }
 
     public void eat(double x, double y, double z) {
-        AudioEngine current = engine;
-        if (current != null) {
-            current.playSpatial(SoundIds.PLAYER_EAT, SoundCategory.PLAYER, x, y, z,
-                    0.68f, 1.0f, 8.0f, 2, 1, 0L);
-        }
+        playCue(routing.gameplay().directCues().get("eat"), x, y, z);
     }
 
     public void drink(Vec3 position) {
@@ -280,11 +287,7 @@ public final class GameplaySoundSink {
     }
 
     public void drink(double x, double y, double z) {
-        AudioEngine current = engine;
-        if (current != null) {
-            current.playSpatial(SoundIds.PLAYER_DRINK, SoundCategory.PLAYER, x, y, z,
-                    0.68f, 1.0f, 8.0f, 2, 1, 0L);
-        }
+        playCue(routing.gameplay().directCues().get("drink"), x, y, z);
     }
 
     public void hurt(Vec3 position, double amount) {
@@ -294,9 +297,11 @@ public final class GameplaySoundSink {
     public void hurt(double x, double y, double z, double amount) {
         AudioEngine current = engine;
         if (current != null) {
-            float volume = (float) Math.max(0.5, Math.min(1.0, 0.65 + amount * 0.02));
-            current.playSpatial(SoundIds.PLAYER_HURT, SoundCategory.PLAYER, x, y, z,
-                    volume, 1.0f, 12.0f, 6, 1, 0L);
+            SoundRoutingData.HurtData data = routing.gameplay().hurt();
+            float volume = (float) Math.max(data.minVolume(),
+                    Math.min(data.maxVolume(), data.baseVolume() + amount * data.amountFactor()));
+            current.playSpatial(data.sound(), data.category(), x, y, z, volume, data.pitch(), data.range(),
+                    data.priority(), clampVoices(data.maxConcurrent()), data.seed());
         }
     }
 
@@ -305,11 +310,7 @@ public final class GameplaySoundSink {
     }
 
     public void death(double x, double y, double z) {
-        AudioEngine current = engine;
-        if (current != null) {
-            current.playSpatial(SoundIds.PLAYER_DEATH, SoundCategory.PLAYER, x, y, z,
-                    0.95f, 1.0f, 16.0f, 8, 1, 0L);
-        }
+        playCue(routing.gameplay().directCues().get("death"), x, y, z);
     }
 
     public void explosion(Vec3 position, float power) {
@@ -319,9 +320,11 @@ public final class GameplaySoundSink {
     public void explosion(double x, double y, double z, float power) {
         AudioEngine current = engine;
         if (current != null) {
-            float clamped = Math.max(0.1f, Math.min(8.0f, power));
-            current.playSpatial(SoundIds.COMBAT_EXPLOSION, SoundCategory.ENTITY, x, y, z,
-                    1.0f, 1.0f, 24.0f + clamped * 4.0f, 9, 2, 0L);
+            SoundRoutingData.ExplosionData data = routing.gameplay().explosion();
+            float clamped = Math.max(data.minPower(), Math.min(data.maxPower(), power));
+            float range = data.baseRange() + clamped * data.rangePerPower();
+            current.playSpatial(data.sound(), data.category(), x, y, z, data.volume(), data.pitch(), range,
+                    data.priority(), clampVoices(data.maxConcurrent()), data.seed());
         }
     }
 
@@ -339,12 +342,14 @@ public final class GameplaySoundSink {
         if (current == null) {
             return;
         }
-        if (material == MaterialKind.LAVA) {
-            current.playSpatial(material.soundId("place"), SoundCategory.BLOCK, x, y, z,
-                    0.85f, 0.65f, 16.0f, 3, 2, 0L);
+        SoundRoutingData.FluidEnterData data = routing.gameplay().fluidEnter();
+        if (material == data.lava().material()) {
+            SoundRoutingData.FluidLavaData lava = data.lava();
+            current.playSpatial(material.soundId(lava.action()), lava.category(), x, y, z,
+                    lava.volume(), lava.pitch(), lava.range(), lava.priority(),
+                    clampVoices(lava.maxConcurrent()), lava.seed());
         } else {
-            current.playSpatial(SoundIds.PLAYER_SPLASH, SoundCategory.PLAYER, x, y, z,
-                    0.8f, 1.0f, 12.0f, 3, 2, 0L);
+            playCue(data.other(), x, y, z);
         }
     }
 
@@ -361,8 +366,10 @@ public final class GameplaySoundSink {
         }
         EntityCueCache.EntityCue cue = entityCues.cue(entityTypeId, action, mappings);
         SoundMapping mapping = cue.mapping();
+        SoundRoutingData.GameplayData data = routing.gameplay();
         current.playAtEntity(cue.sound(), mapping.category(), entityId, x, y, z, true,
-                mapping.volume(), mapping.pitch(), mapping.range(), 1, 2, cue.seed());
+                mapping.volume(), mapping.pitch(), mapping.range(), data.entitySoundPriority(),
+                clampVoices(data.entitySoundMaxConcurrent()), cue.seed());
     }
 
     /** 在世界位置映射并播放任何已注册的声音事件 id。 */
@@ -380,14 +387,16 @@ public final class GameplaySoundSink {
         long seed = eventId == null ? 0L : eventId.hashCode();
         float volume = Math.max(0.0f, mapping.volume() * volumeScale);
         float pitch = Math.max(0.01f, Math.min(8.0f, mapping.pitch() * pitchScale));
+        SoundRoutingData.GameplayData data = routing.gameplay();
         if (mapping.looping()) {
             // 环境/天气/音乐循环是非位置床；通过合并的原始数据入队
             // 路径（游戏线程上没有 PositionalSound/builder/handle 分配）。
             current.playGlobalLoop(mapping.sound(), mapping.category(), volume, pitch, mapping.range(),
-                    1, 1, seed);
+                    data.loopingEventPriority(), clampVoices(data.loopingEventMaxConcurrent()), seed);
         } else {
             current.playSpatial(mapping.sound(), mapping.category(), x, y, z, volume, pitch,
-                    mapping.range(), 1, 4, seed);
+                    mapping.range(), data.nonLoopingEventPriority(),
+                    clampVoices(data.nonLoopingEventMaxConcurrent()), seed);
         }
     }
 
@@ -397,41 +406,31 @@ public final class GameplaySoundSink {
 
     /** 将共享的 UI 声音映射到其程序提示（无分配）。 */
     public void ui(UiSound sound) {
-        if (sound == null) {
+        if (sound == null || engine == null) {
             return;
         }
-        AudioEngine current = engine;
-        if (current == null) {
-            return;
-        }
-        switch (sound) {
-            case HOVER -> current.playGlobal(SoundIds.UI_HOVER, SoundCategory.UI, 0.45f, 1.0f, 0, 4, 0L);
-            case PRESS -> current.playGlobal(SoundIds.UI_CLICK, SoundCategory.UI, 0.72f, 1.0f, 0, 4, 0L);
-            case NAVIGATE -> current.playGlobal(SoundIds.UI_NAVIGATE, SoundCategory.UI, 0.58f, 1.0f, 0, 4, 0L);
-            case OPEN -> current.playGlobal(SoundIds.UI_OPEN, SoundCategory.UI, 0.62f, 1.0f, 0, 4, 0L);
-            case CLOSE -> current.playGlobal(SoundIds.UI_CLOSE, SoundCategory.UI, 0.62f, 1.0f, 0, 4, 0L);
-            case ERROR -> current.playGlobal(SoundIds.UI_ERROR, SoundCategory.UI, 0.68f, 1.0f, 0, 4, 0L);
-        }
+        SoundRoutingData.PlaybackCue cue = routing.gameplay().uiPlayback().get(sound.name());
+        playGlobalCue(cue);
     }
 
     public void uiConfirm() {
-        AudioEngine current = engine;
-        if (current != null) {
-            current.playGlobal(SoundIds.UI_CONFIRM, SoundCategory.UI, 0.72f, 1.0f, 0, 4, 0L);
-        }
+        playGlobalCue(routing.gameplay().uiPlayback().get("CONFIRM"));
     }
 
     public void uiTab() {
-        AudioEngine current = engine;
-        if (current != null) {
-            current.playGlobal(SoundIds.UI_TAB, SoundCategory.UI, 0.6f, 1.0f, 0, 4, 0L);
-        }
+        playGlobalCue(routing.gameplay().uiPlayback().get("TAB"));
     }
 
     public void uiScroll() {
-        AudioEngine current = engine;
-        if (current != null) {
-            current.playGlobal(SoundIds.UI_SCROLL, SoundCategory.UI, 0.5f, 1.0f, 0, 4, 0L);
+        playGlobalCue(routing.gameplay().uiPlayback().get("SCROLL"));
+    }
+
+    private static boolean containsAny(String value, List<String> keywords) {
+        for (String keyword : keywords) {
+            if (value.contains(keyword)) {
+                return true;
+            }
         }
+        return false;
     }
 }

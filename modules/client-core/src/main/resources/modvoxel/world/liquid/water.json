@@ -1,0 +1,19 @@
+{
+  "kind": "WATER",
+  "groupId": "modvoxel:water",
+  "colors": {
+    "deep": "#2866AC",
+    "mid": "#4C97D6",
+    "light": "#B2E0F6",
+    "glint": "#DFF4FF"
+  },
+  "textureAlpha": 245,
+  "alpha": 0.62,
+  "opaqueEmissionThreshold": 0.99,
+  "fogColor": [0.035, 0.15, 0.31],
+  "fogStartFraction": 0.04,
+  "fogEndFraction": 0.38,
+  "tintAlpha": 0.18,
+  "ambientScale": 0.72,
+  "hideSky": true
+}

@@ -8,6 +8,10 @@ import dev.modvoxel.api.mod.ModContext;
 import dev.modvoxel.api.mod.ModInitializer;
 import dev.modvoxel.api.registry.GameRegistry;
 import dev.modvoxel.api.registry.RegistryFrozenException;
+import dev.modvoxel.api.resource.ClasspathResourceManager;
+import dev.modvoxel.api.resource.ClasspathResourceSource;
+import dev.modvoxel.api.resource.ResourceManager;
+import dev.modvoxel.api.resource.ResourceSource;
 import dev.modvoxel.api.sound.SoundRegistry;
 
 import java.io.IOException;
@@ -95,6 +99,7 @@ public final class ModLoader {
     public ModLoadResult loadSources(Collection<ModSource> discovered) {
         List<ModSource> ordered = resolver.resolve(discovered);
         List<ModContainer> containers = new ArrayList<>(ordered.size());
+        ResourceManager resourceManager = null;
         try {
             List<List<ModInitializer>> initializers = new ArrayList<>(ordered.size());
             for (ModSource source : ordered) {
@@ -113,6 +118,12 @@ public final class ModLoader {
                 initializers.add(constructed);
                 container.transition(ModState.CONSTRUCTED);
             }
+            List<ResourceSource> resourceSources = new ArrayList<>(containers.size() + 1);
+            resourceSources.add(new ClasspathResourceSource("classpath:modvoxel-core", sharedClassLoader));
+            for (ModContainer container : containers) {
+                resourceSources.add(new ClasspathResourceSource("mod:" + container.id(), container.classLoader()));
+            }
+            resourceManager = new ClasspathResourceManager(resourceSources);
 
             for (int index = 0; index < containers.size(); index++) {
                 ModContainer container = containers.get(index);
@@ -126,7 +137,8 @@ public final class ModLoader {
                         Objects.requireNonNull(
                                 loggerFactory.create("modvoxel.mod." + container.id()),
                                 "logger for mod " + container.id()),
-                        sounds);
+                        sounds,
+                        resourceManager);
                 try {
                     for (ModInitializer initializer : initializers.get(index)) {
                         initializer.onInitialize(context);
@@ -150,14 +162,24 @@ public final class ModLoader {
                                 + ModErrors.describe(failure), failure);
             }
             logger.info("Loaded {0} mod(s); registries are frozen", containers.size());
-            return new ModLoadResult(containers);
+            return new ModLoadResult(containers, resourceManager);
         } catch (RuntimeException | Error failure) {
-            closeAfterFailure(containers, failure);
+            closeAfterFailure(containers, resourceManager, failure);
             throw failure;
         }
     }
 
-    private static void closeAfterFailure(List<ModContainer> containers, Throwable primary) {
+    private static void closeAfterFailure(
+            List<ModContainer> containers,
+            ResourceManager resourceManager,
+            Throwable primary) {
+        if (resourceManager != null) {
+            try {
+                resourceManager.close();
+            } catch (RuntimeException closeFailure) {
+                primary.addSuppressed(closeFailure);
+            }
+        }
         for (ModContainer container : containers) {
             try {
                 container.classHandle().close();

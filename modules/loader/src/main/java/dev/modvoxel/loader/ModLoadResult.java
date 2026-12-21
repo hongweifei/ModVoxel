@@ -1,5 +1,7 @@
 package dev.modvoxel.loader;
 
+import dev.modvoxel.api.resource.ResourceManager;
+
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.List;
@@ -13,10 +15,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class ModLoadResult implements AutoCloseable {
 
     private final List<ModContainer> mods;
+    private final ResourceManager resources;
     private final AtomicBoolean closed = new AtomicBoolean();
 
-    ModLoadResult(List<ModContainer> mods) {
+    ModLoadResult(List<ModContainer> mods, ResourceManager resources) {
         this.mods = List.copyOf(Objects.requireNonNull(mods, "mods"));
+        this.resources = Objects.requireNonNull(resources, "resources");
     }
 
     /** 模组按照初始化顺序（依赖项位于依赖项之前）。 */
@@ -26,6 +30,17 @@ public final class ModLoadResult implements AutoCloseable {
 
     public int size() {
         return mods.size();
+    }
+
+    /**
+     * 为此运行时所有已加载模组与核心命名空间共享的只读资源管理器。
+     *
+     * <p>来源从低优先级到高优先级排列：核心类路径最先，模组按解析后的初始化顺序随后。同一位置
+     * 由靠后的来源覆盖靠前的来源，高优先级来源打开或读取失败时立即抛出
+     * {@link dev.modvoxel.api.resource.ResourceException}。关闭结果同时清空缓存并拒绝后续访问。</p>
+     */
+    public ResourceManager resources() {
+        return resources;
     }
 
     public Optional<ModContainer> find(String modId) {
@@ -53,6 +68,7 @@ public final class ModLoadResult implements AutoCloseable {
         if (!closed.compareAndSet(false, true)) {
             return;
         }
+        resources.close();
         IOException firstFailure = null;
         for (ModContainer mod : mods) {
             try {

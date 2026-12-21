@@ -225,9 +225,10 @@ public final class SettingsScreen extends UiScreen {
         UiTheme theme = host.theme();
         UiViewport viewport = host.viewport();
         float preservedScroll = scrollView != null && builtTab == selectedTab ? scrollView.scrollOffset() : 0.0f;
+        UiLayoutData.Settings layout = UiLayoutData.data().settings();
         float margin = theme.spacing().md();
-        float panelWidth = Math.min(viewport.virtualWidth() - margin * 2.0f, 1040.0f);
-        float panelHeight = Math.min(viewport.virtualHeight() - margin * 2.0f, 760.0f);
+        float panelWidth = Math.min(viewport.virtualWidth() - margin * 2.0f, layout.panelMaxWidth());
+        float panelHeight = Math.min(viewport.virtualHeight() - margin * 2.0f, layout.panelMaxHeight());
         float padding = viewport.virtualWidth() < 720.0f ? theme.spacing().md() : theme.spacing().lg();
         float innerWidth = Math.max(0.0f, panelWidth - padding * 2.0f);
 
@@ -235,7 +236,7 @@ public final class SettingsScreen extends UiScreen {
         root.align(UiAlign.CENTER, UiAlign.CENTER);
         UiPanel panel = new UiPanel(UiPanel.Surface.RAISED);
         panel.radius(UiPanel.Radius.LG).shadow(true).padding(padding).gap(theme.spacing().sm());
-        panel.width(panelWidth).height(Math.max(260.0f, panelHeight));
+        panel.width(panelWidth).height(Math.max(layout.panelMinHeight(), panelHeight));
         panel.id("settings.panel");
 
         ensureSearchField(strings);
@@ -245,7 +246,8 @@ public final class SettingsScreen extends UiScreen {
         titleRow.add(new UiLabel(strings.text("settings.title"), UiTextRole.HEADING).singleLine());
         header.add(titleRow);
         header.add(UiSpacer.flexible());
-        float searchWidth = Math.min(340.0f, Math.max(160.0f, innerWidth * 0.42f));
+        float searchWidth = Math.min(layout.searchMaxWidth(), Math.max(layout.searchMinWidth(),
+                innerWidth * layout.searchWidthFraction()));
         UiRow searchRow = new UiRow(theme.spacing().xs()).crossAlign(UiAlign.CENTER);
         searchRow.width(searchWidth);
         searchRow.add(new UiGlyphNode(UiGlyph.SEARCH, 16.0f, 16.0f, UiTone.ACCENT));

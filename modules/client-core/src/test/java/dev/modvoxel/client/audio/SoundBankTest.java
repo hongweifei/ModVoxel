@@ -8,9 +8,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -19,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SoundBankTest {
 
     private static final int RATE = 48_000;
+    private static final long WAIT_TIMEOUT_MILLIS = 15_000L;
 
     private static PcmBuffer tone(int frames) {
         float[] samples = new float[frames];
@@ -82,7 +81,6 @@ class SoundBankTest {
     }
 
     private void boundedPrewarmStopsAtBudgetAndNeverPrewarmsLongLoops() throws InterruptedException {
-        CountDownLatch written = new CountDownLatch(1);
         AudioSink sink = new AudioSink() {
             @Override
             public int channels() {
@@ -91,7 +89,6 @@ class SoundBankTest {
 
             @Override
             public void write(short[] interleavedStereo, int frames) {
-                written.countDown();
                 try {
                     Thread.sleep(1L);
                 } catch (InterruptedException interrupted) {
@@ -109,15 +106,16 @@ class SoundBankTest {
         long residentBefore = bank.cacheBytes();
         AudioEngine engine = new AudioEngine(bank, AudioSettings.DEFAULT, sink, RATE, 512)
                 .setLowMemoryProfile(true)
+                .setThreadPriority(Thread.NORM_PRIORITY)
                 .setPrewarmLimits(0L, 8, 1024L * 1024L)
                 .setLogger(line -> {
                 });
         engine.start();
-        assertTrue(written.await(10, TimeUnit.SECONDS));
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-        while (engine.prewarmedCount() < 8 && System.nanoTime() < deadline) {
-            Thread.sleep(5L);
-        }
+        assertTrue(engine.awaitOutputReady(WAIT_TIMEOUT_MILLIS),
+                "audio thread did not become ready: " + state(engine));
+        assertTrue(engine.awaitFirstBlock(WAIT_TIMEOUT_MILLIS),
+                "audio thread did not start: " + state(engine));
+        engine.awaitPrewarmedAtLeast(8, WAIT_TIMEOUT_MILLIS);
         // 给任何过于急切的工人一点时间，让其超过预算（如果损坏）。
         Thread.sleep(60L);
         long prewarmed = engine.prewarmedCount();
@@ -134,7 +132,12 @@ class SoundBankTest {
                 "long music loops must not be prewarmed");
         assertFalse(engine.bank().isCached(SoundIds.AMBIENT_CAVE, RATE, 0L),
                 "long ambient loops must not be prewarmed");
-        assertTrue(engine.closeAndAwait(5000L));
+        assertTrue(engine.closeAndAwait(WAIT_TIMEOUT_MILLIS));
+    }
+
+    private static String state(AudioEngine engine) {
+        return "running=" + engine.isRunning() + " failed=" + engine.isFailed()
+                + " reason='" + engine.failureReason() + "'";
     }
 
     private void lowMemoryProfileCapsCacheAndVoicesAndRestoresFullProfile() {

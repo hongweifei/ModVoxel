@@ -4,6 +4,7 @@ import dev.modvoxel.client.text.TextAlignment;
 import dev.modvoxel.client.ui.UiCheckbox;
 import dev.modvoxel.client.ui.UiColumn;
 import dev.modvoxel.client.ui.UiLabel;
+import dev.modvoxel.client.ui.UiLayoutData;
 import dev.modvoxel.client.ui.UiNode;
 import dev.modvoxel.client.ui.UiRow;
 import dev.modvoxel.client.ui.UiSlider;
@@ -38,7 +39,7 @@ public final class SettingsLayout {
     }
 
     public static UiNode sliderControl(UiSlider slider, String id) {
-        slider.id(id).width(220.0f);
+        slider.id(id).width(UiLayoutData.data().settings().controlWidth());
         slider.showValue(true);
         // 周围的 settingRow 已经渲染出标签；仅绘制值标题。
         slider.label("");
@@ -48,7 +49,7 @@ public final class SettingsLayout {
     public static UiLabel readOnlyValue(UiTheme theme, String value) {
         UiLabel label = new UiLabel(value, UiTextRole.BODY).tone(UiTone.MUTED).singleLine()
                 .align(TextAlignment.RIGHT);
-        label.width(220.0f);
+        label.width(UiLayoutData.data().settings().controlWidth());
         return label;
     }
 

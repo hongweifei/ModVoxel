@@ -1,6 +1,7 @@
 package dev.modvoxel.client.audio;
 
 import dev.modvoxel.api.ResourceLocation;
+import dev.modvoxel.client.audio.data.SoundRoutingData;
 import dev.modvoxel.client.audio.synth.MaterialKind;
 import dev.modvoxel.client.audio.synth.SoundArchetype;
 import dev.modvoxel.client.ui.UiSound;
@@ -165,14 +166,7 @@ public final class SoundIds {
     }
 
     public static ResourceLocation ui(UiSound sound) {
-        return switch (sound) {
-            case HOVER -> UI_HOVER;
-            case PRESS -> UI_CLICK;
-            case NAVIGATE -> UI_NAVIGATE;
-            case OPEN -> UI_OPEN;
-            case CLOSE -> UI_CLOSE;
-            case ERROR -> UI_ERROR;
-        };
+        return SoundRoutingData.get().gameplay().uiPlayback().get(sound.name()).sound();
     }
 
     /** 任何已注册声音事件 id 的确定性语义映射。 */

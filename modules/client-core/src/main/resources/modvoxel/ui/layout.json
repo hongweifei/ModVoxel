@@ -1,0 +1,20 @@
+{
+  "viewport": {
+    "minVirtualWidth": 640.0,
+    "minVirtualHeight": 360.0,
+    "compactMaxWidth": 720.0,
+    "regularMaxWidth": 1100.0,
+    "maxScale": 4.0,
+    "targetVirtualWidth": 1280.0,
+    "targetVirtualHeight": 720.0
+  },
+  "settings": {
+    "panelMaxWidth": 1040.0,
+    "panelMaxHeight": 760.0,
+    "panelMinHeight": 260.0,
+    "controlWidth": 220.0,
+    "searchMaxWidth": 340.0,
+    "searchMinWidth": 160.0,
+    "searchWidthFraction": 0.42
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "palettes": {
+    "BlockPlants.drawFlower": {
+      "open": "#8A6AB8",
+      "witherRose": "#5A5248",
+      "witherRose2": "#B86AE8",
+      "witherRose3": "#8A4AB8",
+      "sunflower": "#6B3F22"
+    },
+    "BlockPlants.drawPlant": {
+      "caneSugarCane": "#86B84A",
+      "lichenGlowLichen": "#7AD8B0",
+      "glowLichen": "#D8FFE8",
+      "leafLitter": "#B87A3A",
+      "leafLitter2": "#C9A04A",
+      "greenSmall": "#5EB85A",
+      "greenSmall2": "#3F8A42",
+      "petalTorch": "#FFA24A"
+    },
+    "BlockPlants.drawCropBlock": {
+      "wheat": "#8A9A3A",
+      "potatoes": "#B68A4A",
+      "potatoes2": "#D9B06A",
+      "beetroots": "#7A2030",
+      "cocoa": "#B86A2E",
+      "cocoa2": "#6E3A1A",
+      "cocoa3": "#E89A5A",
+      "netherWart": "#5A2A2A",
+      "netherWart2": "#A82A32",
+      "netherWart3": "#F29A8A",
+      "pitcherCrop": "#6A9A4A",
+      "pitcherCrop2": "#A85AB8",
+      "pitcherCrop3": "#D8F2A0",
+      "pumpkin": "#5E9A3A",
+      "attached": "#C86A1A",
+      "attached2": "#D8E86A",
+      "sweetBerryBush": "#2E6A2E"
+    },
+    "BlockPlants.drawMushroom": {
+      "capShelf": "#A86A4A",
+      "brown": "#B8AE98"
+    },
+    "BlockPlants.drawVine": {
+      "greenCave": "#3A9A7A",
+      "greenTwisting": "#2FA89A",
+      "plant": "#FF9A3A"
+    },
+    "BlockPlants.drawLilyPad": {
+      "lilyPadFlower": "#F2B8D0"
+    },
+    "BlockPlants.drawSeagrass": {
+      "greenTall": "#2E8A7A",
+      "tall": "#E8F2A0",
+      "tall2": "#8AD8B0"
+    },
+    "BlockPlants.drawKelp": {
+      "greenPlant": "#3A7A4A",
+      "greenPlant2": "#4A8A3A"
+    },
+    "BlockPlants.drawRoots": {
+      "hanging": "#B88A6A",
+      "crimson": "#D84A4A",
+      "warped": "#4A7A32",
+      "warped2": "#7AAA4A",
+      "warped3": "#6A9A3A"
+    },
+    "BlockPlants.drawPotted": {
+      "bamboo": "#8AB84A",
+      "bamboo2": "#5A7A32",
+      "rootWarped": "#8A6248",
+      "azalea": "#3A6A2E",
+      "lilyOfTheValley": "#E8D86A"
+    }
+  }
+}

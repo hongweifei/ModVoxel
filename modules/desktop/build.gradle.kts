@@ -60,10 +60,6 @@ application {
     mainClass.set("dev.modvoxel.desktop.DesktopMain")
 }
 
-tasks.named<ProcessResources>("processResources") {
-    from("shaders/gl") { into("shaders/gl") }
-}
-
 val bundledMods = extensions.getByType<BundledModsExtension>()
 bundledMods.runModsDir.set(rootProject.layout.projectDirectory.dir(".work/desktop-run/mods"))
 

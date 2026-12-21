@@ -11,15 +11,20 @@ import java.util.Objects;
  */
 public final class UiSettings {
 
-    public static final int MIN_RENDER_DISTANCE = 2;
-    public static final int MAX_RENDER_DISTANCE = 16;
-    public static final float MIN_FOV = 50.0f;
-    public static final float MAX_FOV = 110.0f;
+    private static final UiSettingsDefaults.Data DEFAULTS = UiSettingsDefaults.data();
+    private static final UiSettingsDefaults.Defaults DEFAULT_VALUES = DEFAULTS.defaults();
+    private static final UiSettingsDefaults.Bounds BOUNDS = DEFAULTS.bounds();
+    private static final WindowMode DEFAULT_WINDOW_MODE = WindowMode.valueOf(DEFAULT_VALUES.windowMode());
+
+    public static final int MIN_RENDER_DISTANCE = BOUNDS.renderDistanceMin();
+    public static final int MAX_RENDER_DISTANCE = BOUNDS.renderDistanceMax();
+    public static final float MIN_FOV = BOUNDS.fovMin();
+    public static final float MAX_FOV = BOUNDS.fovMax();
     public static final float UI_SCALE_AUTO = UiViewport.AUTO_SCALE;
-    public static final float MIN_UI_SCALE = 1.0f;
-    public static final float MAX_UI_SCALE = 3.0f;
-    public static final float[] UI_SCALE_PRESETS = {UI_SCALE_AUTO, 1.0f, 1.5f, 2.0f, 3.0f};
-    public static final int MAX_RESOLUTION = 7680;
+    public static final float MIN_UI_SCALE = BOUNDS.uiScaleMin();
+    public static final float MAX_UI_SCALE = BOUNDS.uiScaleMax();
+    public static final float[] UI_SCALE_PRESETS = toFloatArray(BOUNDS.uiScalePresets());
+    public static final int MAX_RESOLUTION = BOUNDS.maxResolution();
 
     /** 平台窗口层应用的窗口呈现模式。 */
     public enum WindowMode {
@@ -48,30 +53,30 @@ public final class UiSettings {
         }
     }
 
-    private int renderDistance = 6;
-    private float fov = 70.0f;
-    private boolean vsync = true;
-    private WindowMode windowMode = WindowMode.WINDOWED;
-    private int resolutionWidth = 1280;
-    private int resolutionHeight = 720;
-    private int particleLevel = 2;
-    private boolean smoothLighting;
-    private String themeId = UiTheme.DARK.id();
-    private String nonContrastThemeId = UiTheme.DARK.id();
-    private String languageCode = UiStrings.ENGLISH;
-    private float uiScale = UI_SCALE_AUTO;
-    private boolean reducedMotion;
-    private boolean subtitles;
-    private float mouseSensitivity = 1.0f;
-    private boolean invertY;
-    private boolean touchControls;
-    private float masterVolume = 0.8f;
-    private float musicVolume = 0.6f;
-    private float effectsVolume = 0.8f;
-    private float ambientVolume = 0.65f;
-    private boolean audioMuted;
-    private String audioDeviceId = "";
-    private String backendName = "OPENGL";
+    private int renderDistance = DEFAULT_VALUES.renderDistance();
+    private float fov = DEFAULT_VALUES.fov();
+    private boolean vsync = DEFAULT_VALUES.vsync();
+    private WindowMode windowMode = DEFAULT_WINDOW_MODE;
+    private int resolutionWidth = DEFAULT_VALUES.resolutionWidth();
+    private int resolutionHeight = DEFAULT_VALUES.resolutionHeight();
+    private int particleLevel = DEFAULT_VALUES.particleLevel();
+    private boolean smoothLighting = DEFAULT_VALUES.smoothLighting();
+    private String themeId = DEFAULT_VALUES.themeId();
+    private String nonContrastThemeId = DEFAULT_VALUES.themeId();
+    private String languageCode = DEFAULT_VALUES.language();
+    private float uiScale = DEFAULT_VALUES.uiScale();
+    private boolean reducedMotion = DEFAULT_VALUES.reducedMotion();
+    private boolean subtitles = DEFAULT_VALUES.subtitles();
+    private float mouseSensitivity = DEFAULT_VALUES.mouseSensitivity();
+    private boolean invertY = DEFAULT_VALUES.invertY();
+    private boolean touchControls = DEFAULT_VALUES.touchControls();
+    private float masterVolume = DEFAULT_VALUES.masterVolume();
+    private float musicVolume = DEFAULT_VALUES.musicVolume();
+    private float effectsVolume = DEFAULT_VALUES.effectsVolume();
+    private float ambientVolume = DEFAULT_VALUES.ambientVolume();
+    private boolean audioMuted = DEFAULT_VALUES.audioMuted();
+    private String audioDeviceId = DEFAULT_VALUES.audioDeviceId();
+    private String backendName = DEFAULT_VALUES.backendName();
 
     private final List<Runnable> listeners = new ArrayList<>(4);
 
@@ -88,37 +93,47 @@ public final class UiSettings {
 
     /** 将每个设置恢复为其确定性默认值并通知监听器一次。 */
     public void resetDefaults() {
-        boolean changed = renderDistance != 6 || Math.abs(fov - 70.0f) > 1.0e-4f || vsync != true
-                || windowMode != WindowMode.WINDOWED || resolutionWidth != 1280 || resolutionHeight != 720
-                || particleLevel != 2 || smoothLighting || !UiTheme.DARK.id().equals(themeId)
-                || !UiStrings.ENGLISH.equals(languageCode) || Math.abs(uiScale - UI_SCALE_AUTO) > 1.0e-4f
-                || reducedMotion || subtitles || Math.abs(mouseSensitivity - 1.0f) > 1.0e-4f
-                || invertY || touchControls || Math.abs(masterVolume - 0.8f) > 1.0e-4f
-                || Math.abs(musicVolume - 0.6f) > 1.0e-4f || Math.abs(effectsVolume - 0.8f) > 1.0e-4f
-                || Math.abs(ambientVolume - 0.65f) > 1.0e-4f || audioMuted || !audioDeviceId.isEmpty();
-        renderDistance = 6;
-        fov = 70.0f;
-        vsync = true;
-        windowMode = WindowMode.WINDOWED;
-        resolutionWidth = 1280;
-        resolutionHeight = 720;
-        particleLevel = 2;
-        smoothLighting = false;
-        themeId = UiTheme.DARK.id();
-        nonContrastThemeId = UiTheme.DARK.id();
-        languageCode = UiStrings.ENGLISH;
-        uiScale = UI_SCALE_AUTO;
-        reducedMotion = false;
-        subtitles = false;
-        mouseSensitivity = 1.0f;
-        invertY = false;
-        touchControls = false;
-        masterVolume = 0.8f;
-        musicVolume = 0.6f;
-        effectsVolume = 0.8f;
-        ambientVolume = 0.65f;
-        audioMuted = false;
-        audioDeviceId = "";
+        UiSettingsDefaults.Defaults defaults = DEFAULT_VALUES;
+        boolean changed = renderDistance != defaults.renderDistance()
+                || Math.abs(fov - defaults.fov()) > 1.0e-4f || vsync != defaults.vsync()
+                || windowMode != DEFAULT_WINDOW_MODE
+                || resolutionWidth != defaults.resolutionWidth() || resolutionHeight != defaults.resolutionHeight()
+                || particleLevel != defaults.particleLevel() || smoothLighting != defaults.smoothLighting()
+                || !defaults.themeId().equals(themeId)
+                || !defaults.language().equals(languageCode)
+                || Math.abs(uiScale - defaults.uiScale()) > 1.0e-4f
+                || reducedMotion != defaults.reducedMotion() || subtitles != defaults.subtitles()
+                || Math.abs(mouseSensitivity - defaults.mouseSensitivity()) > 1.0e-4f
+                || invertY != defaults.invertY() || touchControls != defaults.touchControls()
+                || Math.abs(masterVolume - defaults.masterVolume()) > 1.0e-4f
+                || Math.abs(musicVolume - defaults.musicVolume()) > 1.0e-4f
+                || Math.abs(effectsVolume - defaults.effectsVolume()) > 1.0e-4f
+                || Math.abs(ambientVolume - defaults.ambientVolume()) > 1.0e-4f
+                || audioMuted != defaults.audioMuted()
+                || !defaults.audioDeviceId().equals(audioDeviceId);
+        renderDistance = defaults.renderDistance();
+        fov = defaults.fov();
+        vsync = defaults.vsync();
+        windowMode = DEFAULT_WINDOW_MODE;
+        resolutionWidth = defaults.resolutionWidth();
+        resolutionHeight = defaults.resolutionHeight();
+        particleLevel = defaults.particleLevel();
+        smoothLighting = defaults.smoothLighting();
+        themeId = defaults.themeId();
+        nonContrastThemeId = defaults.themeId();
+        languageCode = defaults.language();
+        uiScale = defaults.uiScale();
+        reducedMotion = defaults.reducedMotion();
+        subtitles = defaults.subtitles();
+        mouseSensitivity = defaults.mouseSensitivity();
+        invertY = defaults.invertY();
+        touchControls = defaults.touchControls();
+        masterVolume = defaults.masterVolume();
+        musicVolume = defaults.musicVolume();
+        effectsVolume = defaults.effectsVolume();
+        ambientVolume = defaults.ambientVolume();
+        audioMuted = defaults.audioMuted();
+        audioDeviceId = defaults.audioDeviceId();
         if (changed) {
             fire();
         }
@@ -170,7 +185,7 @@ public final class UiSettings {
     }
 
     public void setWindowMode(WindowMode mode) {
-        WindowMode next = mode == null ? WindowMode.WINDOWED : mode;
+        WindowMode next = mode == null ? DEFAULT_WINDOW_MODE : mode;
         if (next != windowMode) {
             windowMode = next;
             fire();
@@ -204,7 +219,7 @@ public final class UiSettings {
     }
 
     public void setParticleLevel(int value) {
-        int clamped = Math.max(0, Math.min(3, value));
+        int clamped = Math.max(BOUNDS.particleMin(), Math.min(BOUNDS.particleMax(), value));
         if (clamped != particleLevel) {
             particleLevel = clamped;
             fire();
@@ -227,7 +242,7 @@ public final class UiSettings {
     }
 
     public void setThemeId(String value) {
-        String normalized = value == null || value.isBlank() ? UiTheme.DARK.id() : value.trim();
+        String normalized = value == null || value.isBlank() ? DEFAULT_VALUES.themeId() : value.trim();
         if (normalized.equals(themeId)) {
             return;
         }
@@ -252,7 +267,7 @@ public final class UiSettings {
     }
 
     public void setLanguageCode(String value) {
-        String normalized = UiStrings.normalize(value == null ? UiStrings.ENGLISH : value);
+        String normalized = UiStrings.normalize(value == null ? DEFAULT_VALUES.language() : value);
         if (!normalized.equals(languageCode)) {
             languageCode = normalized;
             fire();
@@ -273,7 +288,7 @@ public final class UiSettings {
         if (!Float.isFinite(value) || value <= UI_SCALE_AUTO) {
             next = UI_SCALE_AUTO;
         } else {
-            next = snap(clamp(value, MIN_UI_SCALE, MAX_UI_SCALE), 0.25f);
+            next = snap(clamp(value, MIN_UI_SCALE, MAX_UI_SCALE), BOUNDS.uiScaleStep());
         }
         if (Math.abs(next - uiScale) > 1.0e-4f) {
             uiScale = next;
@@ -308,7 +323,8 @@ public final class UiSettings {
     }
 
     public void setMouseSensitivity(float value) {
-        float clamped = snap(clamp(value, 0.2f, 3.0f), 0.05f);
+        float clamped = snap(clamp(value, BOUNDS.mouseSensitivityMin(), BOUNDS.mouseSensitivityMax()),
+                BOUNDS.mouseSensitivityStep());
         if (Math.abs(clamped - mouseSensitivity) > 1.0e-4f) {
             mouseSensitivity = clamped;
             fire();
@@ -342,7 +358,7 @@ public final class UiSettings {
     }
 
     public void setMasterVolume(float value) {
-        float clamped = clamp(value, 0.0f, 1.0f);
+        float clamped = clamp(value, BOUNDS.volumeMin(), BOUNDS.volumeMax());
         if (Math.abs(clamped - masterVolume) > 1.0e-4f) {
             masterVolume = clamped;
             fire();
@@ -354,7 +370,7 @@ public final class UiSettings {
     }
 
     public void setMusicVolume(float value) {
-        float clamped = clamp(value, 0.0f, 1.0f);
+        float clamped = clamp(value, BOUNDS.volumeMin(), BOUNDS.volumeMax());
         if (Math.abs(clamped - musicVolume) > 1.0e-4f) {
             musicVolume = clamped;
             fire();
@@ -370,7 +386,7 @@ public final class UiSettings {
     }
 
     public void setAmbientVolume(float value) {
-        float clamped = clamp(value, 0.0f, 1.0f);
+        float clamped = clamp(value, BOUNDS.volumeMin(), BOUNDS.volumeMax());
         if (Math.abs(clamped - ambientVolume) > 1.0e-4f) {
             ambientVolume = clamped;
             fire();
@@ -408,7 +424,7 @@ public final class UiSettings {
     }
 
     public void setEffectsVolume(float value) {
-        float clamped = clamp(value, 0.0f, 1.0f);
+        float clamped = clamp(value, BOUNDS.volumeMin(), BOUNDS.volumeMax());
         if (Math.abs(clamped - effectsVolume) > 1.0e-4f) {
             effectsVolume = clamped;
             fire();
@@ -446,7 +462,7 @@ public final class UiSettings {
     }
 
     public void setMouseSensitivitySilently(float value) {
-        this.mouseSensitivity = clamp(value, 0.2f, 3.0f);
+        this.mouseSensitivity = clamp(value, BOUNDS.mouseSensitivityMin(), BOUNDS.mouseSensitivityMax());
     }
 
     public void setFovSilently(float value) {
@@ -458,11 +474,11 @@ public final class UiSettings {
     }
 
     public void setThemeIdSilently(String value) {
-        String normalized = value == null || value.isBlank() ? UiTheme.DARK.id() : value.trim();
+        String normalized = value == null || value.isBlank() ? DEFAULT_VALUES.themeId() : value.trim();
         try {
             normalized = UiTheme.byId(normalized).id();
         } catch (IllegalArgumentException unknown) {
-            normalized = UiTheme.DARK.id();
+            normalized = DEFAULT_VALUES.themeId();
         }
         themeId = normalized;
         if (!UiTheme.HIGH_CONTRAST.id().equals(normalized)) {
@@ -471,19 +487,19 @@ public final class UiSettings {
     }
 
     public void setLanguageCodeSilently(String value) {
-        languageCode = UiStrings.normalize(value == null ? UiStrings.ENGLISH : value);
+        languageCode = UiStrings.normalize(value == null ? DEFAULT_VALUES.language() : value);
     }
 
     public void setUiScaleSilently(float value) {
         if (!Float.isFinite(value) || value <= UI_SCALE_AUTO) {
             uiScale = UI_SCALE_AUTO;
         } else {
-            uiScale = snap(clamp(value, MIN_UI_SCALE, MAX_UI_SCALE), 0.25f);
+            uiScale = snap(clamp(value, MIN_UI_SCALE, MAX_UI_SCALE), BOUNDS.uiScaleStep());
         }
     }
 
     public void setWindowModeSilently(WindowMode mode) {
-        windowMode = mode == null ? WindowMode.WINDOWED : mode;
+        windowMode = mode == null ? DEFAULT_WINDOW_MODE : mode;
     }
 
     public void setResolutionSilently(int width, int height) {
@@ -500,7 +516,7 @@ public final class UiSettings {
     }
 
     public void setParticleLevelSilently(int value) {
-        particleLevel = Math.max(0, Math.min(3, value));
+        particleLevel = Math.max(BOUNDS.particleMin(), Math.min(BOUNDS.particleMax(), value));
     }
 
     public void setSmoothLightingSilently(boolean value) {
@@ -512,10 +528,10 @@ public final class UiSettings {
     }
 
     public void setAudioVolumesSilently(float master, float music, float effects, float ambient) {
-        masterVolume = clamp(master, 0.0f, 1.0f);
-        musicVolume = clamp(music, 0.0f, 1.0f);
-        effectsVolume = clamp(effects, 0.0f, 1.0f);
-        ambientVolume = clamp(ambient, 0.0f, 1.0f);
+        masterVolume = clamp(master, BOUNDS.volumeMin(), BOUNDS.volumeMax());
+        musicVolume = clamp(music, BOUNDS.volumeMin(), BOUNDS.volumeMax());
+        effectsVolume = clamp(effects, BOUNDS.volumeMin(), BOUNDS.volumeMax());
+        ambientVolume = clamp(ambient, BOUNDS.volumeMin(), BOUNDS.volumeMax());
     }
 
     public void setAudioMutedSilently(boolean value) {
@@ -539,5 +555,13 @@ public final class UiSettings {
 
     private static float snap(float value, float step) {
         return Math.round(value / step) * step;
+    }
+
+    private static float[] toFloatArray(java.util.List<Float> values) {
+        float[] result = new float[values.size()];
+        for (int index = 0; index < values.size(); index++) {
+            result[index] = values.get(index);
+        }
+        return result;
     }
 }

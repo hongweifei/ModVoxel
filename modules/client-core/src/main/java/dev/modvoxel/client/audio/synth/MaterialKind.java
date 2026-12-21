@@ -1,6 +1,7 @@
 package dev.modvoxel.client.audio.synth;
 
 import dev.modvoxel.api.ResourceLocation;
+import dev.modvoxel.client.audio.data.MaterialData;
 
 import java.util.Locale;
 
@@ -85,8 +86,6 @@ public enum MaterialKind {
 
     /** 适用于主要行为为打开、关闭或使用的材料，区别于影响型材料。 */
     public boolean interactive() {
-        return this == DOOR || this == TRAPDOOR || this == CHEST || this == BARREL || this == FURNACE
-                || this == ANVIL || this == BREWING || this == ENCHANTING || this == PORTAL
-                || this == COPPER_CHEST;
+        return MaterialData.get().interactiveMaterials().contains(this);
     }
 }

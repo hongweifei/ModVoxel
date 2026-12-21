@@ -1,0 +1,26 @@
+{
+  "defaultRecipe": "omen",
+  "routes": [
+    {"matchAny": ["horn"], "recipe": "horn"}
+  ],
+  "recipes": {
+    "horn": {
+      "init": {"kind": "alloc", "durationSeconds": 1.1},
+      "ops": [
+        {"op": "brass", "start": 0.0, "duration": 1.0, "hz": 147.0, "gain": 0.55},
+        {"op": "modal", "start": 0.0, "frequency": 294.0, "decay": 0.3, "gain": 0.2, "phaseOffset": 0.0, "pitchDropRatio": 0.0, "pitchEnvDecay": 0.02}
+      ],
+      "finish": {"rmsDb": -16.5, "peakCeiling": 0.9, "fadeInMs": 15.0, "fadeOutMs": 90.0, "stereoWidth": 0.5, "roomMs": 380.0, "wet": 0.26, "drive": 1.1, "rightDelayMs": 9.0}
+    },
+    "omen": {
+      "init": {"kind": "alloc", "durationSeconds": 1.0},
+      "ops": [
+        {"op": "tone", "start": 0.0, "duration": 0.95, "startHz": 70.0, "endHz": 58.0, "gain": 0.28, "decay": 0.5, "phaseOffset": 0.0},
+        {"op": "bell", "start": 0.05, "duration": 0.7, "hz": 392.0, "gain": 0.26, "decay": 0.3},
+        {"op": "bell", "start": 0.18, "duration": 0.6, "hz": 466.0, "gain": 0.2, "decay": 0.26},
+        {"op": "noise", "start": 0.0, "duration": 0.8, "gain": 0.18, "decay": 0.4, "lowCut": 200.0, "highCut": 2200.0}
+      ],
+      "finish": {"rmsDb": -19.0, "peakCeiling": 0.84, "fadeInMs": 8.0, "fadeOutMs": 40.0, "stereoWidth": 0.55, "roomMs": 380.0, "wet": 0.26, "drive": 0.6, "rightDelayMs": 8.0}
+    }
+  }
+}

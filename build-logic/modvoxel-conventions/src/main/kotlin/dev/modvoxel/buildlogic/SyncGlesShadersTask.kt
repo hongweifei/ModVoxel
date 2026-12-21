@@ -21,9 +21,14 @@ abstract class SyncGlesShadersTask : DefaultTask() {
     @TaskAction
     fun sync() {
         val source = sourceDir.get().asFile
-        val target = File(outputDir.get().asFile, "shaders/gles")
-        target.deleteRecursively()
-        target.mkdirs()
+        val outputRoot = outputDir.get().asFile
+        if (outputRoot.exists() && !outputRoot.deleteRecursively()) {
+            throw IllegalStateException("Failed to clean generated Android asset directory: $outputRoot")
+        }
+        val target = File(outputRoot, "modvoxel/shaders/gles")
+        if (!target.mkdirs()) {
+            throw IllegalStateException("Failed to create Android GLES shader output directory: $target")
+        }
         val files = source.listFiles()
             ?: throw IllegalStateException("Shader source directory does not exist: $source")
         var copied = 0

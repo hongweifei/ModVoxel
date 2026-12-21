@@ -1,5 +1,6 @@
 package dev.modvoxel.desktop;
 
+import dev.modvoxel.desktop.config.ClientDefaults;
 import dev.modvoxel.desktop.config.ClientOptions;
 import dev.modvoxel.render.BackendKind;
 import org.junit.jupiter.api.Test;
@@ -156,12 +157,29 @@ class ClientOptionsTest {
         assertEquals(1.5f, options.uiScale(), 1.0e-6f);
         assertEquals("zh_cn", options.language());
         assertEquals(0.0f, ClientOptions.parse(new String[] {"--ui-scale", "auto"}).uiScale(), 1.0e-6f);
+        ClientDefaults.Spec uiScaleSpec = ClientDefaults.get().setting("uiScale");
+        assertEquals(0.0f, ClientOptions.parse(new String[] {"--ui-scale", "0"}).uiScale(), 1.0e-6f);
+        assertEquals(1.0f, ClientOptions.parse(new String[] {"--ui-scale", "1.0"}).uiScale(), 1.0e-6f);
+        assertEquals(3.0f, ClientOptions.parse(new String[] {"--ui-scale", "3.0"}).uiScale(), 1.0e-6f);
+        String usage = ClientOptions.usage();
+        assertTrue(usage.contains("--ui-scale auto|" + uiScaleSpec.min() + ".." + uiScaleSpec.max()), usage);
+        assertTrue(usage.contains("--time-of-day <0..1>"), usage);
         assertFalse(ClientOptions.parse(new String[0]).noConfig());
         assertFalse(ClientOptions.parse(new String[0]).resizeTest());
-        assertEquals("dark", ClientOptions.parse(new String[] {"--theme", "default"}).theme());
+        assertEquals("dark", ClientOptions.parse(new String[] {"--theme", "DARK"}).theme());
+        for (String unsupported : new String[] {"default", "high_contrast", "contrast"}) {
+            IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
+                    () -> ClientOptions.parse(new String[] {"--theme", unsupported}), unsupported);
+            assertTrue(failure.getMessage().contains("dark, light, high-contrast"), failure.getMessage());
+        }
         assertEquals("en_us", ClientOptions.parse(new String[] {"--language", "en-GB"}).language());
         assertThrows(IllegalArgumentException.class,
                 () -> ClientOptions.parse(new String[] {"--theme", "neon"}));
+        IllegalArgumentException belowMin = assertThrows(IllegalArgumentException.class,
+                () -> ClientOptions.parse(new String[] {"--ui-scale", "0.99"}));
+        assertTrue(belowMin.getMessage().contains("1.0, 3.0"), belowMin.getMessage());
+        assertThrows(IllegalArgumentException.class,
+                () -> ClientOptions.parse(new String[] {"--ui-scale", "3.01"}));
         assertThrows(IllegalArgumentException.class,
                 () -> ClientOptions.parse(new String[] {"--ui-scale", "0.1"}));
         assertThrows(IllegalArgumentException.class,

@@ -1,0 +1,85 @@
+{
+  "id": "light",
+  "dark": false,
+  "highContrast": false,
+  "palette": {
+    "surface": "#F2F5F9",
+    "surfaceRaised": "#FFFFFF",
+    "surfaceSunken": "#E1E8F1",
+    "surfaceOverlay": "#FFFFFF",
+    "border": "#9AA9BA",
+    "borderStrong": "#5D6E82",
+    "text": "#0E1622",
+    "textMuted": "#435368",
+    "textInverse": "#FFFFFF",
+    "accent": "#0B5FA8",
+    "accentHover": "#0F74C9",
+    "accentPressed": "#084A80",
+    "accentText": "#FFFFFF",
+    "success": "#0F6B3B",
+    "warning": "#8A4B00",
+    "danger": "#A51C28",
+    "focus": "#0B5FA8",
+    "scrim": "#0A0E14",
+    "shadow": "#1B2430",
+    "selection": "#BBD9F7",
+    "hover": "#D8E5F4",
+    "pressed": "#C6D8EC",
+    "disabledSurface": "#E3E8EF",
+    "disabledText": "#6B7889",
+    "tooltipSurface": "#FFFFFF",
+    "inputSurface": "#FFFFFF"
+  },
+  "typography": {
+    "displayPx": 40,
+    "titlePx": 28,
+    "headingPx": 20,
+    "bodyPx": 14,
+    "labelPx": 13,
+    "captionPx": 11,
+    "boldHeadings": true,
+    "lineGap": 1
+  },
+  "spacing": {
+    "xs": 4,
+    "sm": 8,
+    "md": 12,
+    "lg": 16,
+    "xl": 24,
+    "xxl": 32
+  },
+  "radii": {
+    "sm": 4,
+    "md": 8,
+    "lg": 12,
+    "pill": 999
+  },
+  "borders": {
+    "hairline": 1,
+    "regular": 1.5,
+    "strong": 2
+  },
+  "elevation": {
+    "shadowOffset": 3,
+    "shadowAlpha": 0.45,
+    "scrimAlpha": 0.62,
+    "shadowLayers": 2
+  },
+  "motion": {
+    "fastMs": 120,
+    "normalMs": 200,
+    "slowMs": 320,
+    "toastMs": 2000,
+    "tooltipDelayMs": 350,
+    "easing": "OUT_CUBIC"
+  },
+  "controls": {
+    "buttonHeight": 40,
+    "fieldHeight": 40,
+    "rowHeight": 44,
+    "scrollbarWidth": 8,
+    "focusRingWidth": 2,
+    "minTouchTarget": 44,
+    "iconSize": 20
+  }
+}

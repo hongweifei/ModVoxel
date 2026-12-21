@@ -9,7 +9,6 @@ import org.junit.jupiter.api.Test;
 
 import java.lang.management.ManagementFactory;
 import java.util.Arrays;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -27,10 +26,9 @@ class AudioPerformanceTest {
     private static final int ALLOCATION_ITERATIONS = 5_000;
     private static final int ALLOCATION_BATCH_ITERATIONS = 50;
     private static final int RAW_CALLS_PER_ALLOCATION_ITERATION = 3;
-    private static final long DRAIN_TIMEOUT_NANOS = TimeUnit.SECONDS.toNanos(10);
+    private static final long WAIT_TIMEOUT_MILLIS = 15_000L;
 
     private static final class PacerSink implements AudioSink {
-        final CountDownLatch firstWrite = new CountDownLatch(1);
         final AtomicInteger blocks = new AtomicInteger();
         volatile boolean closed;
 
@@ -42,7 +40,6 @@ class AudioPerformanceTest {
         @Override
         public void write(short[] interleavedStereo, int frames) {
             blocks.incrementAndGet();
-            firstWrite.countDown();
             try {
                 Thread.sleep(3L);
             } catch (InterruptedException interrupted) {
@@ -63,9 +60,13 @@ class AudioPerformanceTest {
         BlockPos pos = new BlockPos(2, 3, 4);
         PacerSink sink = new PacerSink();
         AudioEngine engine = new AudioEngine(new SoundBank(), AudioSettings.DEFAULT, sink, 48_000, 512)
-                .setPrewarmEnabled(false);
+                .setPrewarmEnabled(false)
+                .setThreadPriority(Thread.NORM_PRIORITY);
         engine.start();
-        assertTrue(sink.firstWrite.await(10, TimeUnit.SECONDS), "audio thread did not start");
+        assertTrue(engine.awaitOutputReady(WAIT_TIMEOUT_MILLIS),
+                "audio thread did not become ready: " + state(engine));
+        assertTrue(engine.awaitFirstBlock(WAIT_TIMEOUT_MILLIS),
+                "audio thread did not start: " + state(engine));
 
         GameplaySoundSink sounds = new GameplaySoundSink(engine, world);
         // 温暖缓存（材质分类，声音 ID 缓存，类加载，JIT）并让
@@ -178,19 +179,21 @@ class AudioPerformanceTest {
         assertTrue(allocatedBytes < 8L * 1024L,
                 "hot path allocated on game thread: " + allocatedBytes + " bytes over 20k calls");
 
-        assertTrue(engine.closeAndAwait(5000L), "audio thread did not stop promptly");
+        assertTrue(engine.closeAndAwait(WAIT_TIMEOUT_MILLIS), "audio thread did not stop promptly");
         assertTrue(sink.closed || engine.isFailed(), "sink should be closed by audio thread");
     }
 
     private static void awaitRawResolved(AudioEngine engine, long target, String phase)
             throws InterruptedException {
-        long deadline = System.nanoTime() + DRAIN_TIMEOUT_NANOS;
-        while (engine.resolvedRawPlays() < target && System.nanoTime() < deadline) {
-            Thread.sleep(1L);
-        }
-        assertTrue(engine.resolvedRawPlays() >= target,
+        boolean drained = engine.awaitRawResolved(target, WAIT_TIMEOUT_MILLIS);
+        assertTrue(drained,
                 "audio thread did not drain " + phase + " commands: resolved="
-                        + engine.resolvedRawPlays() + " target=" + target);
+                        + engine.resolvedRawPlays() + " target=" + target + " " + state(engine));
+    }
+
+    private static String state(AudioEngine engine) {
+        return "running=" + engine.isRunning() + " failed=" + engine.isFailed()
+                + " reason='" + engine.failureReason() + "'";
     }
 
     private static double percentileUs(long[] sorted, double fraction) {

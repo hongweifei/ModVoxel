@@ -1,45 +1,48 @@
 package dev.modvoxel.client.render;
 
+import dev.modvoxel.api.resource.ResourceException;
+import dev.modvoxel.client.resource.ClientResources;
 import dev.modvoxel.render.RenderException;
 import dev.modvoxel.render.pipeline.ShaderSource;
 import dev.modvoxel.render.pipeline.ShaderStage;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
-
 /**
- * 为 client-core、桌面和 Android 前端共享 UTF-8/binary 着色器资源加载器。后端资源目录可以使用 {@link #loadText(String)}、{@link #loadBytes(String)} 和 {@link #toHex(byte[])}，而无需重复类路径 I/O 或 SPIR-V 编码。
+ * 为 client-core、桌面和 Android 前端共享 UTF-8 与二进制着色器资源加载器。
+ *
+ * <p>着色器资源使用核心命名空间 {@code modvoxel}，例如
+ * {@code modvoxel:shaders/gles/terrain.vert}；资源在 {@code client-core} 的
+ * {@code src/main/resources/modvoxel/shaders/gles/} 中维护，并统一经
+ * {@link ClientResources} 读取。缺失或损坏资源立即以 {@link RenderException} 失败。</p>
  */
 public final class ShaderResourceLoader {
 
-    public static final String GLES_TERRAIN_VERTEX = "shaders/gles/terrain.vert";
-    public static final String GLES_TERRAIN_FRAGMENT = "shaders/gles/terrain.frag";
-    public static final String GLES_HUD_VERTEX = "shaders/gles/hud.vert";
-    public static final String GLES_HUD_FRAGMENT = "shaders/gles/hud.frag";
-    public static final String GLES_OVERLAY_VERTEX = "shaders/gles/overlay.vert";
-    public static final String GLES_OVERLAY_FRAGMENT = "shaders/gles/overlay.frag";
-    public static final String GLES_TEXT_VERTEX = "shaders/gles/text.vert";
-    public static final String GLES_TEXT_FRAGMENT = "shaders/gles/text.frag";
+    public static final String GLES_TERRAIN_VERTEX = "modvoxel:shaders/gles/terrain.vert";
+    public static final String GLES_TERRAIN_FRAGMENT = "modvoxel:shaders/gles/terrain.frag";
+    public static final String GLES_HUD_VERTEX = "modvoxel:shaders/gles/hud.vert";
+    public static final String GLES_HUD_FRAGMENT = "modvoxel:shaders/gles/hud.frag";
+    public static final String GLES_OVERLAY_VERTEX = "modvoxel:shaders/gles/overlay.vert";
+    public static final String GLES_OVERLAY_FRAGMENT = "modvoxel:shaders/gles/overlay.frag";
+    public static final String GLES_TEXT_VERTEX = "modvoxel:shaders/gles/text.vert";
+    public static final String GLES_TEXT_FRAGMENT = "modvoxel:shaders/gles/text.frag";
 
     private ShaderResourceLoader() {
     }
 
-    /** 加载相对于 client-core 类加载器的 UTF-8 类路径资源。 */
-    public static String loadText(String resource) {
-        return new String(loadBytes(resource), StandardCharsets.UTF_8);
+    /** 通过核心资源管理器加载严格 UTF-8 着色器文本，缺失、I/O 失败或非法 UTF-8 时快速失败。 */
+    public static String loadText(String resourceId) {
+        try {
+            return ClientResources.readUtf8(resourceId);
+        } catch (ResourceException failure) {
+            throw new RenderException("Failed to load shader resource '" + resourceId + "'", failure);
+        }
     }
 
-    /** 加载原始类路径字节，当资源不存在时会快速失败。 */
-    public static byte[] loadBytes(String resource) {
-        ClassLoader loader = ShaderResourceLoader.class.getClassLoader();
-        try (InputStream stream = loader.getResourceAsStream(resource)) {
-            if (stream == null) {
-                throw new RenderException("Missing shader resource '" + resource + "'");
-            }
-            return stream.readAllBytes();
-        } catch (IOException failure) {
-            throw new RenderException("Failed to read shader resource '" + resource + "'", failure);
+    /** 通过核心资源管理器加载原始着色器字节，资源缺失或损坏时快速失败。 */
+    public static byte[] loadBytes(String resourceId) {
+        try {
+            return ClientResources.readBytes(resourceId);
+        } catch (ResourceException failure) {
+            throw new RenderException("Failed to load shader resource '" + resourceId + "'", failure);
         }
     }
 
@@ -55,7 +58,7 @@ public final class ShaderResourceLoader {
         return new String(out);
     }
 
-    /** 加载捆绑的 GLES 3.0 地形/HUD/overlay/text 着色器集。 */
+    /** 加载捆绑的 GLES 3.0 地形、HUD、覆盖与文本着色器集。 */
     public static SceneShaders glesSceneShaders() {
         return new SceneShaders(
                 source(ShaderStage.VERTEX, GLES_TERRAIN_VERTEX),
@@ -68,7 +71,7 @@ public final class ShaderResourceLoader {
                 source(ShaderStage.FRAGMENT, GLES_TEXT_FRAGMENT));
     }
 
-    private static ShaderSource source(ShaderStage stage, String resource) {
-        return new ShaderSource(stage, "main", loadText(resource));
+    private static ShaderSource source(ShaderStage stage, String resourceId) {
+        return new ShaderSource(stage, "main", loadText(resourceId));
     }
 }

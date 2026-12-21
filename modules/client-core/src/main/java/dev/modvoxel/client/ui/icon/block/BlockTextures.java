@@ -1,5 +1,7 @@
 package dev.modvoxel.client.ui.icon.block;
 
+import dev.modvoxel.client.ui.icon.IconPaletteData;
+
 import java.util.Set;
 
 import static dev.modvoxel.client.ui.icon.IconPixelOps.*;
@@ -25,32 +27,33 @@ public final class BlockTextures {
         float blend = st.colored ? 0.78f : 0.42f;
         for (int i = 0; i < tex.length; i++) {
             int rawColor = raw != null && (raw[i] >>> 24) != 0 ? raw[i] : base;
-            int color = mix(rawColor & 0xFFFFFF, base, blend);
+            int color = mix(rawColor & RGB_MASK, base, blend);
             if (raw == null) {
                 float n = noise(st.seed, i & 15, i >> 4);
                 color = mix(color, n > 0.5f ? lighten(base, 0.18f) : darken(base, 0.18f), Math.abs(n - 0.5f) * 0.8f);
             }
-            tex[i] = 0xFF000000 | color;
+            tex[i] = OPAQUE_ALPHA | color;
         }
         String p = st.path;
         Set<String> t = st.tokens;
         if (isLogPath(p)) {
             if (top) {
-                drawLogRings(tex, st.wood >= 0 ? st.wood : 0x8A6A40);
+                drawLogRings(tex, st.wood >= 0 ? st.wood : woodLogDefault());
             } else {
-                drawBark(tex, st.wood >= 0 ? st.wood : 0x8A6A40, st.seed);
+                drawBark(tex, st.wood >= 0 ? st.wood : woodLogDefault(), st.seed);
             }
         } else if (isLeavesPath(p)) {
             drawLeaves(tex, st.leaves, st.seed);
         } else if (p.contains("grass_block") || p.contains("mycelium") || p.contains("podzol")) {
+            int tint = grassTint(p.contains("mycelium") ? "mycelium"
+                    : p.contains("podzol") ? "podzol" : "grass");
             if (top) {
-                drawGrassTop(tex, p.contains("mycelium") ? 0x8B7A86 : p.contains("podzol") ? 0x9A6A3A : 0x5E9C3B, st.seed);
+                drawGrassTop(tex, tint, st.seed);
             } else {
-                drawGrassSide(tex, p.contains("mycelium") ? 0x8B7A86 : p.contains("podzol") ? 0x9A6A3A : 0x5E9C3B,
-                        st.seed);
+                drawGrassSide(tex, tint, st.seed);
             }
         } else if (p.contains("planks") || p.contains("mosaic") || p.contains("shelf")) {
-            drawPlanks(tex, st.wood >= 0 ? st.wood : 0x9C7A4B, st.seed, p.contains("mosaic"));
+            drawPlanks(tex, st.wood >= 0 ? st.wood : woodPlanksDefault(), st.seed, p.contains("mosaic"));
         } else if (p.contains("brick") || p.contains("bricks")) {
             drawBricks(tex, base, st.seed, p.contains("nether"));
         } else if (t.contains("tiles") || p.contains("tile")) {
@@ -87,13 +90,13 @@ public final class BlockTextures {
             drawCactusTex(tex, base, top);
         } else if (p.contains("bookshelf")) {
             if (top) {
-                drawPlanks(tex, st.wood >= 0 ? st.wood : 0x9C7A4B, st.seed, false);
+                drawPlanks(tex, st.wood >= 0 ? st.wood : woodPlanksDefault(), st.seed, false);
             } else {
-                drawBookshelf(tex, base, st.wood >= 0 ? st.wood : 0x9C7A4B);
+                drawBookshelf(tex, base, st.wood >= 0 ? st.wood : woodPlanksDefault());
             }
         } else if (p.contains("crafting_table")) {
             if (top) {
-                drawCraftingTop(tex, st.wood >= 0 ? st.wood : 0x9C7A4B);
+                drawCraftingTop(tex, st.wood >= 0 ? st.wood : woodPlanksDefault());
             } else {
                 drawCraftingSide(tex, st);
             }
@@ -156,7 +159,7 @@ public final class BlockTextures {
                 if (r < 0.16f) {
                     color = dark;
                 }
-                tex[y * SIZE + x] = 0xFF000000 | color;
+                tex[y * SIZE + x] = OPAQUE_ALPHA | color;
             }
         }
     }
@@ -171,7 +174,7 @@ public final class BlockTextures {
                 if (n > 0.72f) {
                     color = dark;
                 }
-                tex[y * SIZE + x] = 0xFF000000 | color;
+                tex[y * SIZE + x] = OPAQUE_ALPHA | color;
             }
         }
     }
@@ -184,7 +187,7 @@ public final class BlockTextures {
                 if ((x * 3 + y * 5 + (int) (seed & 7)) % 11 == 0) {
                     color = palette[1];
                 }
-                tex[y * SIZE + x] = 0xFF000000 | color;
+                tex[y * SIZE + x] = OPAQUE_ALPHA | color;
             }
         }
     }
@@ -195,13 +198,13 @@ public final class BlockTextures {
         for (int y = 0; y < SIZE; y++) {
             for (int x = 0; x < SIZE; x++) {
                 float n = noise(seed, x, y);
-                tex[y * SIZE + x] = 0xFF000000 | (n > 0.62f ? light : n < 0.34f ? dark : green);
+                tex[y * SIZE + x] = OPAQUE_ALPHA | (n > 0.62f ? light : n < 0.34f ? dark : green);
             }
         }
     }
 
     public static void drawGrassSide(int[] tex, int green, long seed) {
-        int dirt = 0x7B5639;
+        int dirt = grassTint("dirt");
         for (int y = 0; y < SIZE; y++) {
             for (int x = 0; x < SIZE; x++) {
                 float n = noise(seed, x, y);
@@ -209,7 +212,7 @@ public final class BlockTextures {
                 if (y < 3 || (y == 3 && ((x * 5 + (int) seed) % 3 != 0))) {
                     c = (x + y) % 3 == 0 ? lighten(green, 0.2f) : green;
                 }
-                tex[y * SIZE + x] = 0xFF000000 | c;
+                tex[y * SIZE + x] = OPAQUE_ALPHA | c;
             }
         }
     }
@@ -236,7 +239,7 @@ public final class BlockTextures {
                 if (n > 0.82f) {
                     color = darken(color, 0.15f);
                 }
-                tex[y * SIZE + x] = 0xFF000000 | color;
+                tex[y * SIZE + x] = OPAQUE_ALPHA | color;
             }
         }
     }
@@ -253,7 +256,7 @@ public final class BlockTextures {
                 if (noise(seed, x, y) > 0.8f) {
                     color = darken(color, 0.15f);
                 }
-                tex[y * SIZE + x] = 0xFF000000 | color;
+                tex[y * SIZE + x] = OPAQUE_ALPHA | color;
             }
         }
     }
@@ -269,7 +272,7 @@ public final class BlockTextures {
                 } else if (x % step == 1 || y % step == 1) {
                     color = light;
                 }
-                tex[y * SIZE + x] = 0xFF000000 | color;
+                tex[y * SIZE + x] = OPAQUE_ALPHA | color;
             }
         }
     }
@@ -283,10 +286,10 @@ public final class BlockTextures {
                     float dx = (x - 7.5f) / 7.5f;
                     float dy = (y - 7.5f) / 7.5f;
                     float r = (float) Math.sqrt(dx * dx + dy * dy);
-                    tex[y * SIZE + x] = 0xFF000000 | (r > 0.75f ? dark : r < 0.35f ? light : base);
+                    tex[y * SIZE + x] = OPAQUE_ALPHA | (r > 0.75f ? dark : r < 0.35f ? light : base);
                 } else {
                     int color = (x % 4 == 0) ? dark : (x % 4 == 1 ? light : base);
-                    tex[y * SIZE + x] = 0xFF000000 | color;
+                    tex[y * SIZE + x] = OPAQUE_ALPHA | color;
                 }
             }
         }
@@ -305,7 +308,7 @@ public final class BlockTextures {
                 } else if ((x == 7 || x == 8) && y >= 6 && y <= 9 || (y == 7 || y == 8) && x >= 6 && x <= 9) {
                     color = lighten(base, 0.34f);
                 }
-                tex[y * SIZE + x] = 0xFF000000 | color;
+                tex[y * SIZE + x] = OPAQUE_ALPHA | color;
             }
         }
     }
@@ -314,32 +317,32 @@ public final class BlockTextures {
         for (int y = 0; y < SIZE; y++) {
             for (int x = 0; x < SIZE; x++) {
                 if ((x + y) % 7 == 0) {
-                    int c = tex[y * SIZE + x] & 0xFFFFFF;
-                    tex[y * SIZE + x] = 0xFF000000 | lighten(c, 0.28f);
+                    int c = tex[y * SIZE + x] & RGB_MASK;
+                    tex[y * SIZE + x] = OPAQUE_ALPHA | lighten(c, 0.28f);
                 } else if ((x - y + 16) % 9 == 0) {
-                    int c = tex[y * SIZE + x] & 0xFFFFFF;
-                    tex[y * SIZE + x] = 0xFF000000 | darken(c, 0.18f);
+                    int c = tex[y * SIZE + x] & RGB_MASK;
+                    tex[y * SIZE + x] = OPAQUE_ALPHA | darken(c, 0.18f);
                 }
             }
         }
     }
 
     public static void drawGlass(int[] tex, int base, boolean colored) {
-        int frame = colored ? lighten(base, 0.35f) : 0xD8F2FA;
+        int frame = colored ? lighten(base, 0.35f) : IconPaletteData.color("block.BlockTextures.drawGlass.frameColored");
         int dark = darken(base, 0.3f);
         for (int y = 0; y < SIZE; y++) {
             for (int x = 0; x < SIZE; x++) {
-                int color = colored ? base : 0x9AD4E8;
+                int color = colored ? base : IconPaletteData.color("block.BlockTextures.drawGlass.colorColored");
                 if (x == 0 || y == 0 || x == SIZE - 1 || y == SIZE - 1) {
                     color = frame;
                 } else if (x == 1 || y == 1) {
                     color = lighten(base, 0.32f);
                 } else if (x - y == 2 || x - y == 3 || x - y == -7) {
-                    color = 0xFFFFFF;
+                    color = IconPaletteData.color("shared.white");
                 } else if (x - y == -3) {
                     color = dark;
                 }
-                tex[y * SIZE + x] = 0xFF000000 | color;
+                tex[y * SIZE + x] = OPAQUE_ALPHA | color;
             }
         }
     }
@@ -354,7 +357,7 @@ public final class BlockTextures {
                 if ((x + y * 2) % 4 == 0) {
                     color = darken(color, 0.1f);
                 }
-                tex[y * SIZE + x] = 0xFF000000 | color;
+                tex[y * SIZE + x] = OPAQUE_ALPHA | color;
             }
         }
     }
@@ -365,7 +368,7 @@ public final class BlockTextures {
         for (int y = 0; y < SIZE; y++) {
             for (int x = 0; x < SIZE; x++) {
                 float n = noise(seed, x, y);
-                tex[y * SIZE + x] = 0xFF000000 | (n > 0.7f ? light : n < 0.28f ? dark : base);
+                tex[y * SIZE + x] = OPAQUE_ALPHA | (n > 0.7f ? light : n < 0.28f ? dark : base);
             }
         }
     }
@@ -386,20 +389,20 @@ public final class BlockTextures {
                     else if (y % 5 == 2) color = dark;
                     if ((x * 3 + y * 5) % 13 == 0) color = darken(color, 0.2f);
                 }
-                tex[y * SIZE + x] = 0xFF000000 | color;
+                tex[y * SIZE + x] = OPAQUE_ALPHA | color;
             }
         }
     }
 
     public static void drawOre(int[] tex, BlockStyle st) {
         String p = st.path;
-        int stone = p.contains("deepslate") ? 0x4A4D55 : p.contains("nether") ? 0x6A3A3A : 0x8A8F96;
+        int stone = p.contains("deepslate") ? IconPaletteData.color("shared.draworeStoneDeepslate") : p.contains("nether") ? IconPaletteData.color("block.BlockTextures.drawOre.stoneNether") : IconPaletteData.color("shared.draworeStoneNether");
         int light = lighten(stone, 0.22f);
         int dark = darken(stone, 0.3f);
         for (int y = 0; y < SIZE; y++) {
             for (int x = 0; x < SIZE; x++) {
                 float n = noise(st.seed, x, y);
-                tex[y * SIZE + x] = 0xFF000000 | (n > 0.62f ? light : n < 0.36f ? dark : stone);
+                tex[y * SIZE + x] = OPAQUE_ALPHA | (n > 0.62f ? light : n < 0.36f ? dark : stone);
             }
         }
         int ore = oreColor(p);
@@ -419,12 +422,12 @@ public final class BlockTextures {
     }
 
     public static void drawRawBlock(int[] tex, BlockStyle st) {
-        int metal = st.path.contains("copper") ? 0xD07A4A : st.path.contains("gold") ? 0xE8B84A : 0xC8B0A0;
-        int base = 0x7A7E86;
+        int metal = st.path.contains("copper") ? IconPaletteData.color("shared.drawrawblockMetalCopper") : st.path.contains("gold") ? IconPaletteData.color("shared.lanternGold") : IconPaletteData.color("block.BlockTextures.drawRawBlock.metalGold");
+        int base = IconPaletteData.color("block.BlockTextures.drawRawBlock.baseGold");
         for (int y = 0; y < SIZE; y++) {
             for (int x = 0; x < SIZE; x++) {
                 float n = noise(st.seed, x, y);
-                tex[y * SIZE + x] = 0xFF000000 | (n > 0.55f ? lighten(base, 0.18f) : darken(base, 0.18f));
+                tex[y * SIZE + x] = OPAQUE_ALPHA | (n > 0.55f ? lighten(base, 0.18f) : darken(base, 0.18f));
             }
         }
         for (int[] p : new int[][] {{4, 4}, {10, 3}, {7, 8}, {12, 10}, {4, 11}}) {
@@ -457,7 +460,7 @@ public final class BlockTextures {
                     if (x % 4 == 0 || y % 4 == 0) color = darken(base, 0.25f);
                     if (x % 4 == 1 || y % 4 == 1) color = lighten(base, 0.2f);
                 }
-                tex[y * SIZE + x] = 0xFF000000 | color;
+                tex[y * SIZE + x] = OPAQUE_ALPHA | color;
             }
         }
     }
@@ -465,8 +468,8 @@ public final class BlockTextures {
     public static void drawCopper(int[] tex, int base, BlockStyle st) {
         int light = lighten(base, 0.28f);
         int dark = darken(base, 0.35f);
-        int patina = st.path.contains("oxidized") ? 0x6FC2A6 : st.path.contains("weathered")
-                || st.path.contains("exposed") ? 0x79B596 : 0;
+        int patina = st.path.contains("oxidized") ? IconPaletteData.color("block.BlockTextures.drawCopper.patinaOxidized") : st.path.contains("weathered")
+                || st.path.contains("exposed") ? IconPaletteData.color("block.BlockTextures.drawCopper.exposed") : 0;
         for (int y = 0; y < SIZE; y++) {
             for (int x = 0; x < SIZE; x++) {
                 int color = base;
@@ -476,18 +479,18 @@ public final class BlockTextures {
                     color = mix(color, patina, 0.55f);
                 }
                 if (st.path.contains("waxed") && y == 2) color = lighten(base, 0.4f);
-                tex[y * SIZE + x] = 0xFF000000 | color;
+                tex[y * SIZE + x] = OPAQUE_ALPHA | color;
             }
         }
         if (st.path.contains("grate")) {
             for (int y = 0; y < SIZE; y++) {
                 for (int x = 0; x < SIZE; x++) {
-                    if (x % 4 == 0 || y % 4 == 0) tex[y * SIZE + x] = 0xFF000000 | dark;
+                    if (x % 4 == 0 || y % 4 == 0) tex[y * SIZE + x] = OPAQUE_ALPHA | dark;
                 }
             }
         } else if (st.path.contains("bulb")) {
             fillCircle(tex, 8, 8, 4, lighten(base, 0.35f));
-            fillCircle(tex, 7, 7, 2, 0xFFF2B0);
+            fillCircle(tex, 7, 7, 2, IconPaletteData.color("block.BlockTextures.drawCopper.bulb"));
         }
     }
 

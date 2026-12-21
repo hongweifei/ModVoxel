@@ -1,5 +1,7 @@
 package dev.modvoxel.client.ui.icon.block;
 
+import dev.modvoxel.client.ui.icon.IconPaletteData;
+
 import static dev.modvoxel.client.ui.icon.IconPixelOps.*;
 import static dev.modvoxel.client.ui.icon.block.BlockTextures.*;
 import static dev.modvoxel.client.ui.icon.block.BlockObjectTextures.*;
@@ -231,8 +233,8 @@ public final class BlockShapes {
         fillRect(out, 6, 12, 9, 13, wood);
         line(out, 3, 1, 3, 14, light);
         line(out, 12, 1, 12, 14, dark);
-        set(out, 10, 8, 0xF2C94C);
-        set(out, 10, 9, 0xC69A2E);
+        set(out, 10, 8, IconPaletteData.color("shared.gold"));
+        set(out, 10, 9, IconPaletteData.color("block.BlockShapes.drawDoor.doorHandleGold"));
         if (st.path.contains("iron") || st.path.contains("copper")) {
             for (int y = 2; y < 14; y += 3) {
                 line(out, 4, y, 11, y, dark);
@@ -253,21 +255,21 @@ public final class BlockShapes {
             fillRect(out, 4, i, 11, i + 1, dark);
         }
         line(out, 2, 4, 13, 4, light);
-        fillRect(out, 12, 7, 14, 9, 0xC9A24C);
+        fillRect(out, 12, 7, 14, 9, IconPaletteData.color("block.BlockShapes.drawTrapdoor.trapdoorHandleGold"));
         return out;
     }
 
     public static int[] drawPane(BlockStyle st) {
         int[] out = new int[SIZE * SIZE];
-        int base = st.colored ? st.base : 0xBFE6F0;
+        int base = st.colored ? st.base : IconPaletteData.color("shared.drawpaneBaseColored");
         int frame = lighten(base, 0.4f);
         int dark = darken(base, 0.42f);
         fillRect(out, 2, 2, 13, 14, base);
         fillRect(out, 3, 3, 12, 13, lighten(base, 0.18f));
         strokeRect(out, 2, 2, 13, 14, dark);
-        line(out, 4, 12, 11, 3, 0xFFFFFF);
+        line(out, 4, 12, 11, 3, IconPaletteData.color("shared.white"));
         line(out, 5, 12, 11, 4, lighten(base, 0.55f));
-        line(out, 8, 13, 12, 8, 0xFFFFFF);
+        line(out, 8, 13, 12, 8, IconPaletteData.color("shared.white"));
         fillRect(out, 7, 1, 9, 15, dark);
         fillRect(out, 1, 7, 15, 9, dark);
         return out;
@@ -296,7 +298,7 @@ public final class BlockShapes {
     public static int[] drawGlass(BlockStyle st) {
         int[] out = new int[SIZE * SIZE];
         boolean tinted = st.path.contains("tinted");
-        int base = tinted ? 0x4A525E : st.colored ? st.base : 0xC8E4EE;
+        int base = tinted ? IconPaletteData.color("shared.drawglassBaseTinted") : st.colored ? st.base : IconPaletteData.color("block.BlockShapes.drawGlass.baseColored");
         int light = lighten(base, 0.42f);
         int dark = darken(base, 0.38f);
         fillPoly(out, new int[] {8, 2, 14, 5, 8, 8, 2, 5}, light);
@@ -308,12 +310,12 @@ public final class BlockShapes {
         line(out, 2, 5, 8, 8, lighten(base, 0.55f));
         line(out, 2, 5, 2, 11, darken(base, 0.2f));
         line(out, 2, 11, 8, 14, darken(base, 0.2f));
-        line(out, 8, 2, 8, 8, 0xFFFFFF);
+        line(out, 8, 2, 8, 8, IconPaletteData.color("shared.white"));
         line(out, 8, 8, 8, 14, darken(base, 0.25f));
-        line(out, 4, 8, 6, 12, tinted ? 0x8A94A0 : 0xFFFFFF);
-        line(out, 10, 7, 12, 10, tinted ? 0x6A7480 : lighten(base, 0.7f));
-        set(out, 6, 5, tinted ? 0x9AA4B0 : 0xFFFFFF);
-        set(out, 4, 7, tinted ? 0x4A525E : 0xFFFFFF);
+        line(out, 4, 8, 6, 12, tinted ? IconPaletteData.color("block.BlockShapes.drawGlass.tinted") : IconPaletteData.color("shared.white"));
+        line(out, 10, 7, 12, 10, tinted ? IconPaletteData.color("block.BlockShapes.drawGlass.tinted2") : lighten(base, 0.7f));
+        set(out, 6, 5, tinted ? IconPaletteData.color("block.BlockShapes.drawGlass.tinted3") : IconPaletteData.color("shared.white"));
+        set(out, 4, 7, tinted ? IconPaletteData.color("shared.drawglassBaseTinted") : IconPaletteData.color("shared.white"));
         return out;
     }
 

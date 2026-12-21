@@ -18,8 +18,14 @@ abstract class GenerateVersionResourceTask : DefaultTask() {
 
     @TaskAction
     fun generate() {
-        val target = File(outputDir.get().asFile, "dev/modvoxel/api/version/version.properties")
-        target.parentFile.mkdirs()
+        val outputRoot = outputDir.get().asFile
+        if (outputRoot.exists() && !outputRoot.deleteRecursively()) {
+            throw IllegalStateException("Failed to clean generated version resource directory: $outputRoot")
+        }
+        val target = File(outputRoot, "modvoxel/version.properties")
+        if (!target.parentFile.mkdirs()) {
+            throw IllegalStateException("Failed to create generated version resource directory: ${target.parentFile}")
+        }
         target.writeText("version=${version.get()}\n", Charsets.UTF_8)
     }
 }

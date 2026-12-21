@@ -6,18 +6,20 @@ import static dev.modvoxel.client.scene.ScalarMath.lerp;
 import dev.modvoxel.client.world.LiquidAppearance;
 
 /**
- * 来自相机视角和当前环境的不可变水下视图状态。所有客户端共享该视图状态；帧会话可能忽略它（默认的 {@code FrameSession.setUnderwater} 是无操作），并可在稍后应用，不更改渲染契约。
+ * 来自相机视角和当前环境的不可变水下视图状态。所有客户端共享该视图状态，帧会话通过
+ * {@code FrameSession.setUnderwater} 显式应用。
  *
- * <p>值由活动的 {@link LiquidAppearance}（水、熔岩或模组流体）驱动，不依赖硬编码的水常数。使用 {@link #of(EnvironmentState, LiquidViewState)} 从活动液体视图导出状态。</p>
+ * <p>值由活动的 {@link LiquidAppearance}（水、熔岩或模组流体）及
+ * {@code modvoxel:visual/environment.json} 的基础水下参数驱动，不依赖硬编码的水常数。使用
+ * {@link #of(EnvironmentState, LiquidViewState)} 从活动液体视图导出状态。</p>
  */
 public final class UnderwaterState {
 
-    private static final EnvironmentState.Color SURFACE_FOG =
-            new EnvironmentState.Color(0.62f, 0.78f, 0.92f);
+    private static final EnvironmentConfig.Underwater CONFIG = EnvironmentConfig.get().underwater();
+    private static final EnvironmentState.Color SURFACE_FOG = color(CONFIG.surfaceFog());
 
     /** 无水下效果。 */
-    public static final UnderwaterState NONE = new UnderwaterState(
-            false, SURFACE_FOG, 0.55f, 0.96f, 0.0f, 1.0f, false, 0.0f);
+    public static final UnderwaterState NONE = createNone(CONFIG.none());
 
     private final boolean underwater;
     private final EnvironmentState.Color fogColor;
@@ -82,7 +84,7 @@ public final class UnderwaterState {
         float fogStart = lerp(NONE.fogStartFraction, appearance.fogStartFraction(), strength);
         float fogEnd = lerp(NONE.fogEndFraction, appearance.fogEndFraction(), strength);
         float tintAlpha = appearance.tintAlpha() * strength;
-        float ambientScale = lerp(1.0f, appearance.ambientScale(), strength);
+        float ambientScale = lerp(NONE.ambientScale, appearance.ambientScale(), strength);
         return new UnderwaterState(
                 true,
                 new EnvironmentState.Color(fogRed, fogGreen, fogBlue),
@@ -140,9 +142,9 @@ public final class UnderwaterState {
             return new EnvironmentState.Color(0.0f, 0.0f, 0.0f);
         }
         return new EnvironmentState.Color(
-                clamp01(fogColor.red() * 2.2f),
-                clamp01(fogColor.green() * 2.2f),
-                clamp01(fogColor.blue() * 2.2f));
+                clamp01(fogColor.red() * CONFIG.hudTintScale()),
+                clamp01(fogColor.green() * CONFIG.hudTintScale()),
+                clamp01(fogColor.blue() * CONFIG.hudTintScale()));
     }
 
     /** 较暗的 HUD 小插图边缘颜色源自活动的流体雾颜色。 */
@@ -151,8 +153,24 @@ public final class UnderwaterState {
             return new EnvironmentState.Color(0.0f, 0.0f, 0.0f);
         }
         return new EnvironmentState.Color(
-                clamp01(fogColor.red() * 0.55f),
-                clamp01(fogColor.green() * 0.55f),
-                clamp01(fogColor.blue() * 0.55f));
+                clamp01(fogColor.red() * CONFIG.hudEdgeScale()),
+                clamp01(fogColor.green() * CONFIG.hudEdgeScale()),
+                clamp01(fogColor.blue() * CONFIG.hudEdgeScale()));
+    }
+
+    private static UnderwaterState createNone(EnvironmentConfig.UnderwaterNone none) {
+        return new UnderwaterState(
+                none.underwater(),
+                SURFACE_FOG,
+                none.fogStartFraction(),
+                none.fogEndFraction(),
+                none.tintAlpha(),
+                none.ambientScale(),
+                none.hideSky(),
+                none.strength());
+    }
+
+    private static EnvironmentState.Color color(EnvironmentConfig.Rgb rgb) {
+        return new EnvironmentState.Color(rgb.red(), rgb.green(), rgb.blue());
     }
 }

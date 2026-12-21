@@ -7,7 +7,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * 面向玩家的显示名称源自注册表 id 或路径。名称永远不会显示为原始 {@code namespace:path} 标识符：命名空间被剥离，路径通过捆绑内容的捆绑简体中文词汇（{@code ui/names/*.tsv}）进行本地化，对于未知的模组，回退到确定性标记名称。
+ * 面向玩家的显示名称源自注册表 id 或路径。名称不显示为原始 {@code namespace:path} 标识符：命名空间被剥离，路径通过捆绑的简体中文词汇（{@code modvoxel:ui/names/*.tsv}）进行本地化，对于未知的模组回退到确定性标记名称。
  */
 public final class UiNames {
 

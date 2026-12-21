@@ -249,7 +249,6 @@ inv.equipment	装备
 inv.storage	存储
 inv.hotbar	快捷栏
 inv.hint	拖拽移动 · 右键 拆分/放一个 · Shift 快速移动 · 双击收集 · E/Esc 关闭
-inv.hint.touch	点击 拿取/放置 · 长按拖拽移动 · 双击收集
 inv.search.placeholder	搜索物品…
 inv.search.clear	清空搜索
 inv.sort	排序
@@ -382,7 +381,6 @@ hud.minimal	极简 HUD
 debug.title	调试
 debug.performance	性能
 debug.world	世界
-debug.renderer	渲染器
 debug.system	系统
 debug.fps	FPS
 debug.frame	帧耗时

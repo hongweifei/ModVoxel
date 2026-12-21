@@ -1,5 +1,7 @@
 package dev.modvoxel.client.ui.icon.block;
 
+import dev.modvoxel.client.ui.icon.IconPaletteData;
+
 import static dev.modvoxel.client.ui.icon.IconPixelOps.*;
 import static dev.modvoxel.client.ui.icon.block.BlockTextures.*;
 import static dev.modvoxel.client.ui.icon.block.BlockAux.*;
@@ -12,7 +14,7 @@ public final class BlockPlants {
 
     public static int[] drawSapling(BlockStyle st) {
         int[] out = new int[SIZE * SIZE];
-        int wood = st.wood >= 0 ? st.wood : 0x8A6A43;
+        int wood = st.wood >= 0 ? st.wood : IconPaletteData.color("shared.barkBrown");
         int[] leaves = st.leaves;
         fillRect(out, 7, 9, 9, 15, wood);
         line(out, 7, 9, 7, 14, lighten(wood, 0.25f));
@@ -25,84 +27,84 @@ public final class BlockPlants {
         int[] out = new int[SIZE * SIZE];
         String p = st.path;
         if (p.contains("chorus_flower")) {
-            int purple = 0xB88AE8;
+            int purple = IconPaletteData.color("shared.drawflowerPurpleChorusFlower");
             fillRect(out, 3, 5, 13, 13, purple);
             fillRect(out, 5, 3, 11, 15, purple);
             line(out, 4, 6, 4, 12, lighten(purple, 0.35f));
             line(out, 12, 6, 12, 12, darken(purple, 0.3f));
             fillCircle(out, 8, 9, 3, darken(purple, 0.25f));
-            set(out, 8, 9, 0xE8D6FF);
-            set(out, 6, 5, 0xFFFFFF);
+            set(out, 8, 9, IconPaletteData.color("shared.paleLavender"));
+            set(out, 6, 5, IconPaletteData.color("shared.white"));
             return out;
         }
         if (p.contains("cactus_flower")) {
-            fillRect(out, 6, 8, 10, 14, 0x3F7A32);
-            fillCircle(out, 8, 6, 4, 0xF28AB0);
-            fillCircle(out, 5, 7, 2, lighten(0xF28AB0, 0.25f));
-            fillCircle(out, 11, 7, 2, darken(0xF28AB0, 0.15f));
-            fillCircle(out, 8, 6, 2, 0xFFE066);
-            set(out, 7, 5, 0xFFFFFF);
+            fillRect(out, 6, 8, 10, 14, IconPaletteData.color("shared.forestGreen"));
+            fillCircle(out, 8, 6, 4, IconPaletteData.color("shared.blossomPink"));
+            fillCircle(out, 5, 7, 2, lighten(IconPaletteData.color("shared.blossomPink"), 0.25f));
+            fillCircle(out, 11, 7, 2, darken(IconPaletteData.color("shared.blossomPink"), 0.15f));
+            fillCircle(out, 8, 6, 2, IconPaletteData.color("shared.torchGlow"));
+            set(out, 7, 5, IconPaletteData.color("shared.white"));
             return out;
         }
         if (p.contains("eyeblossom")) {
             boolean open = p.contains("open");
-            int pale = open ? 0xE8E2F2 : 0xB8B0C8;
-            line(out, 8, 8, 8, 15, 0x4E7A42);
-            line(out, 8, 11, 5, 13, 0x4E7A42);
+            int pale = open ? IconPaletteData.color("shared.drawflowerPaleOpen2") : IconPaletteData.color("shared.drawflowerPaleOpen");
+            line(out, 8, 8, 8, 15, IconPaletteData.color("shared.drawflowerOpen"));
+            line(out, 8, 11, 5, 13, IconPaletteData.color("shared.drawflowerOpen"));
             if (open) {
                 fillPoly(out, new int[] {8, 3, 12, 7, 8, 10, 4, 7}, pale);
-                fillCircle(out, 8, 7, 2, 0x8A6AB8);
+                fillCircle(out, 8, 7, 2, IconPaletteData.color("plant.BlockPlants.drawFlower.open"));
                 fillPoly(out, new int[] {5, 7, 11, 7, 8, 12}, pale);
-                set(out, 8, 6, 0xFFFFFF);
+                set(out, 8, 6, IconPaletteData.color("shared.white"));
             } else {
                 fillPoly(out, new int[] {6, 4, 10, 4, 11, 9, 8, 12, 5, 9}, pale);
                 line(out, 8, 5, 8, 11, darken(pale, 0.3f));
-                set(out, 7, 5, 0xFFFFFF);
+                set(out, 7, 5, IconPaletteData.color("shared.white"));
             }
             return out;
         }
         if (p.contains("wildflower")) {
-            line(out, 8, 15, 8, 8, 0x4E8B3A);
-            line(out, 6, 15, 5, 10, 0x4E8B3A);
-            line(out, 11, 15, 12, 9, 0x4E8B3A);
-            fillCircle(out, 8, 5, 3, 0xF29BB6);
-            fillCircle(out, 4, 8, 2, 0xF2D43C);
-            fillCircle(out, 12, 7, 2, 0x9A6BE0);
-            set(out, 8, 5, 0xFFF0A0);
-            set(out, 4, 8, 0xFFFFFF);
-            set(out, 12, 7, 0xFFFFFF);
+            line(out, 8, 15, 8, 8, IconPaletteData.color("shared.stemGreen"));
+            line(out, 6, 15, 5, 10, IconPaletteData.color("shared.stemGreen"));
+            line(out, 11, 15, 12, 9, IconPaletteData.color("shared.stemGreen"));
+            fillCircle(out, 8, 5, 3, IconPaletteData.color("shared.petalPink"));
+            fillCircle(out, 4, 8, 2, IconPaletteData.color("shared.dandelionYellow"));
+            fillCircle(out, 12, 7, 2, IconPaletteData.color("shared.amethyst"));
+            set(out, 8, 5, IconPaletteData.color("shared.paleGlow"));
+            set(out, 4, 8, IconPaletteData.color("shared.white"));
+            set(out, 12, 7, IconPaletteData.color("shared.white"));
             return out;
         }
         if (p.contains("wither_rose")) {
-            int dark = 0x4A4450;
-            line(out, 8, 8, 8, 15, 0x5A5248);
+            int dark = IconPaletteData.color("shared.drawflowerDarkWitherRose");
+            line(out, 8, 8, 8, 15, IconPaletteData.color("plant.BlockPlants.drawFlower.witherRose"));
             fillPoly(out, new int[] {8, 2, 11, 5, 14, 5, 11, 8, 13, 12, 8, 10, 3, 12, 5, 8, 2, 5, 5, 5}, dark);
-            set(out, 8, 6, 0xB86AE8);
-            set(out, 5, 6, 0x8A4AB8);
+            set(out, 8, 6, IconPaletteData.color("plant.BlockPlants.drawFlower.witherRose2"));
+            set(out, 5, 6, IconPaletteData.color("plant.BlockPlants.drawFlower.witherRose3"));
             return out;
         }
         if (p.contains("golden_dandelion")) {
-            line(out, 8, 8, 8, 15, 0x7A8A3A);
-            line(out, 7, 11, 5, 13, 0x7A8A3A);
-            fillCircle(out, 8, 5, 4, 0xFFD84A);
-            fillCircle(out, 5, 6, 2, 0xFFF0A0);
-            fillCircle(out, 11, 6, 2, 0xE8B83A);
-            fillCircle(out, 8, 5, 2, 0xB8862A);
-            set(out, 6, 3, 0xFFFFFF);
-            set(out, 11, 4, 0xFFFFFF);
+            line(out, 8, 8, 8, 15, IconPaletteData.color("shared.drawflowerGoldenDandelion"));
+            line(out, 7, 11, 5, 13, IconPaletteData.color("shared.drawflowerGoldenDandelion"));
+            fillCircle(out, 8, 5, 4, IconPaletteData.color("shared.drawflowerGoldenDandelion2"));
+            fillCircle(out, 5, 6, 2, IconPaletteData.color("shared.paleGlow"));
+            fillCircle(out, 11, 6, 2, IconPaletteData.color("shared.detectorGlow"));
+            fillCircle(out, 8, 5, 2, IconPaletteData.color("shared.honeyDark"));
+            set(out, 6, 3, IconPaletteData.color("shared.white"));
+            set(out, 11, 4, IconPaletteData.color("shared.white"));
             return out;
         }
         if (p.contains("torchflower")) {
-            line(out, 8, 8, 8, 15, 0x4E8B3A);
-            line(out, 7, 11, 5, 13, 0x4E8B3A);
-            fillPoly(out, new int[] {6, 8, 5, 3, 8, 5, 11, 3, 10, 8, 8, 6}, 0xFF8A3A);
-            fillPoly(out, new int[] {7, 7, 7, 4, 8, 6, 9, 4, 9, 7}, 0xFFE066);
-            set(out, 8, 3, 0xFFF4B0);
+            line(out, 8, 8, 8, 15, IconPaletteData.color("shared.stemGreen"));
+            line(out, 7, 11, 5, 13, IconPaletteData.color("shared.stemGreen"));
+            fillPoly(out, new int[] {6, 8, 5, 3, 8, 5, 11, 3, 10, 8, 8, 6}, IconPaletteData.color("shared.drawflowerTorchflower"));
+            fillPoly(out, new int[] {7, 7, 7, 4, 8, 6, 9, 4, 9, 7}, IconPaletteData.color("shared.torchGlow"));
+            set(out, 8, 3, IconPaletteData.color("shared.candleCore"));
             return out;
         }
-        int stem = 0x4E8B3A;
+        int stem = IconPaletteData.color("shared.stemGreen");
         int petal = flowerColor(st.path);
-        int center = petal == 0xF2D43C ? 0x9A5A2A : 0xF2D43C;
+        int center = petal == IconPaletteData.color("shared.dandelionYellow") ? IconPaletteData.color("shared.drawflowerCenterTorchflower") : IconPaletteData.color("shared.dandelionYellow");
         boolean tall = st.path.contains("sunflower") || st.path.contains("rose_bush")
                 || st.path.contains("peony") || st.path.contains("lilac");
         line(out, 8, 7, 8, 15, stem);
@@ -126,7 +128,7 @@ public final class BlockPlants {
             fillRect(out, 10, 2, 12, 6, darken(petal, 0.12f));
         } else if (st.path.contains("sunflower")) {
             fillCircle(out, 8, 4, 5, petal);
-            fillCircle(out, 8, 4, 2, 0x6B3F22);
+            fillCircle(out, 8, 4, 2, IconPaletteData.color("plant.BlockPlants.drawFlower.sunflower"));
         }
         return out;
     }
@@ -135,7 +137,7 @@ public final class BlockPlants {
         int[] out = new int[SIZE * SIZE];
         String p = st.path;
         if (p.contains("sugar_cane")) {
-            int cane = 0x86B84A;
+            int cane = IconPaletteData.color("plant.BlockPlants.drawPlant.caneSugarCane");
             for (int x : new int[] {4, 7, 10, 12}) {
                 fillRect(out, x, 2 + (x % 3), x + 2, 15, cane);
                 line(out, x, 3, x, 14, lighten(cane, 0.28f));
@@ -146,16 +148,16 @@ public final class BlockPlants {
             return out;
         }
         if (p.contains("glow_lichen")) {
-            int lichen = 0x7AD8B0;
+            int lichen = IconPaletteData.color("plant.BlockPlants.drawPlant.lichenGlowLichen");
             for (int[] patch : new int[][] {{3, 4, 4}, {9, 6, 4}, {5, 10, 3}, {11, 11, 3}, {7, 2, 2}}) {
                 fillCircle(out, patch[0], patch[1], patch[2], lichen);
-                set(out, patch[0] - 1, patch[1] - 1, 0xD8FFE8);
+                set(out, patch[0] - 1, patch[1] - 1, IconPaletteData.color("plant.BlockPlants.drawPlant.glowLichen"));
             }
             line(out, 2, 8, 13, 8, darken(lichen, 0.25f));
             return out;
         }
         if (p.contains("leaf_litter")) {
-            int[] colors = {0x8A5A3A, 0xB87A3A, 0x6E8A3A, 0xC9A04A};
+            int[] colors = {IconPaletteData.color("shared.jukeboxWood"), IconPaletteData.color("plant.BlockPlants.drawPlant.leafLitter"), IconPaletteData.color("shared.pumpkinStem"), IconPaletteData.color("plant.BlockPlants.drawPlant.leafLitter2")};
             for (int i = 0; i < 12; i++) {
                 int x = 2 + (i * 5) % 12;
                 int y = 4 + (i * 7) % 10;
@@ -164,18 +166,18 @@ public final class BlockPlants {
             return out;
         }
         if (p.contains("firefly_bush")) {
-            int green = 0x4E8A3A;
+            int green = IconPaletteData.color("shared.leafGreen");
             fillCircle(out, 8, 9, 5, green);
             fillCircle(out, 5, 10, 3, lighten(green, 0.25f));
             fillCircle(out, 11, 10, 3, darken(green, 0.2f));
             for (int[] glow : new int[][] {{4, 5}, {8, 4}, {12, 6}, {7, 8}, {10, 11}}) {
-                fillCircle(out, glow[0], glow[1], 1, 0xFFE066);
-                set(out, glow[0], glow[1], 0xFFFFFF);
+                fillCircle(out, glow[0], glow[1], 1, IconPaletteData.color("shared.torchGlow"));
+                set(out, glow[0], glow[1], IconPaletteData.color("shared.white"));
             }
             return out;
         }
         if (p.contains("bush") && !p.contains("dead")) {
-            int green = 0x4E8A3A;
+            int green = IconPaletteData.color("shared.leafGreen");
             fillCircle(out, 8, 9, 5, green);
             fillCircle(out, 5, 10, 3, lighten(green, 0.25f));
             fillCircle(out, 11, 10, 3, darken(green, 0.2f));
@@ -184,25 +186,25 @@ public final class BlockPlants {
         }
         if (p.contains("dripleaf")) {
             if (p.contains("stem")) {
-                fillRect(out, 7, 1, 9, 15, 0x4E8A3A);
+                fillRect(out, 7, 1, 9, 15, IconPaletteData.color("shared.leafGreen"));
                 for (int y = 3; y < 14; y += 4) {
-                    line(out, 7, y, 5, y + 1, 0x6EB84A);
-                    line(out, 9, y + 2, 11, y + 3, 0x6EB84A);
+                    line(out, 7, y, 5, y + 1, IconPaletteData.color("shared.sproutGreen"));
+                    line(out, 9, y + 2, 11, y + 3, IconPaletteData.color("shared.sproutGreen"));
                 }
                 return out;
             }
             boolean small = p.contains("small");
-            int green = small ? 0x5EB85A : 0x3F8A42;
+            int green = small ? IconPaletteData.color("plant.BlockPlants.drawPlant.greenSmall") : IconPaletteData.color("plant.BlockPlants.drawPlant.greenSmall2");
             int size = small ? 4 : 6;
             fillPoly(out, new int[] {8 - size, 8, 8, 4, 8 + size, 8, 8 + size - 2, 12, 8, 14, 8 - size + 2, 12}, green);
             line(out, 8, 5, 8, 13, lighten(green, 0.35f));
             line(out, 3, 8, 13, 8, darken(green, 0.25f));
             fillRect(out, 7, 12, 9, 16, darken(green, 0.3f));
-            set(out, 8, 7, 0xE8FFB0);
+            set(out, 8, 7, IconPaletteData.color("shared.drawplantSmall"));
             return out;
         }
         if (p.contains("dead_bush")) {
-            int twig = 0x7A5A3A;
+            int twig = IconPaletteData.color("shared.drawplantTwigDeadBush");
             line(out, 8, 14, 8, 5, twig);
             line(out, 8, 10, 4, 6, twig);
             line(out, 8, 9, 12, 5, twig);
@@ -213,7 +215,7 @@ public final class BlockPlants {
             return out;
         }
         boolean dry = p.contains("dry_grass");
-        int green = dry ? 0xC8A85A : p.contains("fern") ? 0x3F7A32 : 0x5E9C3B;
+        int green = dry ? IconPaletteData.color("shared.drawplantGreenDry") : p.contains("fern") ? IconPaletteData.color("shared.forestGreen") : IconPaletteData.color("shared.drawplantGreenDry2");
         int light = lighten(green, 0.28f);
         int dark = darken(green, 0.3f);
         boolean tall = p.contains("tall") || p.contains("large_");
@@ -226,7 +228,7 @@ public final class BlockPlants {
             }
         }
         if (p.contains("petals")) {
-            int petal = p.contains("pink") ? 0xF29BB6 : p.contains("torch") ? 0xFFA24A : 0xE8E2D0;
+            int petal = p.contains("pink") ? IconPaletteData.color("shared.petalPink") : p.contains("torch") ? IconPaletteData.color("plant.BlockPlants.drawPlant.petalTorch") : IconPaletteData.color("shared.drawbrewingstandColor1");
             fillRect(out, 3, 12, 5, 14, petal);
             fillRect(out, 7, 11, 9, 13, petal);
             fillRect(out, 11, 12, 13, 14, petal);
@@ -238,10 +240,10 @@ public final class BlockPlants {
         int[] out = new int[SIZE * SIZE];
         String p = st.path;
         if (p.contains("wheat")) {
-            int gold = 0xD9B23C;
-            int light = 0xF2D46A;
+            int gold = IconPaletteData.color("shared.drawcropblockGoldWheat");
+            int light = IconPaletteData.color("shared.warmGold");
             for (int x : new int[] {3, 6, 9, 12}) {
-                line(out, x, 15, x, 3 + (x % 3), 0x8A9A3A);
+                line(out, x, 15, x, 3 + (x % 3), IconPaletteData.color("plant.BlockPlants.drawCropBlock.wheat"));
                 for (int y = 3 + (x % 3); y < 10; y += 2) {
                     set(out, x - 1, y, gold);
                     set(out, x + 1, y, light);
@@ -251,61 +253,61 @@ public final class BlockPlants {
         }
         if (p.contains("carrots")) {
             for (int x : new int[] {4, 8, 12}) {
-                line(out, x, 15, x, 5, 0x4E9A3A);
-                line(out, x - 1, 10, x - 2, 8, 0x6EB84A);
-                line(out, x + 1, 10, x + 2, 8, 0x6EB84A);
-                fillPoly(out, new int[] {x - 1, 12, x + 1, 12, x, 15}, 0xE88A2E);
+                line(out, x, 15, x, 5, IconPaletteData.color("shared.foliageGreen"));
+                line(out, x - 1, 10, x - 2, 8, IconPaletteData.color("shared.sproutGreen"));
+                line(out, x + 1, 10, x + 2, 8, IconPaletteData.color("shared.sproutGreen"));
+                fillPoly(out, new int[] {x - 1, 12, x + 1, 12, x, 15}, IconPaletteData.color("shared.pumpkinOrange"));
             }
             return out;
         }
         if (p.contains("potatoes")) {
             for (int x : new int[] {4, 8, 12}) {
-                line(out, x, 14, x, 6, 0x4E9A3A);
-                fillCircle(out, x, 13, 2, 0xB68A4A);
-                set(out, x - 1, 12, 0xD9B06A);
+                line(out, x, 14, x, 6, IconPaletteData.color("shared.foliageGreen"));
+                fillCircle(out, x, 13, 2, IconPaletteData.color("plant.BlockPlants.drawCropBlock.potatoes"));
+                set(out, x - 1, 12, IconPaletteData.color("plant.BlockPlants.drawCropBlock.potatoes2"));
             }
             return out;
         }
         if (p.contains("beetroots")) {
             for (int x : new int[] {4, 8, 12}) {
-                line(out, x, 12, x, 5, 0x4E9A3A);
-                fillCircle(out, x, 13, 2, 0xB83A4A);
-                set(out, x, 14, 0x7A2030);
+                line(out, x, 12, x, 5, IconPaletteData.color("shared.foliageGreen"));
+                fillCircle(out, x, 13, 2, IconPaletteData.color("shared.drawcropblockBeetroots"));
+                set(out, x, 14, IconPaletteData.color("plant.BlockPlants.drawCropBlock.beetroots"));
             }
             return out;
         }
         if (p.contains("cocoa")) {
-            fillEllipse(out, 8, 8, 4, 6, 0xB86A2E);
-            line(out, 8, 3, 8, 13, 0x6E3A1A);
-            set(out, 6, 6, 0xE89A5A);
+            fillEllipse(out, 8, 8, 4, 6, IconPaletteData.color("plant.BlockPlants.drawCropBlock.cocoa"));
+            line(out, 8, 3, 8, 13, IconPaletteData.color("plant.BlockPlants.drawCropBlock.cocoa2"));
+            set(out, 6, 6, IconPaletteData.color("plant.BlockPlants.drawCropBlock.cocoa3"));
             return out;
         }
         if (p.contains("nether_wart")) {
             for (int x : new int[] {4, 8, 12}) {
-                line(out, x, 15, x, 6, 0x5A2A2A);
-                fillCircle(out, x, 8, 2, 0xA82A32);
-                fillCircle(out, x, 12, 2, 0xC93B3B);
-                set(out, x - 1, 7, 0xE86A6A);
-                set(out, x - 1, 11, 0xF29A8A);
+                line(out, x, 15, x, 6, IconPaletteData.color("plant.BlockPlants.drawCropBlock.netherWart"));
+                fillCircle(out, x, 8, 2, IconPaletteData.color("plant.BlockPlants.drawCropBlock.netherWart2"));
+                fillCircle(out, x, 12, 2, IconPaletteData.color("shared.crimson"));
+                set(out, x - 1, 7, IconPaletteData.color("shared.berryHighlight"));
+                set(out, x - 1, 11, IconPaletteData.color("plant.BlockPlants.drawCropBlock.netherWart3"));
             }
             return out;
         }
         if (p.contains("pitcher_crop")) {
-            line(out, 8, 15, 8, 5, 0x4E8A3A);
-            fillPoly(out, new int[] {8, 7, 12, 5, 13, 9, 10, 12, 8, 11}, 0x6A9A4A);
-            fillPoly(out, new int[] {8, 7, 4, 5, 3, 9, 6, 12, 8, 11}, 0x5A8A3A);
-            fillCircle(out, 8, 4, 2, 0xA85AB8);
-            set(out, 8, 4, 0xF2D46A);
-            set(out, 10, 8, 0xD8F2A0);
+            line(out, 8, 15, 8, 5, IconPaletteData.color("shared.leafGreen"));
+            fillPoly(out, new int[] {8, 7, 12, 5, 13, 9, 10, 12, 8, 11}, IconPaletteData.color("plant.BlockPlants.drawCropBlock.pitcherCrop"));
+            fillPoly(out, new int[] {8, 7, 4, 5, 3, 9, 6, 12, 8, 11}, IconPaletteData.color("shared.drawcropblockPitcherCrop"));
+            fillCircle(out, 8, 4, 2, IconPaletteData.color("plant.BlockPlants.drawCropBlock.pitcherCrop2"));
+            set(out, 8, 4, IconPaletteData.color("shared.warmGold"));
+            set(out, 10, 8, IconPaletteData.color("plant.BlockPlants.drawCropBlock.pitcherCrop3"));
             return out;
         }
         if (p.contains("torchflower_crop")) {
             for (int x : new int[] {4, 8, 12}) {
-                line(out, x, 15, x, 8 + (x % 3), 0x3F7A32);
-                line(out, x, 11, x - 2, 9, 0x5E9A42);
-                line(out, x, 12, x + 2, 10, 0x5E9A42);
-                fillCircle(out, x, 7 + (x % 3), 2, 0xFF8A3A);
-                set(out, x, 6 + (x % 3), 0xFFE066);
+                line(out, x, 15, x, 8 + (x % 3), IconPaletteData.color("shared.forestGreen"));
+                line(out, x, 11, x - 2, 9, IconPaletteData.color("shared.vineLight"));
+                line(out, x, 12, x + 2, 10, IconPaletteData.color("shared.vineLight"));
+                fillCircle(out, x, 7 + (x % 3), 2, IconPaletteData.color("shared.drawflowerTorchflower"));
+                set(out, x, 6 + (x % 3), IconPaletteData.color("shared.torchGlow"));
             }
             return out;
         }
@@ -313,36 +315,36 @@ public final class BlockPlants {
             boolean pumpkin = p.contains("pumpkin");
             boolean attached = p.contains("attached");
             if (attached) {
-                fillCircle(out, 8, 10, 5, pumpkin ? 0xE88A2E : 0x5E9A3A);
-                line(out, 8, 15, 8, 10, 0x3F7A32);
-                line(out, 6, 8, 8, 10, 0x4E8A3A);
-                set(out, 6, 8, 0xFFE066);
-                set(out, 10, 11, 0xC86A1A);
+                fillCircle(out, 8, 10, 5, pumpkin ? IconPaletteData.color("shared.pumpkinOrange") : IconPaletteData.color("plant.BlockPlants.drawCropBlock.pumpkin"));
+                line(out, 8, 15, 8, 10, IconPaletteData.color("shared.forestGreen"));
+                line(out, 6, 8, 8, 10, IconPaletteData.color("shared.leafGreen"));
+                set(out, 6, 8, IconPaletteData.color("shared.torchGlow"));
+                set(out, 10, 11, IconPaletteData.color("plant.BlockPlants.drawCropBlock.attached"));
                 return out;
             }
-            line(out, 8, 15, 8, 5, 0x4E8A3A);
-            line(out, 8, 8, 4, 6, 0x5E9A42);
-            line(out, 8, 9, 12, 7, 0x5E9A42);
-            fillCircle(out, 8, 5, 2, 0xD8E86A);
-            fillCircle(out, 11, 12, 2, pumpkin ? 0xE88A2E : 0x6E9A3A);
-            set(out, 10, 11, 0xFFE066);
+            line(out, 8, 15, 8, 5, IconPaletteData.color("shared.leafGreen"));
+            line(out, 8, 8, 4, 6, IconPaletteData.color("shared.vineLight"));
+            line(out, 8, 9, 12, 7, IconPaletteData.color("shared.vineLight"));
+            fillCircle(out, 8, 5, 2, IconPaletteData.color("plant.BlockPlants.drawCropBlock.attached2"));
+            fillCircle(out, 11, 12, 2, pumpkin ? IconPaletteData.color("shared.pumpkinOrange") : IconPaletteData.color("shared.drawcropblockPumpkin"));
+            set(out, 10, 11, IconPaletteData.color("shared.torchGlow"));
             return out;
         }
         if (p.contains("sweet_berry_bush")) {
-            fillCircle(out, 8, 9, 5, 0x3F7A32);
-            fillCircle(out, 5, 11, 3, 0x4E8A3A);
-            fillCircle(out, 11, 11, 3, 0x2E6A2E);
+            fillCircle(out, 8, 9, 5, IconPaletteData.color("shared.forestGreen"));
+            fillCircle(out, 5, 11, 3, IconPaletteData.color("shared.leafGreen"));
+            fillCircle(out, 11, 11, 3, IconPaletteData.color("plant.BlockPlants.drawCropBlock.sweetBerryBush"));
             for (int[] dot : new int[][] {{5, 8}, {9, 7}, {11, 10}, {7, 12}}) {
-                fillCircle(out, dot[0], dot[1], 1, 0xC93B3B);
-                set(out, dot[0], dot[1] - 1, 0xF27A7A);
+                fillCircle(out, dot[0], dot[1], 1, IconPaletteData.color("shared.crimson"));
+                set(out, dot[0], dot[1] - 1, IconPaletteData.color("shared.berryPink"));
             }
             return out;
         }
         // 通用农作物芽。
         for (int x : new int[] {4, 8, 12}) {
-            line(out, x, 15, x, 7 + (x % 3), 0x4E8A3A);
-            line(out, x, 10, x - 2, 8, 0x6EB84A);
-            line(out, x, 11, x + 2, 9, 0x6EB84A);
+            line(out, x, 15, x, 7 + (x % 3), IconPaletteData.color("shared.leafGreen"));
+            line(out, x, 10, x - 2, 8, IconPaletteData.color("shared.sproutGreen"));
+            line(out, x, 11, x + 2, 9, IconPaletteData.color("shared.sproutGreen"));
         }
         return out;
     }
@@ -351,36 +353,36 @@ public final class BlockPlants {
         int[] out = new int[SIZE * SIZE];
         String p = st.path;
         if (p.contains("shelf")) {
-            int cap = 0xA86A4A;
+            int cap = IconPaletteData.color("plant.BlockPlants.drawMushroom.capShelf");
             int light = lighten(cap, 0.3f);
             int dark = darken(cap, 0.35f);
-            fillRect(out, 7, 4, 9, 15, 0xD8CCB8);
+            fillRect(out, 7, 4, 9, 15, IconPaletteData.color("shared.drawmushroomShelf"));
             fillPoly(out, new int[] {2, 8, 8, 5, 14, 8, 14, 10, 8, 9, 2, 11}, cap);
             fillPoly(out, new int[] {3, 11, 8, 9, 13, 11, 13, 13, 8, 12, 3, 14}, dark);
             line(out, 3, 8, 8, 6, light);
             line(out, 3, 11, 8, 9, lighten(dark, 0.3f));
-            set(out, 6, 7, 0xE8DFC8);
+            set(out, 6, 7, IconPaletteData.color("shared.mushroomStemLight"));
             return out;
         }
-        int cap = p.contains("crimson") ? 0xA83B5A : p.contains("warped") ? 0x3A9C94
-                : p.contains("brown") ? 0x9A6A4A : 0xC93B32;
-        int stem = 0xE8DFC8;
+        int cap = p.contains("crimson") ? IconPaletteData.color("shared.drawmushroomCapCrimson") : p.contains("warped") ? IconPaletteData.color("shared.warpedTeal")
+                : p.contains("brown") ? IconPaletteData.color("shared.drawmushroomBrown") : IconPaletteData.color("shared.drawmushroomBrown2");
+        int stem = IconPaletteData.color("shared.mushroomStemLight");
         fillRect(out, 6, 8, 10, 15, stem);
-        line(out, 6, 9, 6, 14, 0xFFFFFF);
-        line(out, 10, 9, 10, 14, 0xB8AE98);
+        line(out, 6, 9, 6, 14, IconPaletteData.color("shared.white"));
+        line(out, 10, 9, 10, 14, IconPaletteData.color("plant.BlockPlants.drawMushroom.brown"));
         fillEllipse(out, 8, 6, 7, 4, cap);
         fillRect(out, 3, 5, 13, 8, cap);
         if (p.contains("warped")) {
-            fillRect(out, 3, 5, 13, 6, 0x7AD8D0);
-            fillRect(out, 5, 8, 6, 10, 0x7AD8D0);
-            fillRect(out, 10, 8, 11, 10, 0x7AD8D0);
+            fillRect(out, 3, 5, 13, 6, IconPaletteData.color("shared.aquaGlow"));
+            fillRect(out, 5, 8, 6, 10, IconPaletteData.color("shared.aquaGlow"));
+            fillRect(out, 10, 8, 11, 10, IconPaletteData.color("shared.aquaGlow"));
         } else if (!p.contains("brown") && !p.contains("crimson")) {
             for (int[] dot : new int[][] {{5, 4}, {9, 3}, {11, 6}, {6, 7}}) {
-                fillCircle(out, dot[0], dot[1], 1, 0xF2EEE2);
+                fillCircle(out, dot[0], dot[1], 1, IconPaletteData.color("shared.parchment"));
             }
         } else if (p.contains("crimson")) {
-            fillRect(out, 5, 4, 7, 5, 0xE88AA0);
-            fillRect(out, 10, 5, 12, 6, 0xE88AA0);
+            fillRect(out, 5, 4, 7, 5, IconPaletteData.color("shared.drawmushroomCrimson"));
+            fillRect(out, 10, 5, 12, 6, IconPaletteData.color("shared.drawmushroomCrimson"));
         }
         return out;
     }
@@ -396,13 +398,13 @@ public final class BlockPlants {
         line(out, 4, 2, 4, 14, light);
         line(out, 12, 2, 12, 14, dark);
         for (int y = 3; y < 15; y += 3) {
-            set(out, 5, y, 0xE8F2B0);
-            set(out, 11, y + 1, 0xE8F2B0);
-            set(out, 2, y + 4, 0xE8F2B0);
-            set(out, 13, y + 2, 0xE8F2B0);
+            set(out, 5, y, IconPaletteData.color("shared.cactusSpine"));
+            set(out, 11, y + 1, IconPaletteData.color("shared.cactusSpine"));
+            set(out, 2, y + 4, IconPaletteData.color("shared.cactusSpine"));
+            set(out, 13, y + 2, IconPaletteData.color("shared.cactusSpine"));
         }
-        fillCircle(out, 8, 2, 2, 0xF28AB0);
-        set(out, 8, 2, 0xFFE066);
+        fillCircle(out, 8, 2, 2, IconPaletteData.color("shared.blossomPink"));
+        set(out, 8, 2, IconPaletteData.color("shared.torchGlow"));
         return out;
     }
 
@@ -431,7 +433,7 @@ public final class BlockPlants {
         boolean twisting = p.contains("twisting");
         boolean weeping = p.contains("weeping");
         boolean plant = p.contains("_plant");
-        int green = cave ? 0x3A9A7A : twisting ? 0x2FA89A : weeping ? 0xA83A4A : 0x3F7A32;
+        int green = cave ? IconPaletteData.color("plant.BlockPlants.drawVine.greenCave") : twisting ? IconPaletteData.color("plant.BlockPlants.drawVine.greenTwisting") : weeping ? IconPaletteData.color("shared.bannerCrimson") : IconPaletteData.color("shared.forestGreen");
         int light = lighten(green, 0.32f);
         int dark = darken(green, 0.32f);
         int top = plant ? 1 : 3;
@@ -449,8 +451,8 @@ public final class BlockPlants {
         }
         if (cave && !plant) {
             for (int[] berry : new int[][] {{4, 6}, {10, 9}, {13, 4}, {6, 12}}) {
-                fillCircle(out, berry[0], berry[1], 2, 0xFF9A3A);
-                set(out, berry[0] - 1, berry[1] - 1, 0xFFE0A0);
+                fillCircle(out, berry[0], berry[1], 2, IconPaletteData.color("plant.BlockPlants.drawVine.plant"));
+                set(out, berry[0] - 1, berry[1] - 1, IconPaletteData.color("shared.drawvinePlant"));
             }
         }
         if (!plant) {
@@ -462,21 +464,21 @@ public final class BlockPlants {
 
     public static int[] drawLilyPad(BlockStyle st) {
         int[] out = new int[SIZE * SIZE];
-        int green = 0x4E8A3A;
+        int green = IconPaletteData.color("shared.leafGreen");
         fillEllipse(out, 8, 9, 6, 5, green);
         fillPoly(out, new int[] {8, 9, 14, 7, 15, 10}, 0);
         fillRect(out, 7, 8, 10, 10, green);
         line(out, 3, 8, 12, 5, lighten(green, 0.3f));
         line(out, 4, 12, 12, 12, darken(green, 0.3f));
-        fillCircle(out, 9, 6, 2, 0xF2B8D0);
-        set(out, 9, 6, 0xFFE066);
+        fillCircle(out, 9, 6, 2, IconPaletteData.color("plant.BlockPlants.drawLilyPad.lilyPadFlower"));
+        set(out, 9, 6, IconPaletteData.color("shared.torchGlow"));
         return out;
     }
 
     public static int[] drawSeagrass(BlockStyle st) {
         int[] out = new int[SIZE * SIZE];
         boolean tall = st.path.contains("tall");
-        int green = tall ? 0x2E8A7A : 0x3A9A8A;
+        int green = tall ? IconPaletteData.color("plant.BlockPlants.drawSeagrass.greenTall") : IconPaletteData.color("shared.seaGreen");
         for (int x : new int[] {2, 5, 8, 11, 14}) {
             int top = tall ? 1 + (x % 2) : 4 + (x % 3);
             line(out, x, 15, x + (x % 3 - 1), top, (x % 2 == 0) ? green : lighten(green, 0.25f));
@@ -485,8 +487,8 @@ public final class BlockPlants {
             }
         }
         if (tall) {
-            set(out, 8, 2, 0xE8F2A0);
-            set(out, 7, 3, 0x8AD8B0);
+            set(out, 8, 2, IconPaletteData.color("plant.BlockPlants.drawSeagrass.tall"));
+            set(out, 7, 3, IconPaletteData.color("plant.BlockPlants.drawSeagrass.tall2"));
         }
         return out;
     }
@@ -494,7 +496,7 @@ public final class BlockPlants {
     public static int[] drawKelp(BlockStyle st) {
         int[] out = new int[SIZE * SIZE];
         boolean plant = st.path.contains("plant");
-        int green = plant ? 0x3A7A4A : 0x4A8A3A;
+        int green = plant ? IconPaletteData.color("plant.BlockPlants.drawKelp.greenPlant") : IconPaletteData.color("plant.BlockPlants.drawKelp.greenPlant2");
         int top = plant ? 1 : 4;
         for (int y = top; y < 15; y++) {
             int x = 7 + (int) Math.round(Math.sin(y * (plant ? 0.7 : 0.9)) * 2.0);
@@ -506,7 +508,7 @@ public final class BlockPlants {
         }
         if (plant) {
             fillRect(out, 6, 1, 9, 3, lighten(green, 0.3f));
-            set(out, 7, 2, 0xE8F2C8);
+            set(out, 7, 2, IconPaletteData.color("shared.seedLight"));
         } else {
             fillRect(out, 6, 13, 10, 15, darken(green, 0.3f));
         }
@@ -519,31 +521,31 @@ public final class BlockPlants {
         boolean nether = st.path.contains("nether_sprouts");
         boolean hanging = st.path.contains("hanging");
         boolean muddy = st.path.contains("muddy");
-        int root = st.path.contains("crimson") || nether ? 0xA83A3A
-                : st.path.contains("warped") ? 0x3A9A8A
-                : hanging ? 0xB88A6A : muddy ? 0x5A3A2A : 0x7A5538;
+        int root = st.path.contains("crimson") || nether ? IconPaletteData.color("shared.crimsonRoot")
+                : st.path.contains("warped") ? IconPaletteData.color("shared.seaGreen")
+                : hanging ? IconPaletteData.color("plant.BlockPlants.drawRoots.hanging") : muddy ? IconPaletteData.color("shared.drawjukeboxColor1") : IconPaletteData.color("shared.drawrootsMuddy");
         int light = lighten(root, 0.25f);
         for (int x : new int[] {3, 6, 9, 12}) {
             line(out, x, 1, x + (x % 3 - 1), 15, (x % 2 == 0) ? root : light);
             line(out, x + 1, 2, x + (x % 3), 13, darken(root, 0.3f));
         }
         if (st.path.contains("crimson") || nether) {
-            set(out, 8, 4, 0xE86A6A);
-            set(out, 7, 9, 0xE86A6A);
+            set(out, 8, 4, IconPaletteData.color("shared.berryHighlight"));
+            set(out, 7, 9, IconPaletteData.color("shared.berryHighlight"));
             if (nether) {
-                fillCircle(out, 5, 3, 2, 0xD84A4A);
-                fillCircle(out, 11, 5, 2, 0xE86A6A);
+                fillCircle(out, 5, 3, 2, IconPaletteData.color("plant.BlockPlants.drawRoots.crimson"));
+                fillCircle(out, 11, 5, 2, IconPaletteData.color("shared.berryHighlight"));
             }
         } else if (st.path.contains("warped")) {
-            set(out, 8, 3, 0x8AE8D8);
-            set(out, 10, 8, 0x8AE8D8);
+            set(out, 8, 3, IconPaletteData.color("shared.mintGlow"));
+            set(out, 10, 8, IconPaletteData.color("shared.mintGlow"));
         } else if (muddy) {
-            fillRect(out, 2, 1, 14, 4, 0x4A7A32);
-            set(out, 5, 2, 0x7AAA4A);
-            set(out, 10, 2, 0x6A9A3A);
+            fillRect(out, 2, 1, 14, 4, IconPaletteData.color("plant.BlockPlants.drawRoots.warped"));
+            set(out, 5, 2, IconPaletteData.color("plant.BlockPlants.drawRoots.warped2"));
+            set(out, 10, 2, IconPaletteData.color("plant.BlockPlants.drawRoots.warped3"));
         } else if (hanging) {
-            set(out, 4, 14, 0xE8C8A8);
-            set(out, 11, 14, 0xE8C8A8);
+            set(out, 4, 14, IconPaletteData.color("shared.cakeCream"));
+            set(out, 11, 14, IconPaletteData.color("shared.cakeCream"));
             line(out, 8, 11, 8, 15, lighten(root, 0.35f));
         }
         return out;
@@ -553,67 +555,67 @@ public final class BlockPlants {
     public static int[] drawPotted(BlockStyle st) {
         int[] out = new int[SIZE * SIZE];
         String plant = st.path.startsWith("potted_") ? st.path.substring(7) : st.path;
-        int pot = 0xB86A4A;
+        int pot = IconPaletteData.color("shared.drawpotBaseDecorated");
         fillPoly(out, new int[] {4, 10, 12, 10, 10, 15, 6, 15}, pot);
         fillRect(out, 3, 9, 13, 11, lighten(pot, 0.25f));
         line(out, 5, 11, 6, 14, lighten(pot, 0.35f));
-        int leaf = 0x4E9A3A;
+        int leaf = IconPaletteData.color("shared.foliageGreen");
         if (plant.contains("dead")) {
-            int twig = 0x8A6A4A;
+            int twig = IconPaletteData.color("shared.drawpottedTwigDead");
             line(out, 8, 10, 8, 4, twig);
             line(out, 8, 7, 5, 4, twig);
             line(out, 8, 6, 11, 3, twig);
             return out;
         }
         if (plant.contains("cactus")) {
-            int green = 0x4E9A3A;
+            int green = IconPaletteData.color("shared.foliageGreen");
             fillRect(out, 6, 4, 10, 10, green);
             line(out, 6, 5, 6, 9, lighten(green, 0.3f));
-            set(out, 8, 3, 0xF28AB0);
+            set(out, 8, 3, IconPaletteData.color("shared.blossomPink"));
             return out;
         }
         if (plant.contains("bamboo")) {
             for (int x : new int[] {5, 8, 11}) {
-                fillRect(out, x, 2 + (x % 3), x + 2, 10, 0x8AB84A);
-                line(out, x, 4, x + 1, 4, 0x5A7A32);
+                fillRect(out, x, 2 + (x % 3), x + 2, 10, IconPaletteData.color("plant.BlockPlants.drawPotted.bamboo"));
+                line(out, x, 4, x + 1, 4, IconPaletteData.color("plant.BlockPlants.drawPotted.bamboo2"));
             }
             return out;
         }
         if (plant.contains("mushroom") || plant.contains("fungus")) {
-            int cap = plant.contains("crimson") ? 0xA83B5A : plant.contains("warped") ? 0x3A9C94
-                    : plant.contains("brown") ? 0x9A6A4A : 0xC93B32;
-            fillRect(out, 7, 7, 9, 10, 0xE8DFC8);
+            int cap = plant.contains("crimson") ? IconPaletteData.color("shared.drawmushroomCapCrimson") : plant.contains("warped") ? IconPaletteData.color("shared.warpedTeal")
+                    : plant.contains("brown") ? IconPaletteData.color("shared.drawmushroomBrown") : IconPaletteData.color("shared.drawmushroomBrown2");
+            fillRect(out, 7, 7, 9, 10, IconPaletteData.color("shared.mushroomStemLight"));
             fillEllipse(out, 8, 6, 5, 3, cap);
             fillRect(out, 4, 4, 12, 7, cap);
             if (plant.contains("warped")) {
-                fillRect(out, 4, 5, 12, 6, 0x7AD8D0);
+                fillRect(out, 4, 5, 12, 6, IconPaletteData.color("shared.aquaGlow"));
             } else if (plant.contains("red")) {
-                set(out, 6, 5, 0xF2EEE2);
-                set(out, 10, 4, 0xF2EEE2);
+                set(out, 6, 5, IconPaletteData.color("shared.parchment"));
+                set(out, 10, 4, IconPaletteData.color("shared.parchment"));
             }
             return out;
         }
         if (plant.contains("roots") || plant.contains("sprouts")) {
-            int root = plant.contains("crimson") ? 0xA83A3A : plant.contains("warped") ? 0x3A9A8A : 0x8A6248;
+            int root = plant.contains("crimson") ? IconPaletteData.color("shared.crimsonRoot") : plant.contains("warped") ? IconPaletteData.color("shared.seaGreen") : IconPaletteData.color("plant.BlockPlants.drawPotted.rootWarped");
             for (int x : new int[] {5, 7, 9, 11}) {
                 line(out, x, 9, x + (x % 3 - 1), 3, root);
             }
             return out;
         }
         if (plant.contains("cactus_flower")) {
-            leaf = 0x4E9A3A;
+            leaf = IconPaletteData.color("shared.foliageGreen");
             fillRect(out, 7, 5, 9, 10, leaf);
-            fillCircle(out, 8, 4, 3, 0xF28AB0);
-            set(out, 8, 4, 0xFFE066);
+            fillCircle(out, 8, 4, 3, IconPaletteData.color("shared.blossomPink"));
+            set(out, 8, 4, IconPaletteData.color("shared.torchGlow"));
             return out;
         }
         if (plant.contains("flowering") && plant.contains("azalea")) {
-            fillCircle(out, 8, 6, 4, 0x4E8A3A);
-            fillCircle(out, 5, 8, 2, 0x6EB84A);
-            fillCircle(out, 11, 8, 2, 0x3A6A2E);
-            fillCircle(out, 5, 4, 1, 0xF29BB6);
-            fillCircle(out, 9, 3, 1, 0xF29BB6);
-            fillCircle(out, 11, 6, 1, 0xF29BB6);
+            fillCircle(out, 8, 6, 4, IconPaletteData.color("shared.leafGreen"));
+            fillCircle(out, 5, 8, 2, IconPaletteData.color("shared.sproutGreen"));
+            fillCircle(out, 11, 8, 2, IconPaletteData.color("plant.BlockPlants.drawPotted.azalea"));
+            fillCircle(out, 5, 4, 1, IconPaletteData.color("shared.petalPink"));
+            fillCircle(out, 9, 3, 1, IconPaletteData.color("shared.petalPink"));
+            fillCircle(out, 11, 6, 1, IconPaletteData.color("shared.petalPink"));
             return out;
         }
         if (plant.contains("tulip")) {
@@ -627,10 +629,10 @@ public final class BlockPlants {
             line(out, 8, 10, 8, 3, leaf);
             line(out, 8, 7, 5, 5, leaf);
             line(out, 8, 6, 11, 4, leaf);
-            fillCircle(out, 5, 5, 2, 0xF2EEE2);
-            fillCircle(out, 11, 4, 2, 0xF2EEE2);
-            fillCircle(out, 8, 3, 2, 0xF2EEE2);
-            set(out, 8, 3, 0xE8D86A);
+            fillCircle(out, 5, 5, 2, IconPaletteData.color("shared.parchment"));
+            fillCircle(out, 11, 4, 2, IconPaletteData.color("shared.parchment"));
+            fillCircle(out, 8, 3, 2, IconPaletteData.color("shared.parchment"));
+            set(out, 8, 3, IconPaletteData.color("plant.BlockPlants.drawPotted.lilyOfTheValley"));
             return out;
         }
         if (plant.contains("poppy")) {
@@ -639,12 +641,12 @@ public final class BlockPlants {
             fillCircle(out, 8, 4, 3, petal);
             fillCircle(out, 5, 6, 2, lighten(petal, 0.2f));
             fillCircle(out, 11, 6, 2, darken(petal, 0.2f));
-            set(out, 8, 4, 0x2A1E14);
+            set(out, 8, 4, IconPaletteData.color("shared.drawbeehiveColor1"));
             return out;
         }
         if (plant.contains("sapling")) {
             int trunk = woodColorFor(plant);
-            if (trunk < 0) trunk = 0x8A6A43;
+            if (trunk < 0) trunk = IconPaletteData.color("shared.barkBrown");
             int[] leaves = leafPalette(plant);
             fillRect(out, 7, 8, 9, 12, trunk);
             fillCircle(out, 8, 5, 4, leaves[0]);
@@ -671,12 +673,12 @@ public final class BlockPlants {
                 || plant.contains("daisy") || plant.contains("cornflower") || plant.contains("rose")
                 || plant.contains("allium") || plant.contains("lily") || plant.contains("eyeblossom")
                 || plant.contains("wildflower") || plant.contains("torchflower")) {
-            int petal = plant.contains("wither") ? 0x4A4450 : flowerColor(plant);
+            int petal = plant.contains("wither") ? IconPaletteData.color("shared.drawflowerDarkWitherRose") : flowerColor(plant);
             line(out, 8, 10, 8, 5, leaf);
             line(out, 8, 8, 6, 6, leaf);
             line(out, 8, 8, 10, 6, leaf);
             fillCircle(out, 8, 4, 3, petal);
-            set(out, 8, 4, petal == 0xF2D43C ? 0x9A5A2A : 0xF2D43C);
+            set(out, 8, 4, petal == IconPaletteData.color("shared.dandelionYellow") ? IconPaletteData.color("shared.drawflowerCenterTorchflower") : IconPaletteData.color("shared.dandelionYellow"));
             return out;
         }
         if (plant.contains("fern") || plant.contains("bush") || plant.contains("sapling")
@@ -687,7 +689,7 @@ public final class BlockPlants {
             set(out, 6, 4, lighten(leaf, 0.4f));
             return out;
         }
-        fillRect(out, 7, 5, 9, 10, 0x6A4A2A);
+        fillRect(out, 7, 5, 9, 10, IconPaletteData.color("shared.drawpottedAzalea"));
         fillCircle(out, 8, 4, 4, leaf);
         fillCircle(out, 6, 3, 2, lighten(leaf, 0.25f));
         return out;
@@ -710,7 +712,7 @@ public final class BlockPlants {
         fillCircle(out, 8, 3, 2, light);
         fillCircle(out, 3, 3, 1, color);
         fillCircle(out, 13, 2, 1, color);
-        set(out, 8, 3, 0xFFFFFF);
+        set(out, 8, 3, IconPaletteData.color("shared.white"));
         return out;
     }
 
@@ -727,7 +729,7 @@ public final class BlockPlants {
             line(out, 8, 13, tx, ty + 1, dark);
         }
         fillCircle(out, 8, 13, 2, dark);
-        set(out, 8, 5, 0xFFFFFF);
+        set(out, 8, 5, IconPaletteData.color("shared.white"));
         return out;
     }
 

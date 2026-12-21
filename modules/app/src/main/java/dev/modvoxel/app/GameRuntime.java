@@ -4,6 +4,7 @@ import dev.modvoxel.api.event.EventBus;
 import dev.modvoxel.api.log.ModLogFactory;
 import dev.modvoxel.api.mod.ModDescriptor;
 import dev.modvoxel.api.registry.RegistryAccess;
+import dev.modvoxel.api.resource.ResourceManager;
 import dev.modvoxel.api.sound.SoundRegistry;
 import dev.modvoxel.engine.crafting.RecipeManager;
 import dev.modvoxel.engine.simulation.Simulation;
@@ -122,6 +123,11 @@ public final class GameRuntime implements AutoCloseable {
 
     public RegistryAccess registries() {
         return registry;
+    }
+
+    /** 共享只读资源管理器，按核心与模组加载顺序聚合类路径资源。 */
+    public ResourceManager resources() {
+        return mods.resources();
     }
 
     public EventBus events() {

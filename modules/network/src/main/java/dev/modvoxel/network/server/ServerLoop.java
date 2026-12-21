@@ -37,7 +37,7 @@ import static dev.modvoxel.network.server.ServerCommands.ServerCommand;
 import static dev.modvoxel.network.server.ServerCommands.SessionClosedCommand;
 
 /**
- * 有界命令队列和 20 个 TPS 刻循环。读取器线程将解码后的数据包作为命令提交；所有命令执行和世界维护都发生在单个刻线程上。
+ * 有界命令队列和固定频率刻循环。读取器线程将解码后的数据包作为命令提交；所有命令执行和世界维护都发生在单个刻线程上。
  */
 final class ServerLoop {
 
@@ -180,7 +180,8 @@ final class ServerLoop {
     }
 
     void tickLoop() {
-        long nextTick = System.nanoTime() + ServerConstants.TICK_NANOS;
+        long tickNanos = server.config().tickNanos();
+        long nextTick = System.nanoTime() + tickNanos;
         while (server.running) {
             try {
                 processCommands();
@@ -189,13 +190,13 @@ final class ServerLoop {
                 while (server.running && now >= nextTick
                         && catchUp < ServerConstants.MAX_CATCHUP_TICKS) {
                     tickOnce();
-                    nextTick += ServerConstants.TICK_NANOS;
+                    nextTick += tickNanos;
                     catchUp++;
                     now = System.nanoTime();
                 }
                 if (now >= nextTick) {
                     // 有界追赶：丢弃多余的整刻，避免陷入追赶螺旋。
-                    nextTick = now + ServerConstants.TICK_NANOS;
+                    nextTick = now + tickNanos;
                 }
                 long sleepNanos = nextTick - System.nanoTime();
                 if (sleepNanos > 0) {

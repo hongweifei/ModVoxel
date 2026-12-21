@@ -6,6 +6,7 @@ import dev.modvoxel.api.ResourceLocation;
 import dev.modvoxel.api.content.Fluid;
 import dev.modvoxel.api.content.FluidSettings;
 import dev.modvoxel.client.world.LiquidAppearance;
+import dev.modvoxel.client.world.LiquidConfig;
 
 import java.util.Objects;
 
@@ -71,24 +72,32 @@ public record LiquidMaterial(
      */
     public static LiquidMaterial from(LiquidAppearance appearance, Fluid fluid) {
         Objects.requireNonNull(appearance, "appearance");
+        LiquidConfig.Material config = LiquidConfig.get().material();
         FluidSettings settings = fluid == null ? null : fluid.settings();
         float viscosity = settings == null
-                ? (appearance.opaque() ? 3.0f : 1.0f)
-                : clamp((float) settings.viscosity(), 0.25f, 8.0f);
+                ? (appearance.opaque() ? config.viscosityDefaultOpaque()
+                        : config.viscosityDefaultTransparent())
+                : clamp((float) settings.viscosity(), config.viscosityMin(), config.viscosityMax());
         // 液体瓷砖跨越多个方块，因此 16px 图集图案看起来宽阔、光滑
         // 采用波纹，不采用密集的重复网格。流速由相同的比例得出，因此
         // 世界-空间漂移保持温和，粘度仍然减慢稠度流体。
-        float flowScale = clamp(0.19f - 0.02f * viscosity, 0.06f, 0.175f);
-        float worldFlowSpeed = clamp(0.12f / (0.75f + 0.35f * viscosity), 0.012f, 0.11f);
+        float flowScale = clamp(
+                config.flowScaleBase() - config.flowScaleViscosity() * viscosity,
+                config.flowScaleMin(), config.flowScaleMax());
+        float worldFlowSpeed = clamp(
+                config.worldFlowBase()
+                        / (config.worldFlowViscosityBase()
+                        + config.worldFlowViscosityFactor() * viscosity),
+                config.worldFlowMin(), config.worldFlowMax());
         float flowSpeed = flowScale * worldFlowSpeed;
         float emission = appearance.emission();
-        boolean emissive = emission >= 0.5f;
-        boolean translucent = !appearance.opaque() && appearance.alpha() < 0.999f;
-        float pulseStrength = emissive ? 0.07f : 0.0f;
-        float pulseSpeed = emissive ? 3.6f : 0.0f;
-        float shimmer = emissive ? 0.0f : 0.055f;
-        float caustics = translucent ? 0.14f : 0.0f;
-        float heatHaze = emissive ? 0.10f : 0.0f;
+        boolean emissive = emission >= config.emissiveThreshold();
+        boolean translucent = !appearance.opaque() && appearance.alpha() < config.alphaThreshold();
+        float pulseStrength = emissive ? config.pulseStrengthEmissive() : 0.0f;
+        float pulseSpeed = emissive ? config.pulseSpeedEmissive() : 0.0f;
+        float shimmer = emissive ? 0.0f : config.shimmerNonEmissive();
+        float caustics = translucent ? config.causticsTranslucent() : 0.0f;
+        float heatHaze = emissive ? config.heatHazeEmissive() : 0.0f;
         int flags = FEATURE_DISTANCE_FADE;
         if (emissive) {
             flags |= FEATURE_EMISSIVE;
@@ -107,7 +116,8 @@ public record LiquidMaterial(
         }
         return new LiquidMaterial(
                 appearance.groupId(), appearance, flowScale, flowSpeed,
-                pulseStrength, pulseSpeed, shimmer, caustics, heatHaze, 6.0f, flags);
+                pulseStrength, pulseSpeed, shimmer, caustics, heatHaze,
+                config.animationFps(), flags);
     }
 
     /** 当材质声明 {@code flag}（{@code FEATURE_*} 位之一）时为 true。 */

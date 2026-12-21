@@ -1,0 +1,116 @@
+{
+  "procedural": {
+    "prefixRoutes": {
+      "block": "BLOCK",
+      "entity": "ENTITY",
+      "ui": "UI",
+      "player": "PLAYER",
+      "item": "ITEM",
+      "combat": "COMBAT",
+      "weather": "WEATHER",
+      "ambient": "AMBIENT",
+      "music": "MUSIC",
+      "music_disc": "MUSIC_DISC",
+      "event": "EVENT",
+      "enchant": "FIXED",
+      "particle": "FIXED"
+    },
+    "fixedRoutes": {
+      "enchant": {"family": "combat", "parts": ["thorns"]},
+      "particle": {"family": "ambient", "parts": ["ambient", "soul_escape"]}
+    },
+    "entityDefaults": {
+      "defaultSubject": "generic",
+      "defaultFamily": "ambient",
+      "playerSubject": "player"
+    },
+    "materialActions": ["break", "place", "step", "hit", "fall", "land"],
+    "interactiveActions": ["open", "close", "use", "chime", "click", "fill", "empty"],
+    "ui": [
+      "modvoxel:ui/hover", "modvoxel:ui/click", "modvoxel:ui/confirm", "modvoxel:ui/error",
+      "modvoxel:ui/open", "modvoxel:ui/close", "modvoxel:ui/navigate", "modvoxel:ui/tab",
+      "modvoxel:ui/scroll", "modvoxel:ui/pop", "modvoxel:ui/page_turn", "modvoxel:ui/toggle_on",
+      "modvoxel:ui/toggle_off"
+    ],
+    "player": [
+      "modvoxel:player/pickup", "modvoxel:player/hurt", "modvoxel:player/hurt_drown",
+      "modvoxel:player/hurt_freeze", "modvoxel:player/hurt_fire", "modvoxel:player/hurt_berry",
+      "modvoxel:player/death", "modvoxel:player/burp", "modvoxel:player/breath",
+      "modvoxel:player/hit", "modvoxel:player/attack_weak", "modvoxel:player/attack_strong",
+      "modvoxel:player/attack_crit", "modvoxel:player/attack_sweep", "modvoxel:player/attack_knockback",
+      "modvoxel:player/fall_small", "modvoxel:player/fall_big", "modvoxel:player/land",
+      "modvoxel:player/step", "modvoxel:player/eat", "modvoxel:player/drink", "modvoxel:player/bowl",
+      "modvoxel:player/splash", "modvoxel:player/splash_high", "modvoxel:player/swim",
+      "modvoxel:player/levelup", "modvoxel:player/teleport", "modvoxel:player/equip",
+      "modvoxel:player/unequip", "modvoxel:player/wings"
+    ],
+    "item": [
+      "modvoxel:item/equip", "modvoxel:item/equip_metal", "modvoxel:item/equip_leather",
+      "modvoxel:item/equip_generic", "modvoxel:item/unequip", "modvoxel:item/axe",
+      "modvoxel:item/bone_meal", "modvoxel:item/bottle", "modvoxel:item/brush",
+      "modvoxel:item/bucket_fill", "modvoxel:item/bucket_empty", "modvoxel:item/bucket_lava",
+      "modvoxel:item/bundle", "modvoxel:item/plant", "modvoxel:item/dye", "modvoxel:item/ignite",
+      "modvoxel:item/horn", "modvoxel:item/tool_dig", "modvoxel:item/wax", "modvoxel:item/shears",
+      "modvoxel:item/spyglass", "modvoxel:item/totem"
+    ],
+    "combat": [
+      "modvoxel:combat/hit", "modvoxel:combat/hit_metal", "modvoxel:combat/hit_wood",
+      "modvoxel:combat/hit_flesh", "modvoxel:combat/swing", "modvoxel:combat/explosion",
+      "modvoxel:combat/explosion_small", "modvoxel:combat/arrow_shoot", "modvoxel:combat/arrow_hit",
+      "modvoxel:combat/bow_shoot", "modvoxel:combat/crossbow_load", "modvoxel:combat/crossbow_shoot",
+      "modvoxel:combat/crossbow_hit", "modvoxel:combat/sword_swing", "modvoxel:combat/sword_hit",
+      "modvoxel:combat/shield_block", "modvoxel:combat/shield_break", "modvoxel:combat/mace_smash",
+      "modvoxel:combat/trident_throw", "modvoxel:combat/trident_hit", "modvoxel:combat/trident_riptide",
+      "modvoxel:combat/thorns", "modvoxel:combat/armor_equip", "modvoxel:combat/firework",
+      "modvoxel:combat/wind_charge", "modvoxel:combat/potion_throw", "modvoxel:combat/potion_break"
+    ],
+    "weather": ["modvoxel:weather/rain", "modvoxel:weather/snow", "modvoxel:weather/thunder", "modvoxel:weather/lightning"],
+    "ambient": [
+      "modvoxel:ambient/wind", "modvoxel:ambient/water", "modvoxel:ambient/lava", "modvoxel:ambient/cave",
+      "modvoxel:ambient/underwater", "modvoxel:ambient/rain", "modvoxel:ambient/nether", "modvoxel:ambient/forest",
+      "modvoxel:ambient/desert", "modvoxel:ambient/snow", "modvoxel:ambient/deepfreeze",
+      "modvoxel:ambient/portal", "modvoxel:ambient/soul_escape"
+    ],
+    "music": [
+      "modvoxel:music/menu", "modvoxel:music/overworld_day", "modvoxel:music/overworld_night",
+      "modvoxel:music/deepfreeze", "modvoxel:music/underwater", "modvoxel:music/jukebox_1",
+      "modvoxel:music/jukebox_2", "modvoxel:music/jukebox_3", "modvoxel:music/jukebox_4"
+    ],
+    "events": ["modvoxel:event/omen", "modvoxel:event/horn"],
+    "archetypeFamilies": ["ambient", "hurt", "death", "attack", "step"],
+    "representativeArchetypes": [
+      "HUMANOID_ZOMBIE", "SKELETON", "CREEPER", "SPIDER", "SLIME", "VILLAGER", "COW", "PIG",
+      "SHEEP", "WOLF", "CAT", "CHICKEN", "BEE", "PARROT", "FISH", "GUARDIAN", "GHAST", "BLAZE",
+      "WITHER", "DRAGON", "WARDEN", "BREEZE", "GOLEM", "HORSE", "TNT", "ARROW", "LIGHTNING",
+      "SULFUR_CUBE"
+    ],
+    "blockExtras": [
+      "modvoxel:block/stone/open", "modvoxel:block/door/open", "modvoxel:block/chest/open",
+      "modvoxel:block/copper_chest/close", "modvoxel:block/anvil/use", "modvoxel:block/portal/use",
+      "modvoxel:block/enchanting/use", "modvoxel:block/brewing/use"
+    ]
+  },
+  "prewarm": {
+    "cues": [
+      "modvoxel:ui/hover", "modvoxel:ui/click", "modvoxel:ui/confirm", "modvoxel:ui/error",
+      "modvoxel:ui/open", "modvoxel:ui/close", "modvoxel:ui/navigate", "modvoxel:ui/tab",
+      "modvoxel:ui/scroll", "modvoxel:ui/pop", "modvoxel:ui/page_turn",
+      "modvoxel:player/pickup", "modvoxel:player/hurt", "modvoxel:player/death",
+      "modvoxel:player/eat", "modvoxel:player/drink", "modvoxel:player/step", "modvoxel:player/land",
+      "modvoxel:player/attack_weak", "modvoxel:player/attack_strong", "modvoxel:player/attack_crit",
+      "modvoxel:player/splash", "modvoxel:player/swim", "modvoxel:combat/hit",
+      "modvoxel:combat/explosion", "modvoxel:combat/swing"
+    ],
+    "materials": [
+      "STONE", "DEEPSLATE", "TUFF", "CALCITE", "WOOD", "OAK", "BIRCH", "SPRUCE", "GRASS", "SAND",
+      "GRAVEL", "SNOW", "ICE", "GLASS", "METAL", "COPPER", "WOOL", "TERRACOTTA", "CONCRETE", "WATER",
+      "LAVA", "LEAVES", "PLANT", "CROP", "DOOR", "TRAPDOOR", "CHEST", "BARREL", "FURNACE", "ANVIL",
+      "BREWING", "ENCHANTING", "PORTAL", "COPPER_CHEST"
+    ],
+    "actions": ["step", "break", "place", "hit", "fall", "land"],
+    "pretouchActions": [
+      "break", "place", "step", "hit", "fall", "land", "open", "close", "use", "chime", "click",
+      "fill", "empty"
+    ]
+  }
+}

@@ -1,6 +1,7 @@
 package dev.modvoxel.client.audio.synth;
 
 import dev.modvoxel.api.sound.PcmBuffer;
+import dev.modvoxel.client.audio.data.ArchetypeData;
 
 /**
  * 特定于原型的生物/动作合成（骷髅碰撞声、苦力怕嘶嘶声、蜘蛛吱吱声、粘液挤压声、蜜蜂嗡嗡声、鸟鸣声、水生咔哒声、守护者/恶魂/烈焰/魔像/守望者风格和生物脚步/跳跃）。对于一般的有声生物，回落到
@@ -13,48 +14,53 @@ final class EntityCreatureSynth {
 
     static PcmBuffer creature(SoundArchetype archetype, String family, int sampleRate,
             Dsp.SplitMix64 rng, double subjectPitch, double subjectFormant) {
-        return switch (archetype) {
-            case SKELETON -> clatter(sampleRate, rng, family, subjectPitch);
-            case CREEPER -> hiss(sampleRate, rng, family);
-            case SPIDER -> chitter(sampleRate, rng, family, subjectPitch);
-            case SLIME, MAGMA_CUBE, SULFUR_CUBE -> squish(sampleRate, rng, family, subjectPitch,
-                    archetype != SoundArchetype.SLIME);
-            case BEE -> buzz(sampleRate, rng, family);
-            case PARROT, BAT -> chirps(sampleRate, rng, family, archetype == SoundArchetype.BAT ? 2.1 : 1.0);
-            case FISH, DOLPHIN, SQUID, NAUTILUS -> aquatic(sampleRate, rng, family, archetype);
+        ArchetypeData data = ArchetypeData.get();
+        ArchetypeData.CreatureHandler handler = data.creatureHandler(archetype);
+        if (handler == null) {
+            return EntityVoiceSynth.voiceCreature(archetype, family, sampleRate, rng, subjectPitch, subjectFormant);
+        }
+        return switch (handler) {
+            case CLATTER -> clatter(sampleRate, rng, family, subjectPitch);
+            case HISS -> hiss(sampleRate, rng, family);
+            case CHITTER -> chitter(sampleRate, rng, family, subjectPitch);
+            case SQUISH -> squish(sampleRate, rng, family, subjectPitch, data.isHotSquish(archetype));
+            case BUZZ -> buzz(sampleRate, rng, family);
+            case CHIRPS -> chirps(sampleRate, rng, family, data.chirpsPitchScale(archetype));
+            case AQUATIC -> aquatic(sampleRate, rng, family, archetype);
             case GUARDIAN -> guardian(sampleRate, rng, family);
-            case GHAST -> wail(sampleRate, rng, family, subjectPitch);
+            case WAIL -> wail(sampleRate, rng, family, subjectPitch);
             case BLAZE -> blaze(sampleRate, rng, family);
-            case WITHER, DRAGON, WARDEN -> deepRoar(sampleRate, rng, family, archetype, subjectPitch);
-            case CREAKING -> creak(sampleRate, rng, family);
+            case DEEP_ROAR -> deepRoar(sampleRate, rng, family, archetype, subjectPitch);
+            case CREAK -> creak(sampleRate, rng, family);
             case BREEZE -> breeze(sampleRate, rng, family);
-            case ALLAY, VEX -> chimeVoice(sampleRate, rng, family, archetype == SoundArchetype.VEX);
+            case CHIME_VOICE -> chimeVoice(sampleRate, rng, family, data.isVexChime(archetype));
             case GOLEM -> golem(sampleRate, rng, family, subjectPitch);
-            default -> EntityVoiceSynth.voiceCreature(archetype, family, sampleRate, rng, subjectPitch, subjectFormant);
         };
     }
 
     static PcmBuffer movement(SoundArchetype archetype, String family, int sampleRate,
             Dsp.SplitMix64 rng, double subjectPitch) {
-        double duration = family.equals("jump") ? 0.24 : 0.16;
+        ArchetypeData.Movement data = ArchetypeData.get().movement();
+        double duration = family.equals("jump") ? data.jumpDuration() : data.stepDuration();
         float[] out = Dsp.alloc(sampleRate, duration);
-        boolean heavy = archetype == SoundArchetype.GOLEM || archetype == SoundArchetype.HORSE
-                || archetype == SoundArchetype.CAMEL || archetype == SoundArchetype.SNIFFER
-                || archetype == SoundArchetype.POLAR_BEAR || archetype == SoundArchetype.HOGLIN
-                || archetype == SoundArchetype.COW || archetype == SoundArchetype.MOOSHROOM;
-        boolean light = archetype == SoundArchetype.CHICKEN || archetype == SoundArchetype.RABBIT
-                || archetype == SoundArchetype.CAT || archetype == SoundArchetype.FOX
-                || archetype == SoundArchetype.BAT || archetype == SoundArchetype.PARROT;
-        double base = (heavy ? 82 : light ? 220 : 130) * subjectPitch;
-        Dsp.addThump(out, sampleRate, 0.0, base, base * 0.55, heavy ? 0.62 : 0.42, heavy ? 0.06 : 0.035);
-        Dsp.addNoiseBurst(out, rng, sampleRate, 0.0, duration * 0.7, heavy ? 0.34 : 0.42,
-                duration * 0.25, heavy ? 120.0 : 320.0, heavy ? 1800.0 : 4200.0);
-        Dsp.addGranularImpacts(out, rng, sampleRate, 0.01, duration * 0.4, heavy ? 3 : 2, 0.12,
-                400.0, 4200.0, 0.018);
-        if (archetype == SoundArchetype.SPIDER || archetype == SoundArchetype.SKELETON) {
+        boolean heavy = data.heavyArchetypes().contains(archetype);
+        boolean light = data.lightArchetypes().contains(archetype);
+        double base = (heavy ? data.heavyBaseHz() : light ? data.lightBaseHz() : data.defaultBaseHz())
+                * subjectPitch;
+        Dsp.addThump(out, sampleRate, 0.0, base, base * 0.55,
+                heavy ? data.heavyGain() : data.defaultGain(),
+                heavy ? data.heavyDecay() : data.defaultDecay());
+        Dsp.addNoiseBurst(out, rng, sampleRate, 0.0, duration * 0.7,
+                heavy ? data.heavyNoiseGain() : data.defaultNoiseGain(), duration * 0.25,
+                heavy ? data.heavyNoiseLow() : data.defaultNoiseLow(),
+                heavy ? data.heavyNoiseHigh() : data.defaultNoiseHigh());
+        Dsp.addGranularImpacts(out, rng, sampleRate, 0.01, duration * 0.4,
+                heavy ? data.heavyGrains() : data.defaultGrains(), 0.12, 400.0, 4200.0, 0.018);
+        if (data.clickArchetypes().contains(archetype)) {
             Dsp.addNoiseBurst(out, rng, sampleRate, 0.0, 0.04, 0.25, 0.012, 1800.0, 7000.0);
         }
-        return Dsp.finish(out, sampleRate, Dsp.Finish.impact(heavy ? -17.5 : -19.0).withWet(0.12));
+        return Dsp.finish(out, sampleRate, Dsp.Finish.impact(
+                heavy ? data.heavyRmsDb() : data.defaultRmsDb()).withWet(0.12));
     }
 
     private static PcmBuffer clatter(int sampleRate, Dsp.SplitMix64 rng, String family, double subjectPitch) {

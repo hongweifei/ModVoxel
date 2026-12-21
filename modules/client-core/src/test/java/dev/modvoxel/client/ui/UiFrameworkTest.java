@@ -91,14 +91,21 @@ class UiFrameworkTest {
                     theme.id() + " minimum contrast " + theme.minimumTextContrast());
             assertEquals(theme.id(), UiTheme.byId(theme.id()).id());
         }
+        assertEquals(UiTheme.DARK, UiTheme.byId("  DARK  "));
+        assertEquals(UiTheme.LIGHT, UiTheme.byId("Light"));
+        assertEquals(UiTheme.HIGH_CONTRAST, UiTheme.byId("\tHIGH-CONTRAST "));
         assertTrue(UiTheme.HIGH_CONTRAST.minimumTextContrast() >= 7.0,
                 "high contrast should exceed WCAG AAA: " + UiTheme.HIGH_CONTRAST.minimumTextContrast());
         assertTrue(UiTheme.HIGH_CONTRAST.highContrast());
         assertTrue(UiTheme.HIGH_CONTRAST.minimumTextContrast() > UiTheme.DARK.minimumTextContrast());
         assertFalse(UiTheme.DARK.dark() && UiTheme.LIGHT.dark());
         assertNotEquals(UiTheme.DARK.palette().surface(), UiTheme.LIGHT.palette().surface());
-        assertEquals(UiTheme.DARK, UiTheme.byId("default"));
-        assertThrows(IllegalArgumentException.class, () -> UiTheme.byId("neon"));
+        for (String unsupported : List.of("default", "DEFAULT", "high_contrast", "HIGH_CONTRAST",
+                "contrast", "CONTRAST", "neon")) {
+            IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
+                    () -> UiTheme.byId(unsupported), unsupported);
+            assertTrue(failure.getMessage().contains("dark, light, high-contrast"), failure.getMessage());
+        }
         assertEquals(3, UiTheme.BUILT_IN.size());
 
         UiHost host = host(960, 540);

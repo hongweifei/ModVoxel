@@ -1,0 +1,89 @@
+{
+  "dayLengthTicks": 24000,
+  "times": {
+    "dawn": 0.0,
+    "day": 0.25,
+    "dusk": 0.5,
+    "night": 0.75
+  },
+  "sky": {
+    "nightSky": [0.030, 0.045, 0.115],
+    "daySky": [0.62, 0.78, 0.92],
+    "twilightSky": [0.86, 0.47, 0.34],
+    "nightFog": [0.040, 0.060, 0.145],
+    "dayFog": [0.62, 0.78, 0.92],
+    "twilightFog": [0.78, 0.46, 0.35],
+    "warmSun": [1.0, 0.55, 0.30],
+    "highSun": [1.0, 0.96, 0.84],
+    "moon": [0.80, 0.86, 0.98],
+    "sunDirectionZ": 0.28,
+    "daylight": {
+      "floor": 0.12,
+      "range": 0.88,
+      "smoothMin": -0.12,
+      "smoothMax": 0.35
+    },
+    "skyColor": {
+      "daySmoothMin": -0.12,
+      "daySmoothMax": 0.35,
+      "twilightElevationRange": 0.35,
+      "twilightMax": 0.85
+    },
+    "fogColor": {
+      "daySmoothMin": -0.12,
+      "daySmoothMax": 0.35,
+      "twilightElevationRange": 0.35,
+      "twilightMax": 0.75
+    },
+    "sunColor": {
+      "daySmoothMin": -0.12,
+      "daySmoothMax": 0.35
+    },
+    "starVisibility": {
+      "offset": 0.05,
+      "divisor": 0.45
+    }
+  },
+  "underwater": {
+    "surfaceFog": [0.62, 0.78, 0.92],
+    "surfaceBlendDepth": 0.125,
+    "none": {
+      "underwater": false,
+      "fogStartFraction": 0.55,
+      "fogEndFraction": 0.96,
+      "tintAlpha": 0.0,
+      "ambientScale": 1.0,
+      "hideSky": false,
+      "strength": 0.0
+    },
+    "hudTintScale": 2.2,
+    "hudEdgeScale": 0.55
+  },
+  "skyHud": {
+    "starVisibilityThreshold": 0.02,
+    "starSeed": 1470415070,
+    "starCount": 44,
+    "starHeightFraction": 0.56,
+    "starSizeMin": 1.0,
+    "starSizeRange": 1.5,
+    "starAlphaMin": 0.35,
+    "starAlphaRange": 0.4,
+    "starColor": [0.88, 0.93, 1.0],
+    "celestialCutoffY": -0.08,
+    "sunVisibilityRange": 0.20,
+    "sunRadiusFraction": 0.045,
+    "sunAlpha": 0.95,
+    "sunSegments": 18,
+    "moonVisibilityRange": 0.22,
+    "moonRadiusFraction": 0.034,
+    "moonAlpha": 0.85,
+    "moonSegments": 16,
+    "moonShadowOffset": [0.035, -0.01, 0.0],
+    "moonShadowRadiusFraction": 0.026,
+    "moonShadowAlpha": 0.85,
+    "moonShadowSegments": 14,
+    "celestialDistanceFraction": 0.8,
+    "projectionMinW": 0.0001,
+    "projectionNdcLimit": 1.35
+  }
+}

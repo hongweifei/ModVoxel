@@ -1,0 +1,20 @@
+{
+  "kind": "LAVA",
+  "groupId": "modvoxel:lava",
+  "colors": {
+    "deep": "#A8240A",
+    "mid": "#EE5A0E",
+    "light": "#FFD04A",
+    "glint": "#FFF2A0"
+  },
+  "textureAlpha": 255,
+  "alpha": 1.0,
+  "emission": 1.0,
+  "opaque": true,
+  "fogColor": [0.52, 0.105, 0.02],
+  "fogStartFraction": 0.012,
+  "fogEndFraction": 0.18,
+  "tintAlpha": 0.30,
+  "ambientScale": 0.95,
+  "hideSky": true
+}

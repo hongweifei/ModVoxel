@@ -21,7 +21,7 @@
 *.md text eol=lf
 *.markdown text eol=lf
 *.sh text eol=lf
-*.tsv text eol=lf
+*.tsv text eol=lf whitespace=-blank-at-eol
 *.txt text eol=lf
 *.frag text eol=lf
 *.vert text eol=lf

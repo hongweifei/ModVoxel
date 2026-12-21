@@ -20,6 +20,7 @@ import dev.modvoxel.client.ui.UiTheme;
 import dev.modvoxel.client.ui.UiViewport;
 import dev.modvoxel.client.world.ChunkRenderer;
 import dev.modvoxel.desktop.client.ClientWindow;
+import dev.modvoxel.desktop.config.ClientDefaults;
 import dev.modvoxel.desktop.config.ClientSettingsStore;
 import dev.modvoxel.render.BackendKind;
 
@@ -37,10 +38,10 @@ final class UiSession {
     private boolean loadingSettings;
     private boolean savingSettings;
     private boolean lastUiTextFocus;
-    private UiSettings.WindowMode appliedWindowMode = UiSettings.WindowMode.WINDOWED;
-    private int appliedResolutionWidth = 960;
-    private int appliedResolutionHeight = 540;
-    private boolean appliedVsync = true;
+    private UiSettings.WindowMode appliedWindowMode;
+    private int appliedResolutionWidth;
+    private int appliedResolutionHeight;
+    private boolean appliedVsync;
     private int lastSelectedSlot;
 
     boolean manualScreenshotPending;
@@ -48,10 +49,17 @@ final class UiSession {
 
     UiSession(SessionContext ctx) {
         this.ctx = ctx;
+        ClientDefaults defaults = ClientDefaults.get();
+        this.appliedResolutionWidth = defaults.windowWidth();
+        this.appliedResolutionHeight = defaults.windowHeight();
+        this.appliedWindowMode = UiSettings.WindowMode.valueOf(defaults.defaultWindowMode());
+        this.appliedVsync = defaults.defaultVsync();
     }
 
     void prepareSettings() {
+        ClientDefaults defaults = ClientDefaults.get();
         ctx.uiSettings = new UiSettings();
+        ClientSettingsStore.applyDefaults(ctx.uiSettings);
         loadingSettings = true;
         ctx.settingsStore = !ctx.options.noConfig() && ctx.options.frames() == 0
                 ? new ClientSettingsStore(ClientSettingsStore.defaultPath()) : null;
@@ -62,23 +70,24 @@ final class UiSession {
             ctx.uiSettings.setUiScaleSilently(ctx.options.uiScale());
             ctx.uiSettings.setVsyncSilently(ctx.options.vsync());
             ctx.uiSettings.setResolutionSilently(ctx.options.width(), ctx.options.height());
-            ctx.uiSettings.setWindowModeSilently(UiSettings.WindowMode.WINDOWED);
+            ctx.uiSettings.setWindowModeSilently(UiSettings.WindowMode.valueOf(defaults.defaultWindowMode()));
         } else {
-            if (!UiTheme.DARK.id().equals(ctx.options.theme())) {
+            if (!defaults.defaultTheme().equals(ctx.options.theme())) {
                 ctx.uiSettings.setThemeIdSilently(ctx.options.theme());
             }
-            if (!UiStrings.ENGLISH.equals(ctx.options.language())) {
+            if (!defaults.defaultLanguage().equals(ctx.options.language())) {
                 ctx.uiSettings.setLanguageCodeSilently(ctx.options.language());
             }
-            if (ctx.options.uiScale() > 0.0f) {
+            if (ctx.options.uiScale() != defaults.defaultUiScale()) {
                 ctx.uiSettings.setUiScaleSilently(ctx.options.uiScale());
             }
             if (!ctx.options.vsync()) {
                 ctx.uiSettings.setVsyncSilently(false);
             }
-            if (ctx.options.width() != 960 || ctx.options.height() != 540) {
+            if (ctx.options.width() != defaults.windowWidth()
+                    || ctx.options.height() != defaults.windowHeight()) {
                 ctx.uiSettings.setResolutionSilently(ctx.options.width(), ctx.options.height());
-                ctx.uiSettings.setWindowModeSilently(UiSettings.WindowMode.WINDOWED);
+                ctx.uiSettings.setWindowModeSilently(UiSettings.WindowMode.valueOf(defaults.defaultWindowMode()));
             }
         }
         ctx.uiSettings.setBackendName(ctx.options.backend().name());

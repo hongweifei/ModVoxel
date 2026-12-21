@@ -1,0 +1,27 @@
+{
+  "defaultRecipe": "thunder",
+  "routes": [
+    {"exactAny": ["lightning"], "recipe": "lightning"}
+  ],
+  "recipes": {
+    "lightning": {
+      "init": {"kind": "alloc", "durationSeconds": 0.5},
+      "ops": [
+        {"op": "noise", "start": 0.0, "duration": 0.16, "gain": 0.85, "decay": 0.025, "lowCut": 1200.0, "highCut": 9500.0},
+        {"op": "thump", "start": 0.0, "startHz": 88.0, "endHz": 34.0, "gain": 0.6, "decay": 0.16},
+        {"op": "highPass", "cutoffHz": 180.0, "q": 0.7}
+      ],
+      "finish": {"rmsDb": -15.5, "peakCeiling": 0.92, "fadeInMs": 0.5, "fadeOutMs": 12.0, "stereoWidth": 0.6, "roomMs": 300.0, "wet": 0.26, "drive": 1.2, "rightDelayMs": 8.0}
+    },
+    "thunder": {
+      "init": {"kind": "alloc", "durationSeconds": 2.6},
+      "ops": [
+        {"op": "noise", "start": 0.0, "duration": 0.18, "gain": 0.9, "decay": 0.028, "lowCut": 1100.0, "highCut": 9000.0},
+        {"op": "noise", "start": 0.02, "duration": 2.3, "gain": 0.72, "decay": 0.68, "lowCut": 26.0, "highCut": 1500.0},
+        {"op": "thump", "start": 0.05, "startHz": 76.0, "endHz": 26.0, "gain": 0.72, "decay": 0.48},
+        {"op": "lowPass", "cutoffHz": 920.0, "q": 0.7}
+      ],
+      "finish": {"rmsDb": -15.0, "peakCeiling": 0.92, "fadeInMs": 1.0, "fadeOutMs": 40.0, "stereoWidth": 0.7, "roomMs": 650.0, "wet": 0.32, "drive": 1.2, "rightDelayMs": 14.0}
+    }
+  }
+}

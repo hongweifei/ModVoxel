@@ -1,0 +1,143 @@
+{
+  "palettes": {
+    "BlockShapes.drawDoor": {
+      "doorHandleGold": "#C69A2E"
+    },
+    "BlockShapes.drawTrapdoor": {
+      "trapdoorHandleGold": "#C9A24C"
+    },
+    "BlockShapes.drawGlass": {
+      "baseColored": "#C8E4EE",
+      "tinted": "#8A94A0",
+      "tinted2": "#6A7480",
+      "tinted3": "#9AA4B0"
+    },
+    "BlockTextures.drawGlass": {
+      "frameColored": "#D8F2FA",
+      "colorColored": "#9AD4E8"
+    },
+    "BlockTextures.drawOre": {
+      "stoneNether": "#6A3A3A"
+    },
+    "BlockTextures.drawRawBlock": {
+      "metalGold": "#C8B0A0",
+      "baseGold": "#7A7E86"
+    },
+    "BlockTextures.drawCopper": {
+      "patinaOxidized": "#6FC2A6",
+      "exposed": "#79B596",
+      "bulb": "#FFF2B0"
+    },
+    "BlockObjectTextures.drawPumpkin": {
+      "lit": "#2A1A0E"
+    },
+    "BlockObjectTextures.furnaceFront": {
+      "smoker": "#C86A2A"
+    },
+    "BlockObjectTextures.drawSculk": {
+      "sensor": "#1A5A5E",
+      "shrieker": "#1A3E42"
+    },
+    "BlockObjectTextures.drawSpawner": {
+      "darkTrial": "#1E2E36",
+      "metalTrial": "#5A8A9A",
+      "metalTrial2": "#4A5058"
+    },
+    "BlockObjectTextures.drawBeacon": {
+      "glass": "#8AE8F0",
+      "color": "#4A9AA8",
+      "beaconBase": "#2A2438"
+    },
+    "BlockObjectTextures.drawDaylight": {
+      "panel": "#4A8AB8"
+    },
+    "BlockObjectTextures.drawComposter": {
+      "compostInterior": "#3A2E22"
+    },
+    "BlockObjectTextures.drawJukebox": {
+      "jukeboxBody": "#3A2A1A",
+      "jukeboxNoteBlue": "#9AD8E8",
+      "jukeboxSlot": "#3A2418"
+    },
+    "BlockObjectTextures.drawEnchanting": {
+      "enchantingCloth": "#7A2A3A"
+    },
+    "BlockObjectTextures.drawPortalFrame": {
+      "portalFrameStone": "#E2E0A8",
+      "portalFrameGem": "#6AD8A0",
+      "portalFrameEye": "#1A2E24"
+    },
+    "BlockObjectTextures.drawRespawnAnchor": {
+      "obsidian": "#2A2038",
+      "respawnGlow": "#E8FFFF"
+    },
+    "BlockObjectTextures.drawSeaLantern": {
+      "light": "#E8FBF8",
+      "seaLanternRim": "#5AA8A0"
+    },
+    "BlockObjectTextures.drawHay": {
+      "dark": "#A86A2A",
+      "hayBand": "#A85A2A"
+    },
+    "BlockObjectTextures.drawSponge": {
+      "dark": "#9A9A3A",
+      "light": "#E8E08A"
+    },
+    "BlockObjects.drawTorch": {
+      "flameSoul": "#5DE8E8",
+      "flameRedstone": "#E83B32",
+      "flamecoreCopper": "#FFF3A0"
+    },
+    "BlockObjects.drawLantern": {
+      "glowSoul": "#6EE8E8",
+      "glowCopper": "#FFC24A",
+      "coreSoul": "#D6FFFF"
+    },
+    "BlockObjects.drawBed": {
+      "bedPillow": "#D8D3C4"
+    },
+    "BlockObjects.drawLever": {
+      "leverTip": "#E6F2A0"
+    },
+    "BlockObjects.drawRail": {
+      "glowPowered": "#E8643A"
+    },
+    "BlockObjects.drawCake": {
+      "cakeSponge": "#D9B8A0",
+      "ribbonColored": "#F2A0B0"
+    },
+    "BlockObjects.drawChest": {
+      "woodEnder": "#2A2E3A",
+      "woodDisc": "#3A5A6A",
+      "copper": "#7AF2E8",
+      "copper2": "#8AE8F2"
+    },
+    "BlockObjects.drawCauldron": {
+      "powderSnow": "#D8EEF8",
+      "water": "#3A8FB8",
+      "water2": "#1E2228",
+      "shineLava": "#FFD06A",
+      "water3": "#8AD8F2",
+      "powderSnow2": "#F2F8FF"
+    },
+    "BlockObjects.drawCampfire": {
+      "flameSoul": "#4AD8E0",
+      "coreSoul": "#C8FFFF"
+    },
+    "BlockObjects.drawBrewingStand": {
+      "metal": "#B8863A",
+      "brewingBlue": "#5A8AE8",
+      "brewingTeal": "#8AE8D0"
+    },
+    "BlockObjects.drawConduit": {
+      "conduitRim": "#3A8A8A",
+      "conduitCore": "#B8FFFF",
+      "conduitBase": "#8A6A3A"
+    },
+    "BlockObjects.drawRod": {
+      "oxidized": "#4EA88A",
+      "weathered": "#6A9E96",
+      "exposed": "#B87A5A"
+    }
+  }
+}

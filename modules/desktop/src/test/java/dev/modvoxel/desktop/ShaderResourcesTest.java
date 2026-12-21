@@ -22,31 +22,31 @@ class ShaderResourcesTest {
         String[] files = {"terrain.vert", "terrain.frag", "hud.vert", "hud.frag",
                 "overlay.vert", "overlay.frag", "text.vert", "text.frag"};
         for (String file : files) {
-            String gl = ShaderResources.loadText("shaders/gl/" + file);
+            String gl = ShaderResources.loadText("modvoxel:shaders/gl/" + file);
             assertTrue(gl.startsWith("#version 330 core\n"), "GL shader " + file + " header");
-            String gles = ShaderResources.loadText("shaders/gles/" + file);
+            String gles = ShaderResources.loadText("modvoxel:shaders/gles/" + file);
             assertTrue(gles.startsWith("#version 300 es\n"), "GLES shader " + file + " header");
         }
-        String terrainVertex = ShaderResources.loadText("shaders/gl/terrain.vert");
+        String terrainVertex = ShaderResources.loadText("modvoxel:shaders/gl/terrain.vert");
         assertTrue(terrainVertex.contains("layout(location = 0) in vec3 aPosition"));
         assertTrue(terrainVertex.contains("uViewProjection"));
-        String terrainFragment = ShaderResources.loadText("shaders/gl/terrain.frag");
+        String terrainFragment = ShaderResources.loadText("modvoxel:shaders/gl/terrain.frag");
         assertTrue(terrainFragment.contains("sampler2D uAtlas"));
         assertTrue(terrainFragment.contains("uFogColor"));
-        assertTrue(ShaderResources.loadText("shaders/gl/overlay.vert").contains("aColor"));
-        assertTrue(ShaderResources.loadText("shaders/gles/overlay.vert").contains("aPosition"));
+        assertTrue(ShaderResources.loadText("modvoxel:shaders/gl/overlay.vert").contains("aColor"));
+        assertTrue(ShaderResources.loadText("modvoxel:shaders/gles/overlay.vert").contains("aPosition"));
     }
 
     private void vulkanSpirvResourcesHaveValidHeaderMagicAndLength() {
         String[] files = {
-                "shaders/vulkan/terrain.vert.spv",
-                "shaders/vulkan/terrain.frag.spv",
-                "shaders/vulkan/hud.vert.spv",
-                "shaders/vulkan/hud.frag.spv",
-                "shaders/vulkan/overlay.vert.spv",
-                "shaders/vulkan/overlay.frag.spv",
-                "shaders/vulkan/text.vert.spv",
-                "shaders/vulkan/text.frag.spv"
+                "modvoxel:shaders/vulkan/terrain.vert.spv",
+                "modvoxel:shaders/vulkan/terrain.frag.spv",
+                "modvoxel:shaders/vulkan/hud.vert.spv",
+                "modvoxel:shaders/vulkan/hud.frag.spv",
+                "modvoxel:shaders/vulkan/overlay.vert.spv",
+                "modvoxel:shaders/vulkan/overlay.frag.spv",
+                "modvoxel:shaders/vulkan/text.vert.spv",
+                "modvoxel:shaders/vulkan/text.frag.spv"
         };
         for (String file : files) {
             byte[] bytes = ShaderResources.loadBytes(file);

@@ -6,7 +6,7 @@ set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source_dir="$root/shaders/vulkan"
-output_dir="${1:-$root/src/main/resources/shaders/vulkan}"
+output_dir="${1:-$root/src/main/resources/modvoxel/shaders/vulkan}"
 glslc_bin="${GLSLC:-}"
 if [[ -z "$glslc_bin" ]]; then
     if [[ -n "${VULKAN_SDK:-}" && -x "$VULKAN_SDK/Bin/glslc.exe" ]]; then

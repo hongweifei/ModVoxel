@@ -30,188 +30,115 @@ public final class IconPixelOps {
     }
 
     public static final int SIZE = 16;
+    /** 24 位 RGB 分量掩码；用于从打包 ARGB 中提取颜色。 */
+    public static final int RGB_MASK = (1 << 24) - 1;
+    /** 不透明像素的 Alpha 通道位。 */
+    public static final int OPAQUE_ALPHA = 0xFF << 24;
 
     public static int toolMaterial(String path, int[] raw) {
-        if (path.contains("wooden") || path.contains("wood")) return 0x9C7A4B;
-        if (path.contains("stone")) return 0x8A8F96;
-        if (path.contains("iron")) return 0xD7DCE2;
-        if (path.contains("golden") || path.contains("gold")) return 0xF2C94C;
-        if (path.contains("diamond")) return 0x4FE3E0;
-        if (path.contains("copper")) return 0xD07A4A;
-        if (path.contains("netherite")) return 0x4A3F4F;
-        if (path.contains("chainmail") || path.contains("chain")) return 0xA9B0B8;
-        if (path.contains("leather")) return 0xA56A3E;
-        if (path.contains("emerald")) return 0x35C46A;
-        if (path.contains("lapis_")) return 0x2C4FA8;
-        if (path.contains("redstone")) return 0xC93B3B;
-        if (path.contains("quartz")) return 0xECE7DD;
-        if (path.contains("amethyst")) return 0x9A6BE0;
-        if (raw != null) return average(raw, 0xC8CED6);
-        return 0xC8CED6;
+        return IconPaletteData.get().toolMaterial(path, raw);
     }
 
     public static int colorForName(String path) {
-        if (path.contains("light_blue")) return 0x4FB4E8;
-        if (path.contains("light_gray") || path.contains("silver")) return 0xA9B0B8;
-        if (path.contains("white")) return 0xE9ECEF;
-        if (path.contains("orange")) return 0xF08A24;
-        if (path.contains("magenta")) return 0xC74BD6;
-        if (path.contains("yellow")) return 0xF2D43C;
-        if (path.contains("lime")) return 0x7CCB3E;
-        if (path.contains("pink")) return 0xF29BB6;
-        if (path.contains("gray") || path.contains("grey")) return 0x6E737B;
-        if (path.contains("cyan")) return 0x2FB9C9;
-        if (path.contains("purple")) return 0x8B4BC9;
-        if (path.contains("blue")) return 0x3A5BD0;
-        if (path.contains("brown")) return 0x8B5A32;
-        if (path.contains("green")) return 0x4C9A3F;
-        if (path.contains("red")) return 0xC93B3B;
-        if (path.contains("black")) return 0x2A2A2E;
-        return -1;
+        return IconPaletteData.get().colorForName(path);
     }
 
     public static int flowerColor(String path) {
-        if (path.contains("wither_rose")) return 0x4A4450;
-        if (path.contains("cactus_flower")) return 0xF28AB0;
-        if (path.contains("chorus_flower")) return 0xB88AE8;
-        if (path.contains("closed_eyeblossom")) return 0xB8B0C8;
-        if (path.contains("open_eyeblossom")) return 0xE8E2F2;
-        if (path.contains("wildflower")) return 0xF29BB6;
-        if (path.contains("golden_dandelion")) return 0xFFD84A;
-        if (path.contains("torchflower")) return 0xFF8A3A;
-        if (path.contains("poppy") || path.contains("rose") || path.contains("tulip") && !path.contains("white")
-                && !path.contains("orange") && !path.contains("pink")) return 0xD83B3B;
-        if (path.contains("dandelion") || path.contains("sunflower") || path.contains("torchflower")) return 0xF2D43C;
-        if (path.contains("azure")) return 0xE8F2FF;
-        if (path.contains("blue_orchid")) return 0x5AB8E8;
-        if (path.contains("cornflower")) return 0x3A6AD8;
-        if (path.contains("orchid")) return 0x4A8AE8;
-        if (path.contains("blue")) return 0x4A8AE8;
-        if (path.contains("allium") || path.contains("lilac") || path.contains("purple")) return 0xA86AE8;
-        if (path.contains("peony") || path.contains("pink") || path.contains("petals")) return 0xF29BB6;
-        if (path.contains("tulip") && path.contains("orange")) return 0xF29A3A;
-        if (path.contains("tulip") && path.contains("white")) return 0xF2EEE2;
-        if (path.contains("tulip") && path.contains("pink")) return 0xF29BB6;
-        if (path.contains("lily")) return 0xF2EEE2;
-        if (path.contains("spore")) return 0xF28AB8;
-        return 0xF2C94C;
+        return IconPaletteData.get().flowerColor(path);
     }
 
     public static int woodColorFor(String path) {
-        if (path.contains("dark_oak")) return 0x4A3320;
-        if (path.contains("spruce")) return 0x6B4F32;
-        if (path.contains("birch")) return 0xD7C9A3;
-        if (path.contains("jungle")) return 0x9A7A4A;
-        if (path.contains("acacia")) return 0xB56A3A;
-        if (path.contains("mangrove")) return 0x7A463A;
-        if (path.contains("cherry")) return 0xC98A8E;
-        if (path.contains("pale_oak")) return 0xB8B0A0;
-        if (path.contains("poplar")) return 0x9CA85A;
-        if (path.contains("crimson")) return 0x7A3B55;
-        if (path.contains("warped")) return 0x3A8C84;
-        if (path.contains("bamboo")) return 0xB6C46A;
-        if (path.contains("timber")) return 0x8A6A40;
-        if (path.contains("oak")) return 0x9C7A4B;
-        return -1;
+        return IconPaletteData.get().woodColorFor(path);
     }
 
     public static boolean isLogPath(String path) {
-        return path.contains("log") || path.contains("wood") || path.contains("hyphae")
-                || path.contains("stem") && !path.contains("system");
+        return IconPaletteData.get().isLogPath(path);
     }
 
     public static boolean isLeavesPath(String path) {
-        return path.contains("leaves") || path.contains("leaf") || path.contains("foliage");
+        return IconPaletteData.get().isLeavesPath(path);
     }
 
     public static int[] leafPalette(String path) {
-        if (path.contains("cherry")) return new int[] {0xD98FA4, 0xA95D76, 0xF3BDC9};
-        if (path.contains("pale_oak")) return new int[] {0x8C9A80, 0x5E6C56, 0xB8C2A6};
-        if (path.contains("birch")) return new int[] {0x6B9C49, 0x477233, 0x9AC868};
-        if (path.contains("spruce")) return new int[] {0x3F6B45, 0x274A31, 0x5C8C5E};
-        if (path.contains("acacia")) return new int[] {0x6E8F3D, 0x4A662A, 0x98B45A};
-        if (path.contains("crimson")) return new int[] {0x8A3B5A, 0x5F2239, 0xB85C7E};
-        if (path.contains("warped")) return new int[] {0x3C8C84, 0x28605B, 0x62B8AD};
-        if (path.contains("poplar")) return new int[] {0x7BA34A, 0x567A32, 0xA8C86A};
-        if (path.contains("dark_oak")) return new int[] {0x3A5F2E, 0x24401F, 0x5A8A42};
-        if (path.contains("jungle")) return new int[] {0x4C8F35, 0x326A24, 0x78B852};
-        return new int[] {0x4C8A3A, 0x326A28, 0x78B852};
+        return IconPaletteData.get().leafPalette(path).clone();
     }
 
     public static int copperColor(String path) {
-        int base;
-        if (path.contains("oxidized") || path.contains("oxidised")) base = 0x4E9C82;
-        else if (path.contains("weathered")) base = 0x6E9C7E;
-        else if (path.contains("exposed")) base = 0xA9704F;
-        else base = 0xC57A45;
-        return path.contains("waxed") ? mix(base, 0xFFF0D0, 0.16f) : base;
+        return IconPaletteData.get().copperColor(path);
     }
 
     public static int oreColor(String path) {
-        if (path.contains("diamond")) return 0x4FE3E0;
-        if (path.contains("emerald")) return 0x35C46A;
-        if (path.contains("gold")) return 0xF2C94C;
-        if (path.contains("iron")) return 0xD8C8B0;
-        if (path.contains("copper")) return 0xD07A4A;
-        if (path.contains("redstone")) return 0xC93B3B;
-        if (path.contains("lapis_")) return 0x2C4FA8;
-        if (path.contains("coal")) return 0x242428;
-        if (path.contains("quartz")) return 0xECE7DD;
-        if (path.contains("amethyst")) return 0x9A6BE0;
-        if (path.contains("sulfur")) return 0xE6D32E;
-        if (path.contains("netherite")) return 0x4A3F4F;
-        return 0xC8B8A0;
+        return IconPaletteData.get().oreColor(path);
     }
 
     public static boolean isMineralBlock(String path) {
-        return path.contains("diamond_block") || path.contains("emerald_block") || path.contains("gold_block")
-                || path.contains("iron_block") || path.contains("lapis_block") || path.contains("redstone_block")
-                || path.contains("coal_block") || path.contains("netherite_block") || path.contains("quartz_block")
-                || path.contains("amethyst_block") || path.contains("sulfur_block") || path.contains("steel_block")
-                || path.contains("copper_block") && !path.contains("grate") && !path.contains("bulb");
+        return IconPaletteData.get().isMineralBlock(path);
     }
 
     public static boolean isWoolPath(String path) {
-        return path.contains("wool") || path.contains("carpet");
+        return IconPaletteData.get().isWoolPath(path);
     }
 
     public static int discColor(String path) {
-        int hue = Math.floorMod(path.hashCode() * 0x9E3779B9, 360);
-        return hsl(hue / 360.0f, 0.68f, 0.56f);
+        return IconPaletteData.get().discColor(path);
     }
 
     public static int eggColor(String path) {
-        if (path.equals("blue_egg")) return 0x5AA8D8;
-        if (path.equals("brown_egg")) return 0x9A6A3A;
-        if (path.equals("egg")) return 0xF2EEE2;
-        if (path.contains("dragon")) return 0x3A2A4A;
-        if (path.contains("turtle")) return 0x4E9A6A;
-        if (path.contains("sniffer")) return 0xD86A4A;
-        if (path.contains("frost")) return 0x8AD8E8;
-        if (path.contains("drift")) return 0xB8C8D8;
-        if (path.contains("sulfur")) return 0xE6D32E;
-        if (path.contains("copper")) return 0xD07A4A;
-        if (path.contains("iron")) return 0xC8CED6;
-        if (path.contains("diamond")) return 0x4FE3E0;
-        if (path.contains("spawn")) {
-            int hue = Math.floorMod(path.hashCode() * 0x85EBCA6B, 360);
-            return hsl(hue / 360.0f, 0.62f, 0.56f);
-        }
-        return 0xD8C8A0;
+        return IconPaletteData.get().eggColor(path);
+    }
+
+    public static int woodLogDefault() {
+        return IconPaletteData.get().woodLogDefault();
+    }
+
+    public static int woodPlanksDefault() {
+        return IconPaletteData.get().woodPlanksDefault();
+    }
+
+    public static int grassTint(String key) {
+        return IconPaletteData.get().grassTint(key);
+    }
+
+    public static int[] bookshelfBooks() {
+        return IconPaletteData.get().bookshelfBooks();
+    }
+
+    public static int dustColor(String path, int[] raw) {
+        return IconPaletteData.get().dustColor(path, raw);
+    }
+
+    public static int bucketContentColor(String path) {
+        return IconPaletteData.get().bucketContentColor(path);
+    }
+
+    public static int bucketEmptyColor() {
+        return IconPaletteData.get().bucketEmptyColor();
+    }
+
+    public static int bottleLiquidColor(String path) {
+        return IconPaletteData.get().bottleLiquidColor(path);
+    }
+
+    public static int ingotMaterialOverride(String path) {
+        return IconPaletteData.get().ingotOverrideColor(path);
+    }
+
+    public static int rawOreColor(String path) {
+        return IconPaletteData.get().rawOreColor(path);
     }
 
     public static int sample(int[] tex, float u, float v) {
         int tx = Math.max(0, Math.min(15, (int) (u * 16.0f)));
         int ty = Math.max(0, Math.min(15, (int) (v * 16.0f)));
         int color = tex[ty * SIZE + tx];
-        return (color >>> 24) == 0 ? 0xC8C8C8 : color & 0xFFFFFF;
+        return (color >>> 24) == 0 ? IconPaletteData.color("shared.sampleFallback") : color & RGB_MASK;
     }
 
     public static int shaded(int rgb, float factor) {
         int r = Math.min(255, Math.max(0, Math.round(((rgb >>> 16) & 0xFF) * factor)));
         int g = Math.min(255, Math.max(0, Math.round(((rgb >>> 8) & 0xFF) * factor)));
         int b = Math.min(255, Math.max(0, Math.round((rgb & 0xFF) * factor)));
-        return 0xFF000000 | (r << 16) | (g << 8) | b;
+        return OPAQUE_ALPHA | (r << 16) | (g << 8) | b;
     }
 
     public static int[] tile(ProceduralAtlas atlas, ResourceLocation spriteId) {
@@ -250,7 +177,7 @@ public final class IconPixelOps {
                     int r = data[index] & 0xFF;
                     int g = data[index + 1] & 0xFF;
                     int b = data[index + 2] & 0xFF;
-                    tile[y * SIZE + x] = 0xFF000000 | (r << 16) | (g << 8) | b;
+                    tile[y * SIZE + x] = OPAQUE_ALPHA | (r << 16) | (g << 8) | b;
                 }
             }
         }
@@ -269,7 +196,7 @@ public final class IconPixelOps {
         int maxY = Math.min(SIZE, y1);
         for (int y = minY; y < maxY; y++) {
             for (int x = minX; x < maxX; x++) {
-                int source = tex[y * SIZE + x] & 0xFFFFFF;
+                int source = tex[y * SIZE + x] & RGB_MASK;
                 float variation = (noise(seed, x, y) - 0.5f) * 0.14f;
                 out[y * SIZE + x] = shaded(source, factor + variation);
             }
@@ -284,7 +211,7 @@ public final class IconPixelOps {
         if ((out[index] >>> 24) == 0) {
             return;
         }
-        out[index] = shaded(out[index] & 0xFFFFFF, factor);
+        out[index] = shaded(out[index] & RGB_MASK, factor);
     }
 
     public static void drawCracks(int[] out, long seed) {
@@ -311,7 +238,7 @@ public final class IconPixelOps {
 
     public static void set(int[] out, int x, int y, int rgb) {
         if (x >= 0 && x < SIZE && y >= 0 && y < SIZE) {
-            out[y * SIZE + x] = rgb == 0 ? 0 : (0xFF000000 | (rgb & 0xFFFFFF));
+            out[y * SIZE + x] = rgb == 0 ? 0 : (OPAQUE_ALPHA | (rgb & RGB_MASK));
         }
     }
 
@@ -328,7 +255,7 @@ public final class IconPixelOps {
             }
             return;
         }
-        int color = 0xFF000000 | (rgb & 0xFFFFFF);
+        int color = OPAQUE_ALPHA | (rgb & RGB_MASK);
         for (int y = minY; y < maxY; y++) {
             for (int x = minX; x < maxX; x++) {
                 out[y * SIZE + x] = color;
@@ -420,7 +347,7 @@ public final class IconPixelOps {
             if (x0 >= 0 && x0 < SIZE && y0 >= 0 && y0 < SIZE) {
                 int c = out[y0 * SIZE + x0];
                 if ((c >>> 24) != 0) {
-                    out[y0 * SIZE + x0] = 0xFF000000 | darken(c & 0xFFFFFF, 0.35f);
+                    out[y0 * SIZE + x0] = OPAQUE_ALPHA | darken(c & RGB_MASK, 0.35f);
                 }
             }
             if (x0 == x1 && y0 == y1) break;
@@ -440,7 +367,7 @@ public final class IconPixelOps {
             if (x0 >= 0 && x0 < SIZE && y0 >= 0 && y0 < SIZE) {
                 int c = out[y0 * SIZE + x0];
                 if ((c >>> 24) != 0) {
-                    out[y0 * SIZE + x0] = 0xFF000000 | lighten(c & 0xFFFFFF, 0.3f);
+                    out[y0 * SIZE + x0] = OPAQUE_ALPHA | lighten(c & RGB_MASK, 0.3f);
                 }
             }
             if (x0 == x1 && y0 == y1) break;
@@ -460,7 +387,7 @@ public final class IconPixelOps {
                 }
                 if (transparent(copy, x - 1, y) || transparent(copy, x + 1, y)
                         || transparent(copy, x, y - 1) || transparent(copy, x, y + 1)) {
-                    out[y * SIZE + x] = 0xFF000000 | darken(color & 0xFFFFFF, amount);
+                    out[y * SIZE + x] = OPAQUE_ALPHA | darken(color & RGB_MASK, amount);
                 }
             }
         }
@@ -569,11 +496,11 @@ public final class IconPixelOps {
     }
 
     public static int lighten(int rgb, float amount) {
-        return mix(rgb & 0xFFFFFF, 0xFFFFFF, amount);
+        return mix(rgb & RGB_MASK, IconPaletteData.color("shared.white"), amount);
     }
 
     public static int darken(int rgb, float amount) {
-        return mix(rgb & 0xFFFFFF, 0x000000, amount);
+        return mix(rgb & RGB_MASK, IconPaletteData.color("shared.black"), amount);
     }
 
     public static void strokeRect(int[] out, int x0, int y0, int x1, int y1, int rgb) {

@@ -3,6 +3,7 @@ package dev.modvoxel.desktop.text;
 import dev.modvoxel.client.text.FontMetrics;
 import dev.modvoxel.client.text.GlyphBitmap;
 import dev.modvoxel.client.text.GlyphSource;
+import dev.modvoxel.client.ui.lang.UiFontCatalog;
 
 import java.awt.Color;
 import java.awt.Font;
@@ -29,12 +30,8 @@ import java.util.Set;
  */
 public final class AwtGlyphSource implements GlyphSource {
 
-    /** 首选 Windows 系列，按后备顺序排列。在运行时检查可用性。 */
-    public static final List<String> DEFAULT_FAMILIES = List.of(
-            "Microsoft YaHei UI", "Microsoft YaHei",
-            "Noto Sans SC", "SimSun", "DengXian",
-            "Microsoft JhengHei", "Yu Gothic", "Malgun Gothic",
-            "Segoe UI", "Arial", "Dialog", "SansSerif");
+    /** 首选字体族，来自 {@code modvoxel:ui/fonts/desktop-families.txt}，按后备顺序排列。 */
+    public static final List<String> DEFAULT_FAMILIES = UiFontCatalog.desktopFamilies();
 
     static {
         // 字体枚举/光栅化到 BufferedImage 可以工作无头并避免创建

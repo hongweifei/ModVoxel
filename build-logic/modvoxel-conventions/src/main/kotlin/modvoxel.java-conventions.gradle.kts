@@ -1,3 +1,4 @@
+import dev.modvoxel.buildlogic.ValidateResourcesTask
 import org.gradle.api.plugins.JavaPluginExtension
 import org.gradle.api.tasks.compile.JavaCompile
 import org.gradle.api.tasks.testing.Test
@@ -13,6 +14,17 @@ plugins.withId("java") {
         options.encoding = "UTF-8"
         options.release.set(25)
         options.compilerArgs.addAll(listOf("-Xlint:all,-serial", "-parameters"))
+    }
+
+    val validateResources = tasks.register<ValidateResourcesTask>("validateResources") {
+        group = "verification"
+        description = "Validates JSON, TSV, PNG, SVG and SPIR-V files under module resource directories."
+        resourceFiles.from(fileTree("src/main/resources"))
+        resourceFiles.from(fileTree("src/test/resources"))
+        resourceFiles.from(fileTree("src/testFixtures/resources"))
+    }
+    tasks.named("check") {
+        dependsOn(validateResources)
     }
 }
 

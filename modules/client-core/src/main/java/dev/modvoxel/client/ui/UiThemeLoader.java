@@ -1,12 +1,14 @@
 package dev.modvoxel.client.ui;
 
+import dev.modvoxel.api.resource.ResourceManager;
+import dev.modvoxel.client.resource.ClientResources;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -15,23 +17,16 @@ import java.util.function.Function;
 import java.util.stream.Stream;
 
 /**
- * 从 JSON （{@link UiApi#THEME_JSON_SCHEMA}）加载并深度合并数据驱动的 UI 主题。
+ * 从数据驱动 JSON 加载并深度合并 ModVoxelUI 主题。
  *
- * <p>主题文档通过 {@code extends} （内置或先前加载的主题 ID）命名其基础，并仅覆盖它想要更改的标记：</p>
- * <pre>{@code
- * {
- *   "id": "midnight",
- *   "extends": "dark",
- *   "palette": { "accent": "#6EA8FF", "surface": 1579032 },
- *   "spacing": { "md": 14 },
- *   "radii": { "md": 10 },
- *   "typography": { "bodyPx": 15 },
- *   "motion": { "normalMs": 180, "easing": "IN_OUT_CUBIC" },
- *   "controls": { "buttonHeight": 44 }
- * }
- * }</pre>
+ * <p>内置主题 {@link UiTheme#DARK}、{@link UiTheme#LIGHT} 和 {@link UiTheme#HIGH_CONTRAST}
+ * 分别来自 {@code modvoxel:ui/themes/dark.json}、{@code light.json} 与
+ * {@code high-contrast.json}，在类初始化时严格解析并缓存为不可变对象。完整主题必须提供全部
+ * 字段；自定义主题通过 {@code extends} 指定基础主题后可以只覆盖需要修改的字段。所有层级均拒绝
+ * 未知字段、重复键、缺失字段与非法值。</p>
  *
- * <p>颜色接受 {@code "#RRGGBB"}、{@code "0xRRGGBB"} 或 24 位整数。未知标记和无效值会失败并返回 {@link IllegalArgumentException}。{@link #loadDirectory(Path, UiRegistry)} 向 {@link UiRegistry#registerOrReplaceTheme(String, UiTheme)} 注册主题，因此编辑文件后再次调用它是确定性热重载。</p>
+ * <p>颜色接受 {@code "#RRGGBB"}、{@code "0xRRGGBB"} 或 24 位整数。
+ * {@link #loadDirectory(Path, UiRegistry)} 按文件名确定性加载并注册主题，重复调用实现热重载。</p>
  */
 public final class UiThemeLoader {
 
@@ -64,52 +59,104 @@ public final class UiThemeLoader {
     private UiThemeLoader() {
     }
 
-    /** 解析扩展内置主题或 {@code registry} 中已存在的主题的 JSON 主题。 */
-    public static UiTheme parse(String json, UiRegistry registry) {
-        Objects.requireNonNull(registry, "registry");
-        return parse(json, name -> registry.theme(name).orElseThrow(
-                () -> new IllegalArgumentException("Unknown base UI theme: " + name)));
+    /** 从核心类路径资源加载一个完整内置主题。 */
+    public static UiTheme loadBuiltIn(String resourceId) {
+        return loadBuiltIn(ClientResources.manager(), resourceId);
     }
 
-    /** 解析 JSON 主题，解析 {@code extends} 到 {@code resolver}。 */
+    /** 从指定资源管理器加载一个完整内置主题；缺失或畸形资源快速失败。 */
+    public static UiTheme loadBuiltIn(ResourceManager resources, String resourceId) {
+        Objects.requireNonNull(resources, "resources");
+        Objects.requireNonNull(resourceId, "resourceId");
+        String json = resources.readUtf8(resourceId);
+        return parseInternal(resourceId, json, name -> {
+            throw new IllegalArgumentException(
+                    "root.extends: Built-in UI theme cannot extend another theme: " + name);
+        });
+    }
+
+    /** 解析扩展内置或注册表中已有主题的 JSON。 */
+    public static UiTheme parse(String json, UiRegistry registry) {
+        Objects.requireNonNull(registry, "registry");
+        return parseInternal("<inline-ui-theme>", json, name -> registry.theme(name).orElseThrow(
+                () -> new IllegalArgumentException("root.extends: Unknown base UI theme: " + name)));
+    }
+
+    /** 解析 JSON 主题，{@code extends} 通过 {@code resolver} 解析。 */
     public static UiTheme parse(String json, Function<String, UiTheme> resolver) {
+        return parseInternal("<inline-ui-theme>", json, resolver);
+    }
+
+    private static UiTheme parseInternal(String resourceId, String json, Function<String, UiTheme> resolver) {
+        Objects.requireNonNull(resourceId, "resourceId");
         Objects.requireNonNull(json, "json");
         Objects.requireNonNull(resolver, "resolver");
-        Object rootValue = new Parser(json).parseDocument();
-        if (!(rootValue instanceof Map<?, ?> rawRoot)) {
-            throw new IllegalArgumentException("Theme JSON root must be an object");
+        try {
+            Map<String, Object> root = UiJson.object(resourceId, UiJson.parse(resourceId, json), "$");
+            UiJson.validateKeys(resourceId, root, "", ROOT_KEYS);
+            String id = requiredString(root, "id");
+            if (id.isBlank()) {
+                throw new IllegalArgumentException("root.id must be a non-blank string");
+            }
+            String extendsId = optionalString(root, "extends");
+            UiTheme base = null;
+            if (extendsId != null) {
+                if (extendsId.isBlank()) {
+                    throw new IllegalArgumentException("root.extends must be a non-blank theme id");
+                }
+                base = resolver.apply(extendsId);
+                if (base == null) {
+                    throw new IllegalArgumentException("root.extends: Unknown base UI theme: " + extendsId);
+                }
+            }
+            boolean dark = base != null
+                    ? bool(root, "dark", base.dark(), "root") : requiredBool(root, "dark", "root");
+            boolean highContrast = base != null
+                    ? bool(root, "highContrast", base.highContrast(), "root")
+                    : requiredBool(root, "highContrast", "root");
+            UiTheme finalBase = base;
+            UiTheme.Palette palette = validated(resourceId, "palette", () -> finalBase != null
+                    ? mergePalette(finalBase.palette(),
+                    optionalSection(resourceId, root, "palette", PALETTE_KEYS))
+                    : readPalette(requiredSection(resourceId, root, "palette", PALETTE_KEYS)));
+            UiTheme.Typography typography = validated(resourceId, "typography", () -> finalBase != null
+                    ? mergeTypography(finalBase.typography(),
+                    optionalSection(resourceId, root, "typography", TYPOGRAPHY_KEYS))
+                    : readTypography(requiredSection(resourceId, root, "typography", TYPOGRAPHY_KEYS)));
+            UiTheme.Spacing spacing = validated(resourceId, "spacing", () -> finalBase != null
+                    ? mergeSpacing(finalBase.spacing(),
+                    optionalSection(resourceId, root, "spacing", SPACING_KEYS))
+                    : readSpacing(requiredSection(resourceId, root, "spacing", SPACING_KEYS)));
+            UiTheme.Radii radii = validated(resourceId, "radii", () -> finalBase != null
+                    ? mergeRadii(finalBase.radii(),
+                    optionalSection(resourceId, root, "radii", RADII_KEYS))
+                    : readRadii(requiredSection(resourceId, root, "radii", RADII_KEYS)));
+            UiTheme.Borders borders = validated(resourceId, "borders", () -> finalBase != null
+                    ? mergeBorders(finalBase.borders(),
+                    optionalSection(resourceId, root, "borders", BORDER_KEYS))
+                    : readBorders(requiredSection(resourceId, root, "borders", BORDER_KEYS)));
+            UiTheme.Elevation elevation = validated(resourceId, "elevation", () -> finalBase != null
+                    ? mergeElevation(finalBase.elevation(),
+                    optionalSection(resourceId, root, "elevation", ELEVATION_KEYS))
+                    : readElevation(requiredSection(resourceId, root, "elevation", ELEVATION_KEYS)));
+            UiTheme.Motion motion = validated(resourceId, "motion", () -> finalBase != null
+                    ? mergeMotion(finalBase.motion(),
+                    optionalSection(resourceId, root, "motion", MOTION_KEYS))
+                    : readMotion(requiredSection(resourceId, root, "motion", MOTION_KEYS)));
+            UiTheme.Controls controls = validated(resourceId, "controls", () -> finalBase != null
+                    ? mergeControls(finalBase.controls(),
+                    optionalSection(resourceId, root, "controls", CONTROLS_KEYS))
+                    : readControls(requiredSection(resourceId, root, "controls", CONTROLS_KEYS)));
+            return validated(resourceId, "$", () -> new UiTheme(id.trim(), dark, highContrast, palette, typography,
+                    spacing, radii, borders, elevation, motion, controls));
+        } catch (IllegalArgumentException failure) {
+            throw withResource(resourceId, failure);
         }
-        Map<String, Object> root = stringMap(rawRoot, "root");
-        requireKnownKeys(root, "", ROOT_KEYS);
-        String id = string(root, "id", null);
-        if (id == null || id.isBlank()) {
-            throw new IllegalArgumentException("Theme JSON requires a non-blank string 'id'");
-        }
-        String extendsId = string(root, "extends", null);
-        UiTheme base;
-        if (extendsId != null && !extendsId.isBlank()) {
-            base = Objects.requireNonNull(resolver.apply(extendsId),
-                    () -> "Unknown base UI theme: " + extendsId);
-        } else {
-            boolean dark = bool(root, "dark", true);
-            base = dark ? UiTheme.DARK : UiTheme.LIGHT;
-        }
-        boolean dark = bool(root, "dark", base.dark());
-        boolean highContrast = bool(root, "highContrast", base.highContrast());
-        UiTheme.Palette palette = mergePalette(base.palette(), map(root, "palette"));
-        UiTheme.Typography typography = mergeTypography(base.typography(), map(root, "typography"));
-        UiTheme.Spacing spacing = mergeSpacing(base.spacing(), map(root, "spacing"));
-        UiTheme.Radii radii = mergeRadii(base.radii(), map(root, "radii"));
-        UiTheme.Borders borders = mergeBorders(base.borders(), map(root, "borders"));
-        UiTheme.Elevation elevation = mergeElevation(base.elevation(), map(root, "elevation"));
-        UiTheme.Motion motion = mergeMotion(base.motion(), map(root, "motion"));
-        UiTheme.Controls controls = mergeControls(base.controls(), map(root, "controls"));
-        return new UiTheme(id.trim(), dark, highContrast, palette, typography, spacing, radii, borders,
-                elevation, motion, controls);
     }
 
     /**
-     * 按确定的文件名顺序加载 {@code directory} 中的每个 {@code *.json} 文件，注册/替换 {@code registry} 中的主题。再次调用以热重载已编辑的文件。
+     * 加载目录下全部 {@code *.json} 主题并按文件名顺序注册到 {@code registry}；
+     * 可重复调用以热重载编辑后的主题文件。
      */
     public static List<UiTheme> loadDirectory(Path directory, UiRegistry registry) throws IOException {
         Objects.requireNonNull(directory, "directory");
@@ -132,7 +179,8 @@ public final class UiThemeLoader {
                 Path file = pending.get(index);
                 String json = Files.readString(file, StandardCharsets.UTF_8);
                 try {
-                    UiTheme theme = parse(json, registry);
+                    UiTheme theme = parseInternal(file.toString(), json, name -> registry.theme(name).orElseThrow(
+                            () -> new IllegalArgumentException("root.extends: Unknown base UI theme: " + name)));
                     registry.registerOrReplaceTheme(theme.id(), theme);
                     loaded.add(theme);
                     pending.remove(index);
@@ -140,7 +188,7 @@ public final class UiThemeLoader {
                     progress = true;
                 } catch (IllegalArgumentException unresolvedBase) {
                     String message = unresolvedBase.getMessage() == null ? "" : unresolvedBase.getMessage();
-                    if (!message.startsWith("Unknown base UI theme")) {
+                    if (!message.contains("Unknown base UI theme")) {
                         throw unresolvedBase;
                     }
                 }
@@ -154,8 +202,50 @@ public final class UiThemeLoader {
         return List.copyOf(loaded);
     }
 
+    private static Map<String, Object> requiredSection(
+            String resourceId, Map<String, Object> root, String key, String[] allowed) {
+        return UiJson.objectWithKnownKeys(resourceId, root, key, key, allowed);
+    }
+
+    private static Map<String, Object> optionalSection(
+            String resourceId, Map<String, Object> root, String key, String[] allowed) {
+        return UiJson.optionalObject(resourceId, root, key, key, allowed);
+    }
+
+    private static <T> T validated(String resourceId, String section, java.util.function.Supplier<T> supplier) {
+        try {
+            return supplier.get();
+        } catch (IllegalArgumentException invalid) {
+            String message = invalid.getMessage() == null ? "Invalid UI theme value" : invalid.getMessage();
+            if (message.startsWith(resourceId + ": ")) {
+                message = message.substring(resourceId.length() + 2);
+            }
+            throw UiJson.error(resourceId, section, message);
+        }
+    }
+
+    private static IllegalArgumentException withResource(String resourceId, IllegalArgumentException failure) {
+        String message = failure.getMessage();
+        if (message != null && message.startsWith(resourceId + ": ")) {
+            return failure;
+        }
+        return new IllegalArgumentException(resourceId + ": " + (message == null ? "Invalid UI theme" : message),
+                failure);
+    }
+
+    private static UiTheme.Palette readPalette(Map<String, Object> values) {
+        int[] tokens = new int[PALETTE_KEYS.length];
+        for (int index = 0; index < PALETTE_KEYS.length; index++) {
+            String key = PALETTE_KEYS[index];
+            tokens[index] = requiredColor(values, key, "palette");
+        }
+        return new UiTheme.Palette(tokens[0], tokens[1], tokens[2], tokens[3], tokens[4], tokens[5],
+                tokens[6], tokens[7], tokens[8], tokens[9], tokens[10], tokens[11], tokens[12],
+                tokens[13], tokens[14], tokens[15], tokens[16], tokens[17], tokens[18], tokens[19],
+                tokens[20], tokens[21], tokens[22], tokens[23], tokens[24], tokens[25]);
+    }
+
     private static UiTheme.Palette mergePalette(UiTheme.Palette base, Map<String, Object> values) {
-        requireKnownKeys(values, "palette", PALETTE_KEYS);
         int[] tokens = {
                 base.surface(), base.surfaceRaised(), base.surfaceSunken(), base.surfaceOverlay(),
                 base.border(), base.borderStrong(), base.text(), base.textMuted(), base.textInverse(),
@@ -176,8 +266,19 @@ public final class UiThemeLoader {
                 tokens[20], tokens[21], tokens[22], tokens[23], tokens[24], tokens[25]);
     }
 
+    private static UiTheme.Typography readTypography(Map<String, Object> values) {
+        return new UiTheme.Typography(
+                requiredNumber(values, "displayPx", "typography"),
+                requiredNumber(values, "titlePx", "typography"),
+                requiredNumber(values, "headingPx", "typography"),
+                requiredNumber(values, "bodyPx", "typography"),
+                requiredNumber(values, "labelPx", "typography"),
+                requiredNumber(values, "captionPx", "typography"),
+                requiredBool(values, "boldHeadings", "typography"),
+                requiredNumber(values, "lineGap", "typography"));
+    }
+
     private static UiTheme.Typography mergeTypography(UiTheme.Typography base, Map<String, Object> values) {
-        requireKnownKeys(values, "typography", TYPOGRAPHY_KEYS);
         return new UiTheme.Typography(
                 number(values, "displayPx", base.displayPx(), "typography"),
                 number(values, "titlePx", base.titlePx(), "typography"),
@@ -185,12 +286,19 @@ public final class UiThemeLoader {
                 number(values, "bodyPx", base.bodyPx(), "typography"),
                 number(values, "labelPx", base.labelPx(), "typography"),
                 number(values, "captionPx", base.captionPx(), "typography"),
-                bool(values, "boldHeadings", base.boldHeadings()),
+                bool(values, "boldHeadings", base.boldHeadings(), "typography"),
                 number(values, "lineGap", base.lineGap(), "typography"));
     }
 
+    private static UiTheme.Spacing readSpacing(Map<String, Object> values) {
+        float[] tokens = new float[SPACING_KEYS.length];
+        for (int index = 0; index < SPACING_KEYS.length; index++) {
+            tokens[index] = requiredNumber(values, SPACING_KEYS[index], "spacing");
+        }
+        return new UiTheme.Spacing(tokens[0], tokens[1], tokens[2], tokens[3], tokens[4], tokens[5]);
+    }
+
     private static UiTheme.Spacing mergeSpacing(UiTheme.Spacing base, Map<String, Object> values) {
-        requireKnownKeys(values, "spacing", SPACING_KEYS);
         float[] defaults = {base.xs(), base.sm(), base.md(), base.lg(), base.xl(), base.xxl()};
         for (int index = 0; index < SPACING_KEYS.length; index++) {
             defaults[index] = number(values, SPACING_KEYS[index], defaults[index], "spacing");
@@ -198,8 +306,15 @@ public final class UiThemeLoader {
         return new UiTheme.Spacing(defaults[0], defaults[1], defaults[2], defaults[3], defaults[4], defaults[5]);
     }
 
+    private static UiTheme.Radii readRadii(Map<String, Object> values) {
+        float[] tokens = new float[RADII_KEYS.length];
+        for (int index = 0; index < RADII_KEYS.length; index++) {
+            tokens[index] = requiredNumber(values, RADII_KEYS[index], "radii");
+        }
+        return new UiTheme.Radii(tokens[0], tokens[1], tokens[2], tokens[3]);
+    }
+
     private static UiTheme.Radii mergeRadii(UiTheme.Radii base, Map<String, Object> values) {
-        requireKnownKeys(values, "radii", RADII_KEYS);
         float[] defaults = {base.sm(), base.md(), base.lg(), base.pill()};
         for (int index = 0; index < RADII_KEYS.length; index++) {
             defaults[index] = number(values, RADII_KEYS[index], defaults[index], "radii");
@@ -207,8 +322,15 @@ public final class UiThemeLoader {
         return new UiTheme.Radii(defaults[0], defaults[1], defaults[2], defaults[3]);
     }
 
+    private static UiTheme.Borders readBorders(Map<String, Object> values) {
+        float[] tokens = new float[BORDER_KEYS.length];
+        for (int index = 0; index < BORDER_KEYS.length; index++) {
+            tokens[index] = requiredNumber(values, BORDER_KEYS[index], "borders");
+        }
+        return new UiTheme.Borders(tokens[0], tokens[1], tokens[2]);
+    }
+
     private static UiTheme.Borders mergeBorders(UiTheme.Borders base, Map<String, Object> values) {
-        requireKnownKeys(values, "borders", BORDER_KEYS);
         float[] defaults = {base.hairline(), base.regular(), base.strong()};
         for (int index = 0; index < BORDER_KEYS.length; index++) {
             defaults[index] = number(values, BORDER_KEYS[index], defaults[index], "borders");
@@ -216,8 +338,15 @@ public final class UiThemeLoader {
         return new UiTheme.Borders(defaults[0], defaults[1], defaults[2]);
     }
 
+    private static UiTheme.Elevation readElevation(Map<String, Object> values) {
+        return new UiTheme.Elevation(
+                requiredNumber(values, "shadowOffset", "elevation"),
+                requiredNumber(values, "shadowAlpha", "elevation"),
+                requiredNumber(values, "scrimAlpha", "elevation"),
+                requiredInteger(values, "shadowLayers", "elevation"));
+    }
+
     private static UiTheme.Elevation mergeElevation(UiTheme.Elevation base, Map<String, Object> values) {
-        requireKnownKeys(values, "elevation", ELEVATION_KEYS);
         return new UiTheme.Elevation(
                 number(values, "shadowOffset", base.shadowOffset(), "elevation"),
                 number(values, "shadowAlpha", base.shadowAlpha(), "elevation"),
@@ -225,20 +354,19 @@ public final class UiThemeLoader {
                 integer(values, "shadowLayers", base.shadowLayers(), "elevation"));
     }
 
+    private static UiTheme.Motion readMotion(Map<String, Object> values) {
+        return new UiTheme.Motion(
+                requiredInteger(values, "fastMs", "motion"),
+                requiredInteger(values, "normalMs", "motion"),
+                requiredInteger(values, "slowMs", "motion"),
+                requiredInteger(values, "toastMs", "motion"),
+                requiredInteger(values, "tooltipDelayMs", "motion"),
+                requiredEasing(values, "easing", "motion"));
+    }
+
     private static UiTheme.Motion mergeMotion(UiTheme.Motion base, Map<String, Object> values) {
-        requireKnownKeys(values, "motion", MOTION_KEYS);
-        UiTheme.Easing easing = base.easing();
-        if (values.containsKey("easing")) {
-            Object raw = values.get("easing");
-            if (!(raw instanceof String text)) {
-                throw new IllegalArgumentException("motion.easing must be a string");
-            }
-            try {
-                easing = UiTheme.Easing.valueOf(text.trim().toUpperCase(Locale.ROOT));
-            } catch (IllegalArgumentException invalid) {
-                throw new IllegalArgumentException("Unknown motion.easing: " + text);
-            }
-        }
+        UiTheme.Easing easing = values.containsKey("easing")
+                ? easing(values.get("easing"), "motion.easing") : base.easing();
         return new UiTheme.Motion(
                 integer(values, "fastMs", base.fastMs(), "motion"),
                 integer(values, "normalMs", base.normalMs(), "motion"),
@@ -248,8 +376,18 @@ public final class UiThemeLoader {
                 easing);
     }
 
+    private static UiTheme.Controls readControls(Map<String, Object> values) {
+        return new UiTheme.Controls(
+                requiredNumber(values, "buttonHeight", "controls"),
+                requiredNumber(values, "fieldHeight", "controls"),
+                requiredNumber(values, "rowHeight", "controls"),
+                requiredNumber(values, "scrollbarWidth", "controls"),
+                requiredNumber(values, "focusRingWidth", "controls"),
+                requiredNumber(values, "minTouchTarget", "controls"),
+                requiredNumber(values, "iconSize", "controls"));
+    }
+
     private static UiTheme.Controls mergeControls(UiTheme.Controls base, Map<String, Object> values) {
-        requireKnownKeys(values, "controls", CONTROLS_KEYS);
         return new UiTheme.Controls(
                 number(values, "buttonHeight", base.buttonHeight(), "controls"),
                 number(values, "fieldHeight", base.fieldHeight(), "controls"),
@@ -258,22 +396,6 @@ public final class UiThemeLoader {
                 number(values, "focusRingWidth", base.focusRingWidth(), "controls"),
                 number(values, "minTouchTarget", base.minTouchTarget(), "controls"),
                 number(values, "iconSize", base.iconSize(), "controls"));
-    }
-
-    private static void requireKnownKeys(Map<String, Object> values, String section, String[] allowed) {
-        for (String key : values.keySet()) {
-            boolean known = false;
-            for (String candidate : allowed) {
-                if (candidate.equals(key)) {
-                    known = true;
-                    break;
-                }
-            }
-            if (!known) {
-                String path = section.isEmpty() ? key : section + "." + key;
-                throw new IllegalArgumentException("Unknown UI theme token: " + path);
-            }
-        }
     }
 
     private static int color(Object raw, String path) {
@@ -308,55 +430,65 @@ public final class UiThemeLoader {
         return (int) value;
     }
 
-    private static Map<String, Object> map(Map<String, Object> root, String key) {
-        Object raw = root.get(key);
-        if (raw == null) {
-            return Map.of();
+    private static Object requiredValue(Map<String, Object> values, String key, String section) {
+        if (!values.containsKey(key) || values.get(key) == null) {
+            throw new IllegalArgumentException("Missing required theme token " + section + "." + key);
         }
-        if (!(raw instanceof Map<?, ?> rawMap)) {
-            throw new IllegalArgumentException("'" + key + "' must be an object");
-        }
-        return stringMap(rawMap, key);
+        return values.get(key);
     }
 
-    private static Map<String, Object> stringMap(Map<?, ?> raw, String path) {
-        Map<String, Object> result = new LinkedHashMap<>();
-        for (Map.Entry<?, ?> entry : raw.entrySet()) {
-            if (!(entry.getKey() instanceof String key)) {
-                throw new IllegalArgumentException(path + " keys must be strings");
-            }
-            result.put(key, entry.getValue());
-        }
-        return result;
-    }
-
-    private static String string(Map<String, Object> values, String key, String fallback) {
-        Object raw = values.get(key);
-        if (raw == null) {
-            return fallback;
-        }
+    private static String requiredString(Map<String, Object> values, String key) {
+        Object raw = requiredValue(values, key, "root");
         if (!(raw instanceof String text)) {
-            throw new IllegalArgumentException("'" + key + "' must be a string");
+            throw new IllegalArgumentException("root." + key + " must be a string");
         }
         return text;
     }
 
-    private static boolean bool(Map<String, Object> values, String key, boolean fallback) {
-        Object raw = values.get(key);
-        if (raw == null) {
+    private static String optionalString(Map<String, Object> values, String key) {
+        if (!values.containsKey(key)) {
+            return null;
+        }
+        if (!(values.get(key) instanceof String text)) {
+            throw new IllegalArgumentException("root." + key + " must be a string");
+        }
+        return text;
+    }
+
+    private static boolean bool(Map<String, Object> values, String key, boolean fallback, String section) {
+        if (!values.containsKey(key)) {
             return fallback;
         }
+        if (!(values.get(key) instanceof Boolean flag)) {
+            throw new IllegalArgumentException(section + "." + key + " must be a boolean");
+        }
+        return flag;
+    }
+
+    private static boolean requiredBool(Map<String, Object> values, String key, String section) {
+        Object raw = requiredValue(values, key, section);
         if (!(raw instanceof Boolean flag)) {
-            throw new IllegalArgumentException("'" + key + "' must be a boolean");
+            throw new IllegalArgumentException(section + "." + key + " must be a boolean");
         }
         return flag;
     }
 
     private static float number(Map<String, Object> values, String key, float fallback, String section) {
-        Object raw = values.get(key);
-        if (raw == null) {
+        if (!values.containsKey(key)) {
             return fallback;
         }
+        if (!(values.get(key) instanceof Number number)) {
+            throw new IllegalArgumentException(section + "." + key + " must be a number");
+        }
+        float value = number.floatValue();
+        if (!Float.isFinite(value)) {
+            throw new IllegalArgumentException(section + "." + key + " must be finite");
+        }
+        return value;
+    }
+
+    private static float requiredNumber(Map<String, Object> values, String key, String section) {
+        Object raw = requiredValue(values, key, section);
         if (!(raw instanceof Number number)) {
             throw new IllegalArgumentException(section + "." + key + " must be a number");
         }
@@ -368,208 +500,46 @@ public final class UiThemeLoader {
     }
 
     private static int integer(Map<String, Object> values, String key, int fallback, String section) {
-        Object raw = values.get(key);
-        if (raw == null) {
+        if (!values.containsKey(key)) {
             return fallback;
         }
+        return integerValue(values.get(key), section + "." + key);
+    }
+
+    private static int requiredInteger(Map<String, Object> values, String key, String section) {
+        return integerValue(requiredValue(values, key, section), section + "." + key);
+    }
+
+    private static int integerValue(Object raw, String path) {
         if (!(raw instanceof Number number)) {
-            throw new IllegalArgumentException(section + "." + key + " must be an integer");
+            throw new IllegalArgumentException(path + " must be an integer");
         }
         double value = number.doubleValue();
         if (!Double.isFinite(value) || value != Math.rint(value)) {
-            throw new IllegalArgumentException(section + "." + key + " must be an integer");
+            throw new IllegalArgumentException(path + " must be an integer");
+        }
+        if (value < Integer.MIN_VALUE || value > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException(path + " must be a 32-bit integer");
         }
         return (int) value;
     }
 
-    /** 用于主题文档（对象、数组、字符串、数字、布尔值）的最小无依赖 JSON 解析器。 */
-    private static final class Parser {
-        private final String source;
-        private int index;
+    private static int requiredColor(Map<String, Object> values, String key, String section) {
+        return color(requiredValue(values, key, section), section + "." + key);
+    }
 
-        Parser(String source) {
-            this.source = source;
+    private static UiTheme.Easing requiredEasing(Map<String, Object> values, String key, String section) {
+        return easing(requiredValue(values, key, section), section + "." + key);
+    }
+
+    private static UiTheme.Easing easing(Object raw, String path) {
+        if (!(raw instanceof String text)) {
+            throw new IllegalArgumentException(path + " must be a string");
         }
-
-        Object parseDocument() {
-            skipWhitespace();
-            Object value = parseValue();
-            skipWhitespace();
-            if (index != source.length()) {
-                throw error("Unexpected trailing content");
-            }
-            return value;
-        }
-
-        private Object parseValue() {
-            skipWhitespace();
-            if (index >= source.length()) {
-                throw error("Unexpected end of input");
-            }
-            char c = source.charAt(index);
-            return switch (c) {
-                case '{' -> parseObject();
-                case '[' -> parseArray();
-                case '"' -> parseString();
-                case 't', 'f' -> parseBoolean();
-                case 'n' -> parseNull();
-                default -> parseNumber();
-            };
-        }
-
-        private Map<String, Object> parseObject() {
-            expect('{');
-            Map<String, Object> result = new LinkedHashMap<>();
-            skipWhitespace();
-            if (peek('}')) {
-                index++;
-                return result;
-            }
-            while (true) {
-                skipWhitespace();
-                String key = parseString();
-                skipWhitespace();
-                expect(':');
-                Object value = parseValue();
-                result.put(key, value);
-                skipWhitespace();
-                if (peek(',')) {
-                    index++;
-                    continue;
-                }
-                expect('}');
-                return result;
-            }
-        }
-
-        private List<Object> parseArray() {
-            expect('[');
-            List<Object> result = new ArrayList<>();
-            skipWhitespace();
-            if (peek(']')) {
-                index++;
-                return result;
-            }
-            while (true) {
-                result.add(parseValue());
-                skipWhitespace();
-                if (peek(',')) {
-                    index++;
-                    continue;
-                }
-                expect(']');
-                return result;
-            }
-        }
-
-        private String parseString() {
-            expect('"');
-            StringBuilder builder = new StringBuilder();
-            while (index < source.length()) {
-                char c = source.charAt(index++);
-                if (c == '"') {
-                    return builder.toString();
-                }
-                if (c == '\\') {
-                    if (index >= source.length()) {
-                        throw error("Unterminated escape");
-                    }
-                    char escape = source.charAt(index++);
-                    switch (escape) {
-                        case '"', '\\', '/' -> builder.append(escape);
-                        case 'b' -> builder.append('\b');
-                        case 'f' -> builder.append('\f');
-                        case 'n' -> builder.append('\n');
-                        case 'r' -> builder.append('\r');
-                        case 't' -> builder.append('\t');
-                        case 'u' -> {
-                            if (index + 4 > source.length()) {
-                                throw error("Incomplete unicode escape");
-                            }
-                            try {
-                                builder.append((char) Integer.parseInt(source.substring(index, index + 4), 16));
-                            } catch (NumberFormatException invalid) {
-                                throw error("Invalid unicode escape");
-                            }
-                            index += 4;
-                        }
-                        default -> throw error("Invalid escape \\" + escape);
-                    }
-                } else {
-                    builder.append(c);
-                }
-            }
-            throw error("Unterminated string");
-        }
-
-        private Boolean parseBoolean() {
-            if (source.startsWith("true", index)) {
-                index += 4;
-                return Boolean.TRUE;
-            }
-            if (source.startsWith("false", index)) {
-                index += 5;
-                return Boolean.FALSE;
-            }
-            throw error("Invalid literal");
-        }
-
-        private Object parseNull() {
-            if (source.startsWith("null", index)) {
-                index += 4;
-                return null;
-            }
-            throw error("Invalid literal");
-        }
-
-        private Number parseNumber() {
-            int start = index;
-            if (peek('-')) {
-                index++;
-            }
-            boolean decimal = false;
-            while (index < source.length()) {
-                char c = source.charAt(index);
-                if (Character.isDigit(c)) {
-                    index++;
-                } else if (c == '.' || c == 'e' || c == 'E' || c == '+' || c == '-') {
-                    decimal = true;
-                    index++;
-                } else {
-                    break;
-                }
-            }
-            if (start == index) {
-                throw error("Expected a value");
-            }
-            String token = source.substring(start, index);
-            try {
-                return decimal ? Double.parseDouble(token) : Long.parseLong(token);
-            } catch (NumberFormatException invalid) {
-                throw error("Invalid number '" + token + "'");
-            }
-        }
-
-        private void skipWhitespace() {
-            while (index < source.length() && Character.isWhitespace(source.charAt(index))) {
-                index++;
-            }
-        }
-
-        private boolean peek(char expected) {
-            return index < source.length() && source.charAt(index) == expected;
-        }
-
-        private void expect(char expected) {
-            skipWhitespace();
-            if (!peek(expected)) {
-                throw error("Expected '" + expected + "'");
-            }
-            index++;
-        }
-
-        private IllegalArgumentException error(String message) {
-            return new IllegalArgumentException("Theme JSON error at offset " + index + ": " + message);
+        try {
+            return UiTheme.Easing.valueOf(text.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException invalid) {
+            throw new IllegalArgumentException("Unknown " + path + ": " + text);
         }
     }
 }

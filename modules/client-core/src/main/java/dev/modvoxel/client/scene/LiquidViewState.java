@@ -21,8 +21,9 @@ public record LiquidViewState(
         LiquidAppearance appearance,
         float strength) {
 
-    /** 液面以下的深度，水下贡献达到最大。 */
-    public static final float SURFACE_BLEND_DEPTH = 0.125f;
+    /** 液面以下的深度，水下贡献达到最大；由环境资源定义。 */
+    public static final float SURFACE_BLEND_DEPTH =
+            EnvironmentConfig.get().underwater().surfaceBlendDepth();
 
     /** 无活性液体。 */
     public static final LiquidViewState NONE = new LiquidViewState(false, null, null, 0.0f);

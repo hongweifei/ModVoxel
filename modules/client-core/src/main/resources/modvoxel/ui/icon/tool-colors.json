@@ -1,0 +1,25 @@
+{
+  "palettes": {
+    "ItemTools.drawStickItem": {
+      "fungus": "#1E6A6A",
+      "bone": "#C8C0B0",
+      "blaze": "#C88A2A",
+      "endRod": "#B8B8C8",
+      "endRod2": "#B8E8F2",
+      "woodBreeze": "#8AB8C8"
+    },
+    "ItemTools.drawBowItem": {
+      "tipped": "#7A4AA8",
+      "tipped2": "#E8B0FF",
+      "lightTipped": "#D8A86A"
+    },
+    "ItemTools.drawShearsItem": {
+      "light": "#F2F6FA"
+    },
+    "ItemTools.drawSpyglassItem": {
+      "brass": "#C8A04A",
+      "dark": "#4A3A2A",
+      "spyglassLens": "#6AD8E8"
+    }
+  }
+}

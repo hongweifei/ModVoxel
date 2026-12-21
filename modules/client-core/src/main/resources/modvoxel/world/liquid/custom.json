@@ -1,0 +1,41 @@
+{
+  "kind": "CUSTOM",
+  "hue": {
+    "shift": 11,
+    "mask": 65535,
+    "divisor": 65536.0,
+    "range": 360.0
+  },
+  "saturation": {
+    "shift": 29,
+    "mask": 255,
+    "divisor": 255.0,
+    "base": 0.56,
+    "range": 0.24
+  },
+  "colors": {
+    "deep": {"saturationOffset": 0.10, "saturationMin": 0.0, "saturationMax": 1.0, "value": 0.38},
+    "mid": {"saturationOffset": 0.0, "saturationMin": 0.0, "saturationMax": 1.0, "value": 0.62},
+    "light": {"saturationOffset": -0.18, "saturationMin": 0.2, "saturationMax": 1.0, "value": 0.92},
+    "glint": {"hueOffset": 28.0, "saturationOffset": -0.35, "saturationMin": 0.12, "saturationMax": 1.0, "value": 1.0}
+  },
+  "glowThreshold": 0.75,
+  "alphaGlowing": 1.0,
+  "alphaNormal": 0.60,
+  "textureAlphaGlowing": 255,
+  "textureAlphaNormal": 246,
+  "fog": {
+    "redScale": 0.62,
+    "greenScale": 0.62,
+    "blueScale": 0.62,
+    "redOffset": 0.02,
+    "greenOffset": 0.02,
+    "blueOffset": 0.03
+  },
+  "fogStartFraction": 0.03,
+  "fogEndFraction": 0.30,
+  "tintAlpha": 0.20,
+  "ambientScaleGlowing": 0.92,
+  "ambientScaleNormal": 0.82,
+  "hideSky": true
+}

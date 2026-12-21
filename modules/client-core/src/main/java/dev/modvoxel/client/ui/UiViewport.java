@@ -16,18 +16,20 @@ public record UiViewport(
         float safeRight,
         float safeBottom) {
 
+    private static final UiLayoutData.Viewport LAYOUT = UiLayoutData.data().viewport();
+
     /** 最小的虚拟画布，因此布局永远不会在微小的帧缓冲区上崩溃。 */
-    public static final float MIN_VIRTUAL_WIDTH = 640.0f;
-    public static final float MIN_VIRTUAL_HEIGHT = 360.0f;
+    public static final float MIN_VIRTUAL_WIDTH = LAYOUT.minVirtualWidth();
+    public static final float MIN_VIRTUAL_HEIGHT = LAYOUT.minVirtualHeight();
     /** 虚拟像素的断点阈值。 */
-    public static final float COMPACT_MAX_WIDTH = 720.0f;
-    public static final float REGULAR_MAX_WIDTH = 1100.0f;
-    public static final float MAX_SCALE = 4.0f;
+    public static final float COMPACT_MAX_WIDTH = LAYOUT.compactMaxWidth();
+    public static final float REGULAR_MAX_WIDTH = LAYOUT.regularMaxWidth();
+    public static final float MAX_SCALE = LAYOUT.maxScale();
     /** Sentinel 的意思是“从帧缓冲区分辨率和 DPI 自动导出比例”。 */
     public static final float AUTO_SCALE = 0.0f;
     /** 自动缩放的目标虚拟画布（大约 1280x720 逻辑布局）。 */
-    public static final float TARGET_VIRTUAL_WIDTH = 1280.0f;
-    public static final float TARGET_VIRTUAL_HEIGHT = 720.0f;
+    public static final float TARGET_VIRTUAL_WIDTH = LAYOUT.targetVirtualWidth();
+    public static final float TARGET_VIRTUAL_HEIGHT = LAYOUT.targetVirtualHeight();
 
     public enum Breakpoint {
         /** 电话和小窗户。 */

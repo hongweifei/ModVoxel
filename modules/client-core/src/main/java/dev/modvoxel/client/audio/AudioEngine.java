@@ -14,7 +14,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
@@ -54,6 +56,14 @@ public final class AudioEngine implements AutoCloseable {
     private final AtomicBoolean running = new AtomicBoolean();
     private final AtomicBoolean closed = new AtomicBoolean();
     private final AtomicBoolean threadStarted = new AtomicBoolean();
+    private final Object lifecycleMonitor = new Object();
+    private boolean outputReady;
+    private boolean firstBlockWritten;
+    private volatile boolean outputTerminated;
+    private final Object rawResolvedMonitor = new Object();
+    private final AtomicInteger rawResolvedWaiters = new AtomicInteger();
+    private final Object prewarmMonitor = new Object();
+    private final AtomicInteger prewarmWaiters = new AtomicInteger();
     private final BoundedCommandQueue<PendingSoundPlay> pendingPlays = new BoundedCommandQueue<>(256);
     private final BoundedCommandQueue<RawSoundPlay> rawPlays = new BoundedCommandQueue<>(256);
     private final BoundedCommandQueue<RawSoundPlay> rawPlayPool = new BoundedCommandQueue<>(256);
@@ -72,6 +82,8 @@ public final class AudioEngine implements AutoCloseable {
     private volatile boolean prewarmEnabled = true;
     private volatile boolean lowMemoryProfile;
     private volatile int maxVoicesCap = AudioProfile.BALANCED.maxVoices();
+    private volatile int audioThreadPriority = Math.max(Thread.MIN_PRIORITY, Thread.NORM_PRIORITY - 1);
+    private volatile int warmupThreadPriority = Thread.MIN_PRIORITY + 1;
     private volatile AudioSettings desiredSettings = AudioSettings.DEFAULT;
     private volatile long prewarmDelayMs = DEFAULT_PREWARM_DELAY_MS;
     private volatile int prewarmMaxEntries = AudioProfile.BALANCED.prewarmEntries();
@@ -119,7 +131,7 @@ public final class AudioEngine implements AutoCloseable {
         this.blockBudgetNanos = (long) (blockFrames * 1_000_000_000.0 / sampleRate);
         this.thread = new Thread(this::runLoop, "ModVoxel-Audio");
         this.thread.setDaemon(true);
-        this.thread.setPriority(Math.max(Thread.MIN_PRIORITY, Thread.NORM_PRIORITY - 1));
+        this.thread.setPriority(audioThreadPriority);
         for (int index = 0; index < 256; index++) {
             rawPlayPool.offer(new RawSoundPlay());
         }
@@ -191,6 +203,25 @@ public final class AudioEngine implements AutoCloseable {
         return lowMemoryProfile;
     }
 
+    /**
+     * 配置后台音频线程的 Java 优先级（输出线程与预热线程共用同一设置）。默认输出线程为
+     * {@code NORM_PRIORITY - 1}、预热线程为 {@code MIN_PRIORITY + 1}；嵌入/诊断可在启动前设置
+     * 普通优先级，避免宿主进程高负载时低优先级守护线程被长期饿死。返回当前引擎以便链式配置。
+     */
+    public AudioEngine setThreadPriority(int priority) {
+        if (priority < Thread.MIN_PRIORITY || priority > Thread.MAX_PRIORITY) {
+            throw new IllegalArgumentException("Thread priority out of range: " + priority);
+        }
+        audioThreadPriority = priority;
+        warmupThreadPriority = priority;
+        thread.setPriority(priority);
+        AudioWarmup service = warmup;
+        if (service != null) {
+            service.setPriority(priority);
+        }
+        return this;
+    }
+
     public int maxVoicesCap() {
         return maxVoicesCap;
     }
@@ -226,7 +257,8 @@ public final class AudioEngine implements AutoCloseable {
 
     private void startWarmup() {
         AudioWarmup service = new AudioWarmup(bank, mixer, running, closed, prewarmedCount,
-                () -> prewarmDelayMs, () -> prewarmMaxEntries, () -> prewarmMaxBytes);
+                () -> prewarmDelayMs, () -> prewarmMaxEntries, () -> prewarmMaxBytes, warmupThreadPriority,
+                this::signalPrewarmed);
         warmup = service;
         service.start();
     }
@@ -258,6 +290,7 @@ public final class AudioEngine implements AutoCloseable {
             if (activeSink == null) {
                 return;
             }
+            signalOutputReady();
             // 即使在 PCM 预热时，也将内置 ID/材质元数据从游戏线程中移除
             // 禁用，因此第一个游戏线程触发器只是无锁队列。
             PrewarmCatalog.pretouch();
@@ -306,6 +339,7 @@ public final class AudioEngine implements AutoCloseable {
                 }
                 long writeStart = System.nanoTime();
                 activeSink.write(pcmScratch, blockFrames);
+                signalFirstBlockWritten();
                 if (idle) {
                     // 非阻塞接收端（测试/模拟器）立即返回：改为沉默
                     // 旋转核心；阻塞设备输出端已经消耗了大部分音频块。
@@ -330,6 +364,7 @@ public final class AudioEngine implements AutoCloseable {
             }
             sink = null;
             mixer.stopAll();
+            signalOutputTerminated();
         }
     }
 
@@ -346,7 +381,7 @@ public final class AudioEngine implements AutoCloseable {
                     raw.priority, raw.maxConcurrent, buffer);
             raw.sound = null;
             rawPlayPool.offer(raw);
-            resolvedRawPlays.incrementAndGet();
+            signalRawResolved();
             processed++;
         }
     }
@@ -410,6 +445,175 @@ public final class AudioEngine implements AutoCloseable {
 
     public boolean isRunning() {
         return running.get() && !failed;
+    }
+
+    /**
+     * 等待音频线程建立输出并进入实时循环。仅用于诊断和测试；超时有界，不会在游戏/渲染线程热路径调用。
+     */
+    public boolean awaitOutputReady(long timeoutMillis) throws InterruptedException {
+        return awaitLifecycle(LifecycleState.READY, timeoutMillis);
+    }
+
+    /** 等待音频线程完成首块写入；仅用于诊断和测试。 */
+    public boolean awaitFirstBlock(long timeoutMillis) throws InterruptedException {
+        return awaitLifecycle(LifecycleState.FIRST_BLOCK, timeoutMillis);
+    }
+
+    /** 等待音频线程结束（关闭或故障）；仅用于诊断和测试。 */
+    public boolean awaitOutputStopped(long timeoutMillis) throws InterruptedException {
+        return awaitLifecycle(LifecycleState.STOPPED, timeoutMillis);
+    }
+
+    /**
+     * 等待至少 {@code targetResolvedRawPlays} 个原始播放命令解析完成。等待采用条件通知而非固定轮询；仅用于诊断和测试。
+     */
+    public boolean awaitRawResolved(long targetResolvedRawPlays, long timeoutMillis) throws InterruptedException {
+        requireWaitTimeout(timeoutMillis);
+        if (targetResolvedRawPlays <= 0L || resolvedRawPlays() >= targetResolvedRawPlays) {
+            return true;
+        }
+        rawResolvedWaiters.incrementAndGet();
+        try {
+            long deadline = deadlineNanos(timeoutMillis);
+            synchronized (rawResolvedMonitor) {
+                while (resolvedRawPlays() < targetResolvedRawPlays) {
+                    if (outputTerminated) {
+                        return false;
+                    }
+                    long remaining = deadline - System.nanoTime();
+                    if (remaining <= 0L) {
+                        return false;
+                    }
+                    TimeUnit.NANOSECONDS.timedWait(rawResolvedMonitor, remaining);
+                }
+                return true;
+            }
+        } finally {
+            rawResolvedWaiters.decrementAndGet();
+        }
+    }
+
+    /** 等待预热至少完成给定条目数；仅用于诊断和测试。 */
+    public boolean awaitPrewarmedAtLeast(long targetEntries, long timeoutMillis) throws InterruptedException {
+        requireWaitTimeout(timeoutMillis);
+        if (targetEntries <= 0L || prewarmedCount.get() >= targetEntries) {
+            return true;
+        }
+        prewarmWaiters.incrementAndGet();
+        try {
+            long deadline = deadlineNanos(timeoutMillis);
+            synchronized (prewarmMonitor) {
+                while (prewarmedCount.get() < targetEntries) {
+                    if (outputTerminated) {
+                        return false;
+                    }
+                    long remaining = deadline - System.nanoTime();
+                    if (remaining <= 0L) {
+                        return false;
+                    }
+                    TimeUnit.NANOSECONDS.timedWait(prewarmMonitor, remaining);
+                }
+                return true;
+            }
+        } finally {
+            prewarmWaiters.decrementAndGet();
+        }
+    }
+
+    private enum LifecycleState {
+        READY, FIRST_BLOCK, STOPPED
+    }
+
+    private boolean awaitLifecycle(LifecycleState state, long timeoutMillis) throws InterruptedException {
+        requireWaitTimeout(timeoutMillis);
+        if (!isThreaded() && state != LifecycleState.STOPPED) {
+            return false;
+        }
+        long deadline = deadlineNanos(timeoutMillis);
+        synchronized (lifecycleMonitor) {
+            while (true) {
+                boolean reached = switch (state) {
+                    case READY -> outputReady || outputTerminated;
+                    case FIRST_BLOCK -> firstBlockWritten || outputTerminated;
+                    case STOPPED -> outputTerminated;
+                };
+                if (reached) {
+                    return switch (state) {
+                        case READY -> outputReady;
+                        case FIRST_BLOCK -> firstBlockWritten;
+                        case STOPPED -> true;
+                    };
+                }
+                long remaining = deadline - System.nanoTime();
+                if (remaining <= 0L) {
+                    return false;
+                }
+                TimeUnit.NANOSECONDS.timedWait(lifecycleMonitor, remaining);
+            }
+        }
+    }
+
+    private static void requireWaitTimeout(long timeoutMillis) {
+        if (timeoutMillis <= 0L) {
+            throw new IllegalArgumentException("Timeout must be positive");
+        }
+    }
+
+    private static long deadlineNanos(long timeoutMillis) {
+        long add = TimeUnit.MILLISECONDS.toNanos(timeoutMillis);
+        long now = System.nanoTime();
+        return now + add;
+    }
+
+    private void signalOutputReady() {
+        synchronized (lifecycleMonitor) {
+            outputReady = true;
+            lifecycleMonitor.notifyAll();
+        }
+    }
+
+    private void signalFirstBlockWritten() {
+        if (firstBlockWritten) {
+            return;
+        }
+        synchronized (lifecycleMonitor) {
+            firstBlockWritten = true;
+            lifecycleMonitor.notifyAll();
+        }
+    }
+
+    private void signalOutputTerminated() {
+        outputTerminated = true;
+        synchronized (lifecycleMonitor) {
+            lifecycleMonitor.notifyAll();
+        }
+        if (rawResolvedWaiters.get() > 0) {
+            synchronized (rawResolvedMonitor) {
+                rawResolvedMonitor.notifyAll();
+            }
+        }
+        if (prewarmWaiters.get() > 0) {
+            synchronized (prewarmMonitor) {
+                prewarmMonitor.notifyAll();
+            }
+        }
+    }
+
+    private void signalRawResolved() {
+        resolvedRawPlays.incrementAndGet();
+        if (rawResolvedWaiters.get() > 0) {
+            synchronized (rawResolvedMonitor) {
+                rawResolvedMonitor.notifyAll();
+            }
+        }
+    }
+
+    private void signalPrewarmed() {
+        if (prewarmWaiters.get() > 0) {
+            synchronized (prewarmMonitor) {
+                prewarmMonitor.notifyAll();
+            }
+        }
     }
 
     public boolean isFailed() {

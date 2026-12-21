@@ -236,71 +236,29 @@ public record UiTheme(
         Objects.requireNonNull(controls, "controls");
     }
 
-    private static final Typography DEFAULT_TYPOGRAPHY = new Typography(
-            40.0f, 28.0f, 20.0f, 14.0f, 13.0f, 11.0f, true, 1.0f);
-    private static final Spacing DEFAULT_SPACING = new Spacing(4.0f, 8.0f, 12.0f, 16.0f, 24.0f, 32.0f);
-    private static final Radii DEFAULT_RADII = new Radii(4.0f, 8.0f, 12.0f, 999.0f);
-    private static final Borders DEFAULT_BORDERS = new Borders(1.0f, 1.5f, 2.0f);
-    private static final Elevation DEFAULT_ELEVATION = new Elevation(3.0f, 0.45f, 0.62f, 2);
-    private static final Motion DEFAULT_MOTION = new Motion(120, 200, 320, 2000, 350, Easing.OUT_CUBIC);
-    private static final Controls DEFAULT_CONTROLS = new Controls(40.0f, 40.0f, 44.0f, 8.0f, 2.0f, 44.0f, 20.0f);
+    /** 默认的深色石板主题，从核心资源严格加载并缓存。 */
+    public static final UiTheme DARK =
+            UiThemeLoader.loadBuiltIn("modvoxel:ui/themes/dark.json");
 
-    /** 默认的深色石板主题带有琥珀色。 */
-    public static final UiTheme DARK = new UiTheme(
-            "dark", true, false,
-            new Palette(
-                    0x0F141C, 0x18202B, 0x0A0E14, 0x0B0F16,
-                    0x334155, 0x55657C,
-                    0xF3F6FB, 0xA9B7CA, 0x0B1017,
-                    0xFFC857, 0xFFD77A, 0xE0A93B, 0x1B1405,
-                    0x5BD6A0, 0xF5C451, 0xFF6B6B, 0x7DD3FC,
-                    0x04070B, 0x000000, 0x2C4662, 0x263242, 0x1B2532,
-                    0x141B24, 0x6C7A8D, 0x0B1017, 0x111923),
-            DEFAULT_TYPOGRAPHY, DEFAULT_SPACING, DEFAULT_RADII, DEFAULT_BORDERS,
-            DEFAULT_ELEVATION, DEFAULT_MOTION, DEFAULT_CONTROLS);
+    /** 浅色纸张主题，从核心资源严格加载并缓存。 */
+    public static final UiTheme LIGHT =
+            UiThemeLoader.loadBuiltIn("modvoxel:ui/themes/light.json");
 
-    /** 浅色纸张主题，带有深蓝色调。 */
-    public static final UiTheme LIGHT = new UiTheme(
-            "light", false, false,
-            new Palette(
-                    0xF2F5F9, 0xFFFFFF, 0xE1E8F1, 0xFFFFFF,
-                    0x9AA9BA, 0x5D6E82,
-                    0x0E1622, 0x435368, 0xFFFFFF,
-                    0x0B5FA8, 0x0F74C9, 0x084A80, 0xFFFFFF,
-                    0x0F6B3B, 0x8A4B00, 0xA51C28, 0x0B5FA8,
-                    0x0A0E14, 0x1B2430, 0xBBD9F7, 0xD8E5F4, 0xC6D8EC,
-                    0xE3E8EF, 0x6B7889, 0xFFFFFF, 0xFFFFFF),
-            DEFAULT_TYPOGRAPHY, DEFAULT_SPACING, DEFAULT_RADII, DEFAULT_BORDERS,
-            DEFAULT_ELEVATION, DEFAULT_MOTION, DEFAULT_CONTROLS);
-
-    /** 适用于低视力和高眩光环境的最大对比度黑色/黄色/青色主题。 */
-    public static final UiTheme HIGH_CONTRAST = new UiTheme(
-            "high-contrast", true, true,
-            new Palette(
-                    0x000000, 0x0A0A0A, 0x000000, 0x000000,
-                    0xFFFFFF, 0xFFFFFF,
-                    0xFFFFFF, 0xFFE066, 0x000000,
-                    0xFFE600, 0xFFF04D, 0xCCB800, 0x000000,
-                    0x66FF99, 0xFFE066, 0xFF8080, 0x00FFFF,
-                    0x000000, 0x000000, 0x333333, 0x333333, 0x4D4D4D,
-                    0x1A1A1A, 0xB3B3B3, 0x000000, 0x000000),
-            new Typography(40.0f, 28.0f, 20.0f, 15.0f, 14.0f, 12.0f, true, 1.0f),
-            DEFAULT_SPACING, DEFAULT_RADII,
-            new Borders(1.5f, 2.0f, 3.0f),
-            new Elevation(0.0f, 0.0f, 0.78f, 0),
-            DEFAULT_MOTION, new Controls(44.0f, 44.0f, 46.0f, 10.0f, 3.0f, 44.0f, 20.0f));
+    /** 适用于低视力和高眩光环境的最大对比度主题，从核心资源严格加载并缓存。 */
+    public static final UiTheme HIGH_CONTRAST =
+            UiThemeLoader.loadBuiltIn("modvoxel:ui/themes/high-contrast.json");
 
     /** 内置主题的确定性有序列表。 */
     public static final List<UiTheme> BUILT_IN = List.of(DARK, LIGHT, HIGH_CONTRAST);
 
-    /** 通过 id 查找内置主题；未知时抛出 {@link IllegalArgumentException}。 */
+    /** 按规范资源 ID 查找内置主题；忽略大小写与首尾空白，未知 ID 快速失败并列出支持值。 */
     public static UiTheme byId(String id) {
         Objects.requireNonNull(id, "id");
         String normalized = id.trim().toLowerCase(Locale.ROOT);
         return switch (normalized) {
-            case "dark", "default" -> DARK;
+            case "dark" -> DARK;
             case "light" -> LIGHT;
-            case "high-contrast", "high_contrast", "contrast" -> HIGH_CONTRAST;
+            case "high-contrast" -> HIGH_CONTRAST;
             default -> throw new IllegalArgumentException(
                     "Unknown UI theme '" + id + "'; expected one of: dark, light, high-contrast");
         };

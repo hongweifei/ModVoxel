@@ -1,6 +1,8 @@
 package dev.modvoxel.desktop.config;
 
 import dev.modvoxel.client.ui.UiSettings;
+import dev.modvoxel.client.ui.UiStrings;
+import dev.modvoxel.client.ui.UiTheme;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -11,16 +13,22 @@ import java.util.Objects;
 import java.util.Properties;
 
 /**
- * 确定性属性 - {@link UiSettings} 的文件持久性。未知或格式错误的值将被忽略，因此部分编辑或损坏的文件永远不会阻止启动。
+ * 确定性属性文件与 {@link UiSettings} 之间的持久化适配。
+ *
+ * <p>属性文件格式与现有 {@code ~/.modvoxel/client.properties} 保持一致；字段键名、缺失键与非法值的
+ * 回退默认值全部来自 {@link ClientDefaults} 缓存的核心资源。未知属性键按属性文件语义忽略，
+ * 已有用户配置文件每次加载仅读取一次。</p>
  */
 public final class ClientSettingsStore {
 
     private static final String FILE_NAME = "client.properties";
 
     private final Path file;
+    private final ClientDefaults defaults;
 
     public ClientSettingsStore(Path file) {
         this.file = Objects.requireNonNull(file, "file");
+        this.defaults = ClientDefaults.get();
     }
 
     public static Path defaultPath() {
@@ -30,6 +38,14 @@ public final class ClientSettingsStore {
 
     public Path file() {
         return file;
+    }
+
+    /** 将资源中的设置默认值应用到目标对象（不读取用户配置文件）。 */
+    public static void applyDefaults(UiSettings settings) {
+        Objects.requireNonNull(settings, "settings");
+        for (ClientDefaults.Spec spec : ClientDefaults.get().settingSpecs()) {
+            applySetting(settings, spec, null);
+        }
     }
 
     public boolean load(UiSettings settings) {
@@ -43,65 +59,18 @@ public final class ClientSettingsStore {
         } catch (IOException | IllegalArgumentException failure) {
             return false;
         }
-        String theme = properties.getProperty("theme");
-        if (theme != null) {
-            settings.setThemeIdSilently(theme);
+        for (ClientDefaults.Spec spec : defaults.settingSpecs()) {
+            applySetting(settings, spec, properties.getProperty(spec.name()));
         }
-        String language = properties.getProperty("language");
-        if (language != null) {
-            settings.setLanguageCodeSilently(language);
-        }
-        settings.setUiScaleSilently(floatValue(properties, "uiScale", settings.uiScale()));
-        settings.setRenderDistanceSilently(intValue(properties, "renderDistance", settings.renderDistance()));
-        settings.setFovSilently(floatValue(properties, "fov", settings.fov()));
-        settings.setVsyncSilently(boolValue(properties, "vsync", settings.vsync()));
-        settings.setWindowModeSilently(UiSettings.WindowMode.parse(
-                properties.getProperty("windowMode"), settings.windowMode()));
-        settings.setResolutionSilently(
-                intValue(properties, "resolutionWidth", settings.resolutionWidth()),
-                intValue(properties, "resolutionHeight", settings.resolutionHeight()));
-        settings.setParticleLevelSilently(intValue(properties, "particleLevel", settings.particleLevel()));
-        settings.setSmoothLightingSilently(boolValue(properties, "smoothLighting", settings.smoothLighting()));
-        settings.setReducedMotionSilently(boolValue(properties, "reducedMotion", settings.reducedMotion()));
-        settings.setSubtitlesSilently(boolValue(properties, "subtitles", settings.subtitles()));
-        settings.setMouseSensitivitySilently(floatValue(properties, "mouseSensitivity", settings.mouseSensitivity()));
-        settings.setInvertYSilently(boolValue(properties, "invertY", settings.invertY()));
-        settings.setTouchControlsSilently(boolValue(properties, "touchControls", settings.touchControls()));
-        settings.setAudioVolumesSilently(
-                floatValue(properties, "masterVolume", settings.masterVolume()),
-                floatValue(properties, "musicVolume", settings.musicVolume()),
-                floatValue(properties, "effectsVolume", settings.effectsVolume()),
-                floatValue(properties, "ambientVolume", settings.ambientVolume()));
-        settings.setAudioMutedSilently(boolValue(properties, "audioMuted", settings.audioMuted()));
-        settings.setAudioDeviceIdSilently(properties.getProperty("audioDevice", settings.audioDeviceId()));
         return true;
     }
 
     public boolean save(UiSettings settings) {
         Objects.requireNonNull(settings, "settings");
         Properties properties = new Properties();
-        properties.setProperty("theme", settings.themeId());
-        properties.setProperty("language", settings.languageCode());
-        properties.setProperty("uiScale", Float.toString(settings.uiScale()));
-        properties.setProperty("renderDistance", Integer.toString(settings.renderDistance()));
-        properties.setProperty("fov", Float.toString(settings.fov()));
-        properties.setProperty("vsync", Boolean.toString(settings.vsync()));
-        properties.setProperty("windowMode", settings.windowMode().name());
-        properties.setProperty("resolutionWidth", Integer.toString(settings.resolutionWidth()));
-        properties.setProperty("resolutionHeight", Integer.toString(settings.resolutionHeight()));
-        properties.setProperty("particleLevel", Integer.toString(settings.particleLevel()));
-        properties.setProperty("smoothLighting", Boolean.toString(settings.smoothLighting()));
-        properties.setProperty("reducedMotion", Boolean.toString(settings.reducedMotion()));
-        properties.setProperty("subtitles", Boolean.toString(settings.subtitles()));
-        properties.setProperty("mouseSensitivity", Float.toString(settings.mouseSensitivity()));
-        properties.setProperty("invertY", Boolean.toString(settings.invertY()));
-        properties.setProperty("touchControls", Boolean.toString(settings.touchControls()));
-        properties.setProperty("masterVolume", Float.toString(settings.masterVolume()));
-        properties.setProperty("musicVolume", Float.toString(settings.musicVolume()));
-        properties.setProperty("effectsVolume", Float.toString(settings.effectsVolume()));
-        properties.setProperty("ambientVolume", Float.toString(settings.ambientVolume()));
-        properties.setProperty("audioMuted", Boolean.toString(settings.audioMuted()));
-        properties.setProperty("audioDevice", settings.audioDeviceId());
+        for (ClientDefaults.Spec spec : defaults.settingSpecs()) {
+            properties.setProperty(spec.name(), settingValue(settings, spec));
+        }
         try {
             Path parent = file.toAbsolutePath().getParent();
             if (parent != null) {
@@ -116,35 +85,127 @@ public final class ClientSettingsStore {
         }
     }
 
-    private static int intValue(Properties properties, String key, int fallback) {
-        String raw = properties.getProperty(key);
+    private static void applySetting(UiSettings settings, ClientDefaults.Spec spec, String raw) {
+        switch (spec.name()) {
+            case "theme" -> settings.setThemeIdSilently(themeValue(spec, raw));
+            case "language" -> settings.setLanguageCodeSilently(languageValue(spec, raw));
+            case "uiScale" -> settings.setUiScaleSilently(floatValue(raw, spec));
+            case "renderDistance" -> settings.setRenderDistanceSilently(intValue(raw, spec));
+            case "fov" -> settings.setFovSilently(floatValue(raw, spec));
+            case "vsync" -> settings.setVsyncSilently(boolValue(raw, spec));
+            case "windowMode" -> settings.setWindowModeSilently(windowModeValue(spec, raw));
+            case "resolutionWidth" -> settings.setResolutionSilently(
+                    intValue(raw, spec), settings.resolutionHeight());
+            case "resolutionHeight" -> settings.setResolutionSilently(
+                    settings.resolutionWidth(), intValue(raw, spec));
+            case "particleLevel" -> settings.setParticleLevelSilently(intValue(raw, spec));
+            case "smoothLighting" -> settings.setSmoothLightingSilently(boolValue(raw, spec));
+            case "reducedMotion" -> settings.setReducedMotionSilently(boolValue(raw, spec));
+            case "subtitles" -> settings.setSubtitlesSilently(boolValue(raw, spec));
+            case "mouseSensitivity" -> settings.setMouseSensitivitySilently(floatValue(raw, spec));
+            case "invertY" -> settings.setInvertYSilently(boolValue(raw, spec));
+            case "touchControls" -> settings.setTouchControlsSilently(boolValue(raw, spec));
+            case "masterVolume" -> settings.setAudioVolumesSilently(
+                    floatValue(raw, spec), settings.musicVolume(),
+                    settings.effectsVolume(), settings.ambientVolume());
+            case "musicVolume" -> settings.setAudioVolumesSilently(
+                    settings.masterVolume(), floatValue(raw, spec),
+                    settings.effectsVolume(), settings.ambientVolume());
+            case "effectsVolume" -> settings.setAudioVolumesSilently(
+                    settings.masterVolume(), settings.musicVolume(),
+                    floatValue(raw, spec), settings.ambientVolume());
+            case "ambientVolume" -> settings.setAudioVolumesSilently(
+                    settings.masterVolume(), settings.musicVolume(),
+                    settings.effectsVolume(), floatValue(raw, spec));
+            case "audioMuted" -> settings.setAudioMutedSilently(boolValue(raw, spec));
+            case "audioDevice" -> settings.setAudioDeviceIdSilently(stringValue(raw, spec));
+            default -> throw new IllegalStateException("Unsupported client setting '" + spec.name() + "'");
+        }
+    }
+
+    private static String settingValue(UiSettings settings, ClientDefaults.Spec spec) {
+        return switch (spec.name()) {
+            case "theme" -> settings.themeId();
+            case "language" -> settings.languageCode();
+            case "uiScale" -> Float.toString(settings.uiScale());
+            case "renderDistance" -> Integer.toString(settings.renderDistance());
+            case "fov" -> Float.toString(settings.fov());
+            case "vsync" -> Boolean.toString(settings.vsync());
+            case "windowMode" -> settings.windowMode().name();
+            case "resolutionWidth" -> Integer.toString(settings.resolutionWidth());
+            case "resolutionHeight" -> Integer.toString(settings.resolutionHeight());
+            case "particleLevel" -> Integer.toString(settings.particleLevel());
+            case "smoothLighting" -> Boolean.toString(settings.smoothLighting());
+            case "reducedMotion" -> Boolean.toString(settings.reducedMotion());
+            case "subtitles" -> Boolean.toString(settings.subtitles());
+            case "mouseSensitivity" -> Float.toString(settings.mouseSensitivity());
+            case "invertY" -> Boolean.toString(settings.invertY());
+            case "touchControls" -> Boolean.toString(settings.touchControls());
+            case "masterVolume" -> Float.toString(settings.masterVolume());
+            case "musicVolume" -> Float.toString(settings.musicVolume());
+            case "effectsVolume" -> Float.toString(settings.effectsVolume());
+            case "ambientVolume" -> Float.toString(settings.ambientVolume());
+            case "audioMuted" -> Boolean.toString(settings.audioMuted());
+            case "audioDevice" -> settings.audioDeviceId();
+            default -> throw new IllegalStateException("Unsupported client setting '" + spec.name() + "'");
+        };
+    }
+
+    private static String themeValue(ClientDefaults.Spec spec, String raw) {
         if (raw == null) {
-            return fallback;
+            return spec.defaultValue();
+        }
+        try {
+            String id = UiTheme.byId(raw).id();
+            return spec.allowed().contains(id) ? id : spec.defaultValue();
+        } catch (IllegalArgumentException unknown) {
+            return spec.defaultValue();
+        }
+    }
+
+    private static String languageValue(ClientDefaults.Spec spec, String raw) {
+        if (raw == null) {
+            return spec.defaultValue();
+        }
+        String normalized = UiStrings.normalize(raw);
+        return spec.allowed().contains(normalized) ? normalized : spec.defaultValue();
+    }
+
+    private static UiSettings.WindowMode windowModeValue(ClientDefaults.Spec spec, String raw) {
+        UiSettings.WindowMode fallback = UiSettings.WindowMode.valueOf(spec.defaultValue());
+        return UiSettings.WindowMode.parse(raw, fallback);
+    }
+
+    private static String stringValue(String raw, ClientDefaults.Spec spec) {
+        return raw != null ? raw : spec.defaultValue();
+    }
+
+    private static int intValue(String raw, ClientDefaults.Spec spec) {
+        if (raw == null) {
+            return spec.intDefault();
         }
         try {
             return Integer.parseInt(raw.trim());
         } catch (NumberFormatException invalid) {
-            return fallback;
+            return spec.intDefault();
         }
     }
 
-    private static float floatValue(Properties properties, String key, float fallback) {
-        String raw = properties.getProperty(key);
+    private static float floatValue(String raw, ClientDefaults.Spec spec) {
         if (raw == null) {
-            return fallback;
+            return spec.floatDefault();
         }
         try {
             float value = Float.parseFloat(raw.trim());
-            return Float.isFinite(value) ? value : fallback;
+            return Float.isFinite(value) ? value : spec.floatDefault();
         } catch (NumberFormatException invalid) {
-            return fallback;
+            return spec.floatDefault();
         }
     }
 
-    private static boolean boolValue(Properties properties, String key, boolean fallback) {
-        String raw = properties.getProperty(key);
+    private static boolean boolValue(String raw, ClientDefaults.Spec spec) {
         if (raw == null) {
-            return fallback;
+            return spec.boolDefault();
         }
         String trimmed = raw.trim();
         if (trimmed.equalsIgnoreCase("true")) {
@@ -153,6 +214,6 @@ public final class ClientSettingsStore {
         if (trimmed.equalsIgnoreCase("false")) {
             return false;
         }
-        return fallback;
+        return spec.boolDefault();
     }
 }

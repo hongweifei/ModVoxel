@@ -116,16 +116,14 @@ public record ClientOptions(
                 case "furnace" -> FURNACE;
                 case "icons" -> ICONS;
                 default -> throw new IllegalArgumentException(
-                        "Unknown screen '" + value + "'; expected one of: none, inventory, inventory-crafting,"
-                                + " inventory-equipment, pause, pause-confirm, debug, sign,"
-                                + " title, worlds, settings, settings-controls, settings-audio,"
-                                + " settings-language, settings-accessibility, settings-mods,"
-                                + " settings-about, chat, death, loading, hud, container, furnace, icons");
+                        "Unknown screen '" + value + "'; expected one of: "
+                                + String.join(", ", ClientDefaults.get().cli("screen").allowed()));
             };
         }
     }
 
     public ClientOptions {
+        ClientDefaults defaults = ClientDefaults.get();
         Objects.requireNonNull(modsDirectory, "modsDirectory");
         Objects.requireNonNull(backend, "backend");
         Objects.requireNonNull(screen, "screen");
@@ -135,72 +133,102 @@ public record ClientOptions(
         try {
             theme = UiTheme.byId(theme).id();
         } catch (IllegalArgumentException unknown) {
-            throw new IllegalArgumentException("Unknown theme '" + theme + "'; expected one of: dark, light, high-contrast");
+            throw new IllegalArgumentException("Unknown theme '" + theme + "'; expected one of: "
+                    + String.join(", ", defaults.setting("theme").allowed()));
         }
         if (language == null) {
             throw new IllegalArgumentException("--language must not be null");
         }
         language = UiStrings.of(language).languageCode();
-        if (!Float.isFinite(uiScale) || (uiScale != 0.0f && (uiScale < 0.5f || uiScale > 3.0f))) {
-            throw new IllegalArgumentException("--ui-scale must be 'auto' or finite in [0.5, 3.0]");
+        ClientDefaults.Spec uiScaleSpec = defaults.setting("uiScale");
+        double uiScaleMin = uiScaleSpec.min();
+        double uiScaleMax = uiScaleSpec.max();
+        double uiScaleAuto = uiScaleSpec.requireAuto();
+        if (!Float.isFinite(uiScale)
+                || (uiScale != uiScaleAuto && (uiScale < uiScaleMin || uiScale > uiScaleMax))) {
+            throw new IllegalArgumentException("--ui-scale must be 'auto' or finite in ["
+                    + formatDecimalBound(uiScaleMin) + ", " + formatDecimalBound(uiScaleMax) + "]");
         }
-        if (width < 1 || height < 1) {
+        int minWidth = defaults.window("width").minInt();
+        int minHeight = defaults.window("height").minInt();
+        if (width < minWidth || height < minHeight) {
             throw new IllegalArgumentException("Window dimensions must be positive, got " + width + "x" + height);
         }
-        if (frames < 0) {
+        if (frames < defaults.cli("frames").minInt()) {
             throw new IllegalArgumentException("--frames must not be negative");
         }
-        if (!Float.isFinite(timeOfDay) || timeOfDay < 0.0f || timeOfDay > 1.0f) {
-            throw new IllegalArgumentException("--time-of-day must be finite and in [0, 1]");
+        ClientDefaults.Spec timeOfDaySpec = defaults.cli("timeOfDay");
+        double minTime = timeOfDaySpec.min();
+        double maxTime = timeOfDaySpec.max();
+        if (!Float.isFinite(timeOfDay) || timeOfDay < minTime || timeOfDay > maxTime) {
+            throw new IllegalArgumentException("--time-of-day must be finite and in ["
+                    + formatBound(minTime) + ", " + formatBound(maxTime) + "]");
         }
         modsDirectory = modsDirectory.toAbsolutePath().normalize();
-        if (timeOfDay == 1.0f) {
-            timeOfDay = 0.0f;
+        if (timeOfDay == maxTime) {
+            timeOfDay = (float) minTime;
         }
         if (resizeTest) {
-            frames = Math.max(frames, 30);
+            frames = Math.max(frames, defaults.resizeTestMinFrames());
         }
         audioDevice = audioDevice == null ? "" : audioDevice.trim();
     }
 
+    private static String formatBound(double value) {
+        return value == Math.rint(value) && Math.abs(value) < 1.0e15
+                ? Long.toString((long) value) : Double.toString(value);
+    }
+
+    private static String formatDecimalBound(double value) {
+        return Double.toString(value);
+    }
+
     public static String usage() {
-        return "Usage: modvoxel-desktop [--mods <dir>] [--backend opengl|gles|vulkan]"
-                + " [--width <px>] [--height <px>] [--frames <count>] [--screenshot <file.png>]"
-                + " [--seed <long>] [--fly] [--time-of-day <0..1>] [--demo]"
-                + " [--screen none|inventory|inventory-crafting|inventory-equipment|pause|pause-confirm|debug|sign|"
-                + "title|worlds|settings|settings-controls|settings-audio|settings-language|"
-                + "settings-accessibility|settings-mods|settings-about|chat|death|loading|hud|container|furnace|icons]"
-                + " [--theme dark|light|high-contrast] [--ui-scale auto|0.5..3.0] [--language en_us|zh_cn]"
+        ClientDefaults defaults = ClientDefaults.get();
+        ClientDefaults.Spec timeOfDaySpec = defaults.cli("timeOfDay");
+        ClientDefaults.Spec uiScaleSpec = defaults.setting("uiScale");
+        return "Usage: modvoxel-desktop [--mods <dir>] [--backend "
+                + String.join("|", defaults.cli("backend").allowed())
+                + "] [--width <px>] [--height <px>] [--frames <count>] [--screenshot <file.png>]"
+                + " [--seed <long>] [--fly] [--time-of-day <"
+                + formatBound(timeOfDaySpec.min()) + ".." + formatBound(timeOfDaySpec.max()) + ">] [--demo]"
+                + " [--screen " + String.join("|", defaults.cli("screen").allowed()) + "]"
+                + " [--theme " + String.join("|", defaults.setting("theme").allowed())
+                + "] [--ui-scale auto|" + formatDecimalBound(uiScaleSpec.min()) + ".."
+                + formatDecimalBound(uiScaleSpec.max()) + "] [--language "
+                + String.join("|", defaults.setting("language").allowed()) + "]"
                 + " [--benchmark] [--vsync|--no-vsync] [--underwater] [--water-view] [--ime-debug]"
                 + " [--resize-test] [--no-config] [--no-audio] [--audio-test] [--audio-device <id>]"
                 + " [--audio-export <dir>]";
     }
 
     public static ClientOptions parse(String[] args) {
-        Path mods = Path.of("mods");
-        BackendKind backend = BackendKind.OPENGL;
-        int width = 960;
-        int height = 540;
-        int frames = 0;
+        ClientDefaults defaults = ClientDefaults.get();
+        Path mods = Path.of(defaults.cliString("mods"));
+        BackendKind backend = parseBackend(defaults.cliString("backend"));
+        int width = defaults.windowWidth();
+        int height = defaults.windowHeight();
+        int frames = defaults.cliInt("frames");
         Path screenshot = null;
-        long seed = 0L;
-        boolean fly = false;
-        float timeOfDay = 0.25f;
-        boolean demo = false;
-        ScreenOption screen = ScreenOption.NONE;
-        boolean benchmark = false;
+        long seed = defaults.cliLong("seed");
+        boolean fly = defaults.cliBool("fly");
+        float timeOfDay = defaults.cliFloat("timeOfDay");
+        boolean demo = defaults.cliBool("demo");
+        ScreenOption screen = ScreenOption.parse(defaults.cliString("screen"));
+        boolean benchmark = defaults.cliBool("benchmark");
+        boolean defaultVsync = defaults.cliBool("vsync");
         Boolean vsyncFlag = null;
-        boolean underwater = false;
-        boolean waterView = false;
-        boolean imeDebug = false;
-        String theme = "dark";
-        float uiScale = 0.0f;
-        String language = UiStrings.ENGLISH;
-        boolean noConfig = false;
-        boolean resizeTest = false;
-        boolean noAudio = false;
-        boolean audioTest = false;
-        String audioDevice = "";
+        boolean underwater = defaults.cliBool("underwater");
+        boolean waterView = defaults.cliBool("waterView");
+        boolean imeDebug = defaults.cliBool("imeDebug");
+        String theme = defaults.defaultTheme();
+        float uiScale = defaults.defaultUiScale();
+        String language = defaults.defaultLanguage();
+        boolean noConfig = defaults.cliBool("noConfig");
+        boolean resizeTest = defaults.cliBool("resizeTest");
+        boolean noAudio = defaults.cliBool("noAudio");
+        boolean audioTest = defaults.cliBool("audioTest");
+        String audioDevice = defaults.cliString("audioDevice");
         Path audioExport = null;
         boolean widthSpecified = false;
         boolean heightSpecified = false;
@@ -234,7 +262,9 @@ public record ClientOptions(
                 case "--theme" -> theme = requireValue(remaining, flag).trim().toLowerCase(java.util.Locale.ROOT);
                 case "--ui-scale" -> {
                     String value = requireValue(remaining, flag).trim();
-                    uiScale = value.equalsIgnoreCase("auto") ? 0.0f : parseFloat(value, flag);
+                    uiScale = value.equalsIgnoreCase("auto")
+                            ? (float) defaults.setting("uiScale").requireAuto()
+                            : parseFloat(value, flag);
                 }
                 case "--language" -> language = requireValue(remaining, flag).trim().toLowerCase(java.util.Locale.ROOT);
                 case "--resize-test" -> resizeTest = true;
@@ -247,22 +277,26 @@ public record ClientOptions(
             }
         }
         if (resizeTest && !widthSpecified && !heightSpecified) {
-            width = 1568;
-            height = 1056;
+            width = defaults.resizeTestWidth();
+            height = defaults.resizeTestHeight();
         }
-        boolean vsync = vsyncFlag != null ? vsyncFlag : !benchmark;
+        boolean vsync = vsyncFlag != null ? vsyncFlag : defaultVsync && !benchmark;
         return new ClientOptions(mods, backend, width, height, frames, screenshot, seed,
                 fly, timeOfDay, demo, screen, benchmark, vsync, underwater, waterView, imeDebug,
                 theme, uiScale, language, noConfig, resizeTest, noAudio, audioTest, audioDevice, audioExport);
     }
 
     public static BackendKind parseBackend(String value) {
+        ClientDefaults.Spec spec = ClientDefaults.get().cli("backend");
+        if (!spec.allowed().contains(value)) {
+            throw new IllegalArgumentException("Unknown or unsupported backend '" + value
+                    + "'; expected one of: " + String.join(", ", spec.allowed()));
+        }
         return switch (value) {
             case "opengl" -> BackendKind.OPENGL;
             case "gles" -> BackendKind.OPENGL_ES;
             case "vulkan" -> BackendKind.VULKAN;
-            default -> throw new IllegalArgumentException(
-                    "Unknown or unsupported backend '" + value + "'; expected one of: opengl, gles, vulkan");
+            default -> throw new IllegalArgumentException("Unsupported backend '" + value + "'");
         };
     }
 

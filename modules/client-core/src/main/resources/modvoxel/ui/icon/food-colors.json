@@ -1,0 +1,70 @@
+{
+  "palettes": {
+    "ItemFood.drawFoodItem": {
+      "lightBread": "#E8B66A",
+      "cookie": "#C88A4A",
+      "cookie2": "#E8B06A",
+      "cookie3": "#5A3420",
+      "rindGolden": "#3F8A6A",
+      "fleshGolden": "#E84A4A",
+      "darkGolden": "#B85A14",
+      "skinPoison": "#8AA65A",
+      "skinBaked": "#C89A5A",
+      "beetroot": "#E86A7A",
+      "berryGlow": "#F2A03A",
+      "darkGlow": "#C86A24",
+      "darkGlow2": "#B82E32",
+      "glow": "#5AB8A0",
+      "bodyBlue": "#4A9AE8",
+      "bodyYellow": "#F2D24A",
+      "bodyCooked": "#D88A6A",
+      "meatCooked": "#D87A7A",
+      "meatCooked2": "#8A4A32",
+      "meatCooked3": "#C85A6A",
+      "meatCooked4": "#8A4A2E",
+      "meatCooked5": "#C85A5A",
+      "flesh": "#8A4A3A",
+      "flesh2": "#4E6A2A",
+      "skinPopped": "#A86AD8",
+      "lightPopped": "#E0B0F2",
+      "lightPopped2": "#B88AD0",
+      "popped": "#5A8A6A",
+      "driedKelp": "#2F5A3A",
+      "driedKelp2": "#4A7A4E",
+      "driedKelp3": "#8AB87A",
+      "bodyFermented": "#7A3A6A",
+      "lightFermented": "#C86AA8",
+      "lightGolden": "#F27A6A",
+      "enchanted": "#5F4428"
+    },
+    "ItemFood.drawBucketItem": {
+      "light": "#E8ECF0"
+    },
+    "ItemFood.drawBottleItem": {
+      "lingering": "#D8F0F8",
+      "lingering2": "#E8F8FF",
+      "lingering3": "#6A8A9A",
+      "ominous": "#2E3A36",
+      "ominous2": "#4A9A5A"
+    },
+    "ItemFood.drawSeedsItem": {
+      "cocoa": "#6A4428",
+      "cocoa2": "#9A6A42",
+      "cocoa3": "#C89A6A",
+      "pitcherPod": "#7A9A5A",
+      "pitcherPod2": "#B8D08A",
+      "colorBeetroot": "#8A3A3A",
+      "pumpkin": "#D8C88A",
+      "torchflower": "#5A4A3A",
+      "torchflower2": "#8A9A4A"
+    },
+    "ItemFood.drawBowlItem": {
+      "bowl": "#3A2414",
+      "suspicious": "#7A9A4A"
+    },
+    "ItemFood.drawHoneycombItem": {
+      "light": "#FFD86A",
+      "dark": "#A86A1A"
+    }
+  }
+}

@@ -10,7 +10,7 @@ import java.util.Objects;
 
 /**
  * 内置 ModVoxel 界面的本地化 UI
- * 字符串。英语（{@code en_us}）和简体中文（{@code zh_cn}）捆绑为 UTF-8 类路径表（{@code ui/strings/*.tsv}）；模组可以通过 {@link #withOverrides(Map)} 对每个语言环境的按键进行分层，并将结果传递给 {@code UiHost#setStrings(UiStrings)}。丢失的按键会回落到英语，然后回落到按键本身，因此部分翻译永远不会使控件空白。
+ * 字符串。英语（{@code en_us}）和简体中文（{@code zh_cn}）捆绑为 UTF-8 核心资源表（{@code modvoxel:ui/strings/*.tsv}）；模组可以通过 {@link #withOverrides(Map)} 对每个语言环境的按键进行分层，并将结果传递给 {@code UiHost#setStrings(UiStrings)}。丢失的按键回落到英语，再回落到按键本身，因此部分翻译不会使控件空白。
  */
 public final class UiStrings {
 
@@ -25,9 +25,15 @@ public final class UiStrings {
 
     public static final String ENGLISH = "en_us";
     public static final String SIMPLIFIED_CHINESE = "zh_cn";
-    public static final List<Language> LANGUAGES = List.of(
-            new Language(ENGLISH, "English", "English"),
-            new Language(SIMPLIFIED_CHINESE, "\u7b80\u4f53\u4e2d\u6587", "Simplified Chinese"));
+    public static final List<Language> LANGUAGES = loadLanguages();
+
+    private static List<Language> loadLanguages() {
+        List<Language> languages = new java.util.ArrayList<>(UiStringCatalog.languages().size());
+        for (UiStringCatalog.LanguageEntry entry : UiStringCatalog.languages()) {
+            languages.add(new Language(entry.code(), entry.nativeName(), entry.englishName()));
+        }
+        return List.copyOf(languages);
+    }
 
     private final String languageCode;
     private final Map<String, String> messages;
