@@ -32,6 +32,7 @@ final class WorldEventDispatch {
     private boolean listenerRandomTick;
     private boolean listenerScheduledTick;
     private boolean listenerBlockEntityTick;
+    private boolean listenerWorldTick;
     private BlockNeighborUpdateFastEvent[] neighborFastPool = new BlockNeighborUpdateFastEvent[4];
     private int neighborFastDepth;
     private BlockStateChangeFastEvent[] stateFastPool = new BlockStateChangeFastEvent[4];
@@ -61,6 +62,7 @@ final class WorldEventDispatch {
         listenerRandomTick = events.hasListeners(BlockRandomTickEvent.class);
         listenerScheduledTick = events.hasListeners(BlockScheduledTickEvent.class);
         listenerBlockEntityTick = events.hasListeners(BlockEntityTickEvent.class);
+        listenerWorldTick = events.hasListeners(WorldTickEvent.class);
     }
 
     boolean neighborFast() {
@@ -172,6 +174,15 @@ final class WorldEventDispatch {
                 randomTickDispatching = false;
             }
         }
+    }
+
+    /** 在世界刻末发布 {@link WorldTickEvent}；没有监听器时不分配事件。 */
+    void postWorldTick(long currentTick) {
+        refresh();
+        if (!listenerWorldTick) {
+            return;
+        }
+        events.post(new WorldTickEvent(world, currentTick));
     }
 
     void postStateChanged(BlockPos position, BlockState previous, BlockState state) {

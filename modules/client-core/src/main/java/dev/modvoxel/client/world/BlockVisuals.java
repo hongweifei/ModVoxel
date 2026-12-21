@@ -183,6 +183,14 @@ public final class BlockVisuals {
                 boolean liquid = settings.liquid();
                 boolean lit = BlockShapeFactory.booleanValue(state.values().get("lit"), true);
                 float emission = lit ? settings.lightEmission() / 15.0f : 0.0f;
+                Object powerValue = state.values().get("power");
+                if (powerValue instanceof Integer power && power > 0) {
+                    emission = Math.max(emission, Math.min(1.0f, power / 15.0f) * 0.5f);
+                }
+                if (Boolean.TRUE.equals(state.values().get("powered"))
+                        || Boolean.TRUE.equals(state.values().get("triggered"))) {
+                    emission = Math.max(emission, 0.32f);
+                }
                 if (liquidAppearance != null) {
                     emission = Math.max(emission, liquidAppearance.emission());
                 }
@@ -299,7 +307,40 @@ public final class BlockVisuals {
                 east = cracked;
             }
         }
+        String suffix = stateVariantSuffix(state.values());
+        if (suffix != null) {
+            AtlasSprite variant = atlas.findSprite(
+                    ProceduralAtlas.variantSpriteId(blockId, suffix)).orElse(null);
+            if (variant != null) {
+                down = variant;
+                up = variant;
+                north = variant;
+                south = variant;
+                west = variant;
+                east = variant;
+            }
+        }
         return new FaceSprites(down, up, north, south, west, east);
+    }
+
+    private static String stateVariantSuffix(Map<String, Object> values) {
+        if (values.get("power") instanceof Integer power) {
+            int clamped = Math.max(0, Math.min(15, power));
+            return clamped == 0 ? "off" : "power" + clamped;
+        }
+        if (values.get("lit") instanceof Boolean lit) {
+            return lit ? "on" : "off";
+        }
+        if (values.get("powered") instanceof Boolean powered) {
+            return powered ? "on" : "off";
+        }
+        if (values.get("triggered") instanceof Boolean triggered) {
+            return triggered ? "triggered" : "idle";
+        }
+        if (values.get("extended") instanceof Boolean extended) {
+            return extended ? "extended" : "retracted";
+        }
+        return null;
     }
 
     public ProceduralAtlas atlas() {

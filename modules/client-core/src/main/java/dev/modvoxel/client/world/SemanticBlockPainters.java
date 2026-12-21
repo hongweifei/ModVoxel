@@ -33,6 +33,10 @@ final class SemanticBlockPainters {
             drawLiquidMain(canvas, seed, LiquidAppearance.forBlock(block, id));
             return canvas.pixels;
         }
+        if (SemanticRedstonePainters.isRedstonePath(id.path())) {
+            SemanticRedstonePainters.drawMain(canvas, id, block);
+            return canvas.pixels;
+        }
         switch (family) {
             case AIR -> canvas.fill(0, 0, 0, 0);
             case GRASS -> drawGrassSide(canvas, seed);
@@ -148,6 +152,9 @@ final class SemanticBlockPainters {
                 drawCrackOverlay(cracked, seed, stage, maxCrack);
                 variants.add(new Variant("crack" + stage, cracked.pixels));
             }
+        }
+        if (SemanticRedstonePainters.isRedstonePath(path)) {
+            variants.addAll(SemanticRedstonePainters.variants(id, block, blockMain(id, block)));
         }
         return variants;
     }

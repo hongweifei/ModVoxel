@@ -15,6 +15,7 @@ import dev.modvoxel.api.mod.ModContext;
 import dev.modvoxel.api.mod.ModInitializer;
 import dev.modvoxel.api.registry.Registries;
 import dev.modvoxel.api.registry.TagKey;
+import dev.modvoxel.engine.redstone.RedstoneEngine;
 
 import java.util.List;
 
@@ -55,6 +56,8 @@ public final class BaseMod implements ModInitializer {
         BaseStarterContent.register(context);
         BaseBlockEntities.register(context);
         BaseFluidContent.register(context);
+        RedstoneEngine redstone = new RedstoneEngine(context.events());
+        BaseRedstoneContent.register(context, redstone);
         ParityContent.register(context);
         dev.modvoxel.mods.kit.BlockBehaviorEngine.registerEvents(context);
 

@@ -619,6 +619,7 @@ public final class World {
         tickBlockEntities();
         tickEntities();
         tickRandomBlocks();
+        eventDispatch.postWorldTick(currentTick);
     }
 
     private void drainPendingChunkLoadEvents() {

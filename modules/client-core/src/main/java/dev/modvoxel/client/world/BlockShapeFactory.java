@@ -35,6 +35,11 @@ final class BlockShapeFactory {
         Map<String, Object> values = state.values();
         String path = blockId.path().toLowerCase(Locale.ROOT);
 
+        List<ShapeBox> redstone = BlockRedstoneShapes.build(path, values, sprites);
+        if (redstone != null) {
+            return redstone;
+        }
+
         // 板：类型=BOTTOM/TOP/DOUBLE。
         Object typeValue = values.get("type");
         if (typeValue != null) {
