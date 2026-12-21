@@ -22,6 +22,11 @@ final class UiHostPainter {
         boolean reducedMotion = env.reducedMotion();
         UiPainter painter = new UiPainter(canvas, env.textRenderer(), theme, viewport, strings,
                 hoveredNode, pressedNode, focus.focusedNode(), pointerX, pointerY, env.clock(), reducedMotion);
+        UiNode tooltipNode = overlays.tooltipVisible() ? overlays.tooltipNode() : null;
+        String tooltipText = tooltipNode == null ? "" : UiNodeNavigator.tooltipTextFor(tooltipNode);
+        List<UiRect> overlayOcclusions = UiOverlayPainter.occlusionRects(painter, theme, viewport,
+                overlays.toasts(), reducedMotion, tooltipNode, tooltipText, pointerX, pointerY);
+        painter.setTextOcclusions(overlayOcclusions);
         List<Entry> entries = screens.entries();
         int startIndex = 0;
         for (int index = entries.size() - 1; index >= 0; index--) {
@@ -77,19 +82,27 @@ final class UiHostPainter {
             painter.setContentTransform(scale, contentAlpha, offsetY);
             if (root != null) {
                 UiNode popup = UiNodeNavigator.topOpenPopup(root);
-                painter.setTextOcclusion(popup == null ? null : popup.bounds());
+                boolean popupOcclusion = popup != null && !popup.bounds().isEmpty();
+                if (popupOcclusion) {
+                    painter.addTextOcclusion(popup.bounds());
+                }
                 root.draw(painter);
-                painter.setTextOcclusion(null);
+                if (popupOcclusion) {
+                    painter.removeLastTextOcclusion();
+                }
                 UiNodeNavigator.drawPopups(root, painter);
             }
         }
         painter.setTextSuppressed(false);
         painter.setContentTransform(1.0f, 1.0f, 0.0f);
+        UiRect tooltipRect = UiOverlayPainter.tooltipBounds(painter, theme, viewport, tooltipNode,
+                tooltipText, pointerX, pointerY);
+        painter.setTextOcclusion(tooltipRect);
         UiOverlayPainter.drawToasts(painter, theme, viewport, overlays.toasts(), reducedMotion);
-        if (overlays.tooltipVisible()) {
-            UiNode tooltip = overlays.tooltipNode();
-            UiOverlayPainter.drawTooltip(painter, theme, viewport, tooltip,
-                    UiNodeNavigator.tooltipTextFor(tooltip), pointerX, pointerY);
+        painter.clearTextOcclusion();
+        if (tooltipNode != null) {
+            UiOverlayPainter.drawTooltip(painter, theme, viewport, tooltipNode,
+                    tooltipText, pointerX, pointerY);
         }
     }
 }

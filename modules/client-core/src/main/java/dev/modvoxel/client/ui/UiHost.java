@@ -781,6 +781,14 @@ public final class UiHost {
         return !screens.entries().isEmpty() || !overlays.toasts().isEmpty() || overlays.tooltipVisible();
     }
 
+    /** 当前 Toast 与提示框面板的虚拟矩形，供 HUD 等下层文本发射时排除遮挡区域。 */
+    List<UiRect> overlayTextOcclusions(UiPainter painter) {
+        UiNode tooltip = overlays.tooltipVisible() ? overlays.tooltipNode() : null;
+        String tooltipText = tooltip == null ? "" : UiNodeNavigator.tooltipTextFor(tooltip);
+        return UiOverlayPainter.occlusionRects(painter, env.theme(), env.viewport(), overlays.toasts(),
+                env.reducedMotion(), tooltip, tooltipText, pointerX, pointerY);
+    }
+
     /** 将每个界面层以及叠加层布置并绘制到 {@code canvas} 中。 */
     public void draw(UiCanvas canvas, TextRenderer text) {
         Objects.requireNonNull(canvas, "canvas");

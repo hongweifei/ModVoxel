@@ -32,11 +32,8 @@ public final class UiCanvas {
     private float clipMinY;
     private float clipMaxX;
     private float clipMaxY;
-    private boolean textOccluded;
-    private float textOcclusionMinX;
-    private float textOcclusionMinY;
-    private float textOcclusionMaxX;
-    private float textOcclusionMaxY;
+    private float[] textOcclusions = new float[0];
+    private int textOcclusionCount;
     private float[] vertices = new float[6 * 6 * 32];
     private int[] indices = new int[6 * 16];
     private int vertexCount;
@@ -128,35 +125,80 @@ public final class UiCanvas {
      * 设置一个帧缓冲区空间矩形，必须排除随后发出的文本四边形。纯文本-网格基元不受影响；{@code UiHostPainter} 使用此功能，因此不透明的弹出面板隐藏了底层界面文本，否则批处理文本管线会在实体几何图形之后绘制。
      */
     public void setTextOcclusion(float x0, float y0, float x1, float y1) {
-        textOccluded = true;
-        textOcclusionMinX = Math.min(x0, x1);
-        textOcclusionMinY = Math.min(y0, y1);
-        textOcclusionMaxX = Math.max(x0, x1);
-        textOcclusionMaxY = Math.max(y0, y1);
+        textOcclusionCount = 0;
+        addTextOcclusion(x0, y0, x1, y1);
+    }
+
+    /** 追加一个帧缓冲区空间遮挡矩形；后续文本四边形该区域内的部分会被分割剔除。 */
+    public void addTextOcclusion(float x0, float y0, float x1, float y1) {
+        float minX = Math.min(x0, x1);
+        float minY = Math.min(y0, y1);
+        float maxX = Math.max(x0, x1);
+        float maxY = Math.max(y0, y1);
+        if (maxX <= minX || maxY <= minY) {
+            return;
+        }
+        if (textOcclusionCount * 4 + 4 > textOcclusions.length) {
+            textOcclusions = Arrays.copyOf(textOcclusions,
+                    Math.max(16, Math.max(textOcclusionCount + 1, textOcclusions.length) * 2));
+        }
+        int offset = textOcclusionCount * 4;
+        textOcclusions[offset] = minX;
+        textOcclusions[offset + 1] = minY;
+        textOcclusions[offset + 2] = maxX;
+        textOcclusions[offset + 3] = maxY;
+        textOcclusionCount++;
+    }
+
+    /** 移除最近追加的遮挡矩形。 */
+    public void removeLastTextOcclusion() {
+        if (textOcclusionCount > 0) {
+            textOcclusionCount--;
+        }
     }
 
     public void clearTextOcclusion() {
-        textOccluded = false;
+        textOcclusionCount = 0;
     }
 
     public boolean hasTextOcclusion() {
-        return textOccluded;
+        return textOcclusionCount > 0;
+    }
+
+    public int textOcclusionCount() {
+        return textOcclusionCount;
+    }
+
+    public float textOcclusionMinX(int index) {
+        return textOcclusions[index * 4];
+    }
+
+    public float textOcclusionMinY(int index) {
+        return textOcclusions[index * 4 + 1];
+    }
+
+    public float textOcclusionMaxX(int index) {
+        return textOcclusions[index * 4 + 2];
+    }
+
+    public float textOcclusionMaxY(int index) {
+        return textOcclusions[index * 4 + 3];
     }
 
     public float textOcclusionMinX() {
-        return textOcclusionMinX;
+        return textOcclusionCount > 0 ? textOcclusions[0] : 0.0f;
     }
 
     public float textOcclusionMinY() {
-        return textOcclusionMinY;
+        return textOcclusionCount > 0 ? textOcclusions[1] : 0.0f;
     }
 
     public float textOcclusionMaxX() {
-        return textOcclusionMaxX;
+        return textOcclusionCount > 0 ? textOcclusions[2] : 0.0f;
     }
 
     public float textOcclusionMaxY() {
-        return textOcclusionMaxY;
+        return textOcclusionCount > 0 ? textOcclusions[3] : 0.0f;
     }
 
     /**

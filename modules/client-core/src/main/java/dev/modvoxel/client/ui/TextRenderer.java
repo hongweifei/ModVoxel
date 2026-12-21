@@ -178,11 +178,8 @@ public final class TextRenderer {
                 float x0 = lineX + glyph.x();
                 float y0 = baseline + glyph.y();
                 if (canvas.hasTextOcclusion()) {
-                    addGlyphOccluded(builder, x0, y0, x0 + slot.width(), y0 + slot.height(),
-                            slot.u0(), slot.v0(), slot.u1(), slot.v1(),
-                            canvas.textOcclusionMinX(), canvas.textOcclusionMinY(),
-                            canvas.textOcclusionMaxX(), canvas.textOcclusionMaxY(),
-                            r, g, b, a);
+                    addGlyphOccluded(builder, canvas, x0, y0, x0 + slot.width(), y0 + slot.height(),
+                            slot.u0(), slot.v0(), slot.u1(), slot.v1(), r, g, b, a);
                 } else {
                     builder.addGlyph(x0, y0, x0 + slot.width(), y0 + slot.height(),
                             slot.u0(), slot.v0(), slot.u1(), slot.v1(), r, g, b, a);
@@ -191,35 +188,59 @@ public final class TextRenderer {
         }
     }
 
-    /** 围绕轴对齐的遮挡矩形发出字形四边形分割，而不进行分配。 */
+    /** 依次围绕全部轴对齐遮挡矩形分割字形四边形，整个过程不分配临时对象。 */
     private static void addGlyphOccluded(
-            TextMeshBuilder builder,
+            TextMeshBuilder builder, UiCanvas canvas,
             float x0, float y0, float x1, float y1,
             float u0, float v0, float u1, float v1,
-            float ox0, float oy0, float ox1, float oy1,
             float r, float g, float b, float a) {
-        float ix0 = Math.max(x0, ox0);
-        float iy0 = Math.max(y0, oy0);
-        float ix1 = Math.min(x1, ox1);
-        float iy1 = Math.min(y1, oy1);
+        addGlyphOccluded(builder, canvas, 0, x0, y0, x1, y1, x0, y0, x1, y1, u0, v0, u1, v1, r, g, b, a);
+    }
+
+    private static void addGlyphOccluded(
+            TextMeshBuilder builder, UiCanvas canvas, int occlusionIndex,
+            float sx0, float sy0, float sx1, float sy1,
+            float gx0, float gy0, float gx1, float gy1,
+            float u0, float v0, float u1, float v1,
+            float r, float g, float b, float a) {
+        if (sx1 <= sx0 || sy1 <= sy0) {
+            return;
+        }
+        if (occlusionIndex >= canvas.textOcclusionCount()) {
+            addSubGlyph(builder, sx0, sy0, sx1, sy1, gx0, gy0, gx1, gy1, u0, v0, u1, v1, r, g, b, a);
+            return;
+        }
+        float ox0 = canvas.textOcclusionMinX(occlusionIndex);
+        float oy0 = canvas.textOcclusionMinY(occlusionIndex);
+        float ox1 = canvas.textOcclusionMaxX(occlusionIndex);
+        float oy1 = canvas.textOcclusionMaxY(occlusionIndex);
+        float ix0 = Math.max(sx0, ox0);
+        float iy0 = Math.max(sy0, oy0);
+        float ix1 = Math.min(sx1, ox1);
+        float iy1 = Math.min(sy1, oy1);
         if (ix1 <= ix0 || iy1 <= iy0) {
-            builder.addGlyph(x0, y0, x1, y1, u0, v0, u1, v1, r, g, b, a);
+            addGlyphOccluded(builder, canvas, occlusionIndex + 1, sx0, sy0, sx1, sy1,
+                    gx0, gy0, gx1, gy1, u0, v0, u1, v1, r, g, b, a);
             return;
         }
-        if (ix0 <= x0 && ix1 >= x1 && iy0 <= y0 && iy1 >= y1) {
+        if (ix0 <= sx0 && ix1 >= sx1 && iy0 <= sy0 && iy1 >= sy1) {
             return;
         }
-        if (iy0 > y0) {
-            addSubGlyph(builder, x0, y0, x1, iy0, x0, y0, x1, y1, u0, v0, u1, v1, r, g, b, a);
+        if (iy0 > sy0) {
+            addGlyphOccluded(builder, canvas, occlusionIndex + 1, sx0, sy0, sx1, iy0,
+                    gx0, gy0, gx1, gy1, u0, v0, u1, v1, r, g, b, a);
         }
-        if (iy1 < y1) {
-            addSubGlyph(builder, x0, iy1, x1, y1, x0, y0, x1, y1, u0, v0, u1, v1, r, g, b, a);
+        if (iy1 < sy1) {
+            addGlyphOccluded(builder, canvas, occlusionIndex + 1, sx0, iy1, sx1, sy1,
+                    gx0, gy0, gx1, gy1, u0, v0, u1, v1, r, g, b, a);
         }
-        if (ix0 > x0) {
-            addSubGlyph(builder, x0, iy0, ix0, iy1, x0, y0, x1, y1, u0, v0, u1, v1, r, g, b, a);
+        if (ix0 > sx0) {
+            addGlyphOccluded(builder, canvas, occlusionIndex + 1, sx0, iy0, ix0, iy1,
+                    gx0, gy0, gx1, gy1, u0, v0, u1, v1, r, g, b, a);
         }
-        if (ix1 < x1) {
-            addSubGlyph(builder, ix1, iy0, x1, iy1, x0, y0, x1, y1, u0, v0, u1, v1, r, g, b, a);
+        if (ix1 < sx1) {
+            addGlyphOccluded(builder, canvas, occlusionIndex + 1, ix1, iy0, sx1, iy1,
+                    gx0, gy0, gx1, gy1, u0, v0, u1, v1, r, g, b, a);
         }
     }
 

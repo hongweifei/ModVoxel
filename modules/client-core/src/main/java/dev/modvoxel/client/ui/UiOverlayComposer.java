@@ -75,9 +75,14 @@ public final class UiOverlayComposer {
         UiStrings strings = host.strings();
         if (hud != null) {
             UiPainter hudPainter = painter(canvas, text, theme, viewport, strings, host);
-            HudOverlayRenderer.draw(hudPainter, hud);
-            if (registry != null) {
-                paintModHud(hudPainter, registry, host, hud, debug, viewport, theme, strings);
+            hudPainter.setTextOcclusions(host.overlayTextOcclusions(hudPainter));
+            try {
+                HudOverlayRenderer.draw(hudPainter, hud);
+                if (registry != null) {
+                    paintModHud(hudPainter, registry, host, hud, debug, viewport, theme, strings);
+                }
+            } finally {
+                hudPainter.clearTextOcclusion();
             }
         }
         host.draw(canvas, text);

@@ -5,6 +5,7 @@ import dev.modvoxel.client.text.TextStyle;
 import dev.modvoxel.client.ui.internal.paint.UiPainterShapes;
 import dev.modvoxel.client.ui.internal.paint.UiPolygonClipper;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -264,15 +265,41 @@ public final class UiPainter {
                 physicalY(currentClip.y1()));
     }
 
-    /** 从后续文本绘制中排除 {@code rect} 内的文本四边形；{@code null} 清除它。 */
+    /** 从后续文本绘制中排除 {@code rect} 内的文本四边形；{@code null} 清除全部遮挡。 */
     public void setTextOcclusion(UiRect rect) {
-        if (rect == null || rect.isEmpty()) {
-            canvas.clearTextOcclusion();
+        canvas.clearTextOcclusion();
+        addTextOcclusion(rect);
+    }
+
+    /** 用一组虚拟单位矩形替换当前全部文本遮挡区域。 */
+    public void setTextOcclusions(List<UiRect> rects) {
+        canvas.clearTextOcclusion();
+        if (rects == null) {
             return;
         }
-        canvas.setTextOcclusion(
+        for (int index = 0; index < rects.size(); index++) {
+            addTextOcclusion(rects.get(index));
+        }
+    }
+
+    /** 追加一个虚拟单位文本遮挡区域；空矩形被忽略。 */
+    public void addTextOcclusion(UiRect rect) {
+        if (rect == null || rect.isEmpty()) {
+            return;
+        }
+        canvas.addTextOcclusion(
                 physicalX(rect.x()), physicalY(rect.y()),
                 physicalX(rect.x1()), physicalY(rect.y1()));
+    }
+
+    /** 移除最近追加的文本遮挡区域。 */
+    public void removeLastTextOcclusion() {
+        canvas.removeLastTextOcclusion();
+    }
+
+    /** 清除全部文本遮挡区域。 */
+    public void clearTextOcclusion() {
+        canvas.clearTextOcclusion();
     }
 
     // ------------------------------------------------------------------ 实体基元
