@@ -51,7 +51,7 @@ UI 的主题、默认值、布局、语言、字体、字形与图标颜色全�
 
 `UiJson` 是主题、默认值、布局与字形共用的严格 RFC 8259 解析器：拒绝重复对象键、尾随内容、非法转义、未转义控制字符、非标准数字（前导加号、前导零、缺失整数位、NaN/Infinity）与非法字面量；解析错误携带资源标识与 `$` 字段路径。图标、视觉与液体配置通过 `StrictJson` 执行同样的严格校验，缺失资源、非法 UTF-8 与字段/值域错误在加载时快速失败，错误携带资源位置与字段路径；解析结果缓存为不可变快照，绘制与布局算法保留在代码中。
 
-核心 UI 资源当前共 **23 个文件**（6 个 TSV、15 个 JSON、2 个 TXT），均位于 `modules/client-core/src/main/resources/modvoxel/ui/`；Android APK 最终资源包含 134 个条目（587,499 B），其中 73 个模组数据 TSV 与 23 个 UI 资源，22 个模组描述符汇总的 `assets/modvoxel/bundled-mods.json` 为 10,672 B。完整资源统计以 [`resources.md`](resources.md) 与最终验证记录为准。
+核心 UI 资源当前共 **23 个文件**（6 个 TSV、15 个 JSON、2 个 TXT），均位于 `modules/client-core/src/main/resources/modvoxel/ui/`；Android APK 最终资源包含 135 个条目（588,747 B），其中 74 个模组数据 TSV 与 23 个 UI 资源，22 个模组描述符汇总的 `assets/modvoxel/bundled-mods.json` 为 10,672 B。完整资源统计以 [`resources.md`](resources.md) 与最终验证记录为准。
 
 ## 视口、DPI 与响应式布局（`UiViewport`）
 
@@ -117,13 +117,13 @@ UI 的主题、默认值、布局、语言、字体、字形与图标颜色全�
 - **物品栏**（`InventoryScreenView`，基于现有 `InventoryScreen` 模型）：选项卡包括物品栏（27 个存储槽 + 9 个快捷栏，滚动区域外有固定的搜索/排序/过滤工具栏）、合成（3x3 网格、输出、配方提示、真实合成预览/合成，以及带搜索、分类过滤、当前可合成过滤、分页和单击填充/双击全部合成的配方书；缺少材料的配方行会禁用并显示明确的本地化原因）、装备（头盔/胸甲/护腿/靴子/副手，带真实已装备图标的人偶预览）。配方书通过 `RegistryAccess` 枚举真实配方注册表，使用本地化物品名称，并基于真实物品元数据对条目分类；按配方名称搜索也会匹配材料名称。左/右键单击、拆分、Shift/双击快速移动以及关闭时归还光标物品都会路由到 `InventoryScreen`；tooltip 显示本地化名称、数量、耐久度、可放置方块以及配方/背景描述，绝不显示原始 `namespace:path` 标识符。拖放（移动堆叠、右键拖拽分发）、右键拆分/放置一个、Shift/双击快速移动、槽位搜索和排序/过滤下拉均通过 `UiSlotDrag`/`InventoryScreen` 接入，缓存后的语义图标来自 `UiItemIcons`/`UiIconRegistry`（图集支持的方块剪影和物品家族精灵，按图集与命名空间物品 id 缓存；模组注册仍可覆盖）。在常规宽度下，合成页采用两栏布局：左栏放置合成卡片以及 27 个存储槽和 9 个快捷栏槽位，右栏为配方书；配方书在常规高度下每页显示六行，在紧凑/浅高度布局下每页显示四行。装备页使用紧凑的顶部行（较小的角色预览、五个装备槽磁贴和一个两列统计卡片），下方是居中的存储/快捷栏槽位。在 960x540、1280x720 和 1568x1056 下，两个选项卡均可无需滚动完整显示（槽位目标 >=44 单位）；窄/高布局（例如 589x1237）会堆叠面板并仅在确实必要时滚动，极短的 640x360 布局会滚动，同时保持所有内容可到达。配方书翻页保留当前滚动位置，分页栏保持在滚动视口内可见；到达首页或末页时，禁用的翻页按钮会把焦点移交给另一页按钮。
 - **图标系统与图鉴**（`UiItemIcons` + `IconArt` + `IconGalleryScreen`）：图标生成被拆分为薄分发器 `IconBlockArt`/`IconItemArt` 后面的 `ui.icon.block`（样式、分类器、调色板、材质/物体纹理、结构形状、植物、物体）和 `ui.icon.item`（分类器、工具/盔甲、材料、食物/消耗品、物体、珍宝）。每个已注册方块和物品都有基于真实程序化图集与物品元数据生成的确定性 16x16 语义图标。方块使用等距立方体及家族剪影（台阶、楼梯、墙、栅栏、门、活板门、板条、火把、灯笼、蜡烛、告示牌、旗帜、床、地毯、按钮、压力板、铁轨、植物、作物、珊瑚、箱子、潜影盒、铁砧、炼药锅、营火、钟、漏斗、酿造台、潮涌核心、锁链、格栅、灯泡、杆、簇、玻璃、盆栽、雕像和铜氧化阶段）。物品使用专用绘制器处理工具/武器、盔甲与坐骑盔甲、锭/粒/矿石/宝石/粉尘、食物、鱼、桶、瓶、种子、染料、唱片、蛋和刷怪蛋（确定性颜色/斑点变化）、弓和弩、箭、盾牌、纸/书/地图、船/筏、矿车、旗帜与图案、锻造模板、陶片、收纳袋、坐垫、挽具、角、烟花、不死图腾、鞘翅和钥匙，并为模组新增内容提供图集感知回退。图标按图集和命名空间物品 id 缓存；内容 id 通过跨拆分包命名空间的真实物品/方块注册表解析（绝不硬编码到单一命名空间）。`--screen icons` 打开分页图鉴（每页 56 个图标，可用左右方向键或翻页键），覆盖完整注册表并使用本地化标签；精选图鉴种子使用 `ContentIds.locateItem`，因此拆分模组内容绝不会被遗漏。
 - **本地化覆盖**：`UiNames` 会去除命名空间并本地化每个内置内容 id（物品、方块、实体/刷怪蛋、生物群系、效果、附魔、粒子、菜单和声音事件），支持英语与简体中文；中文词汇表结合 `modvoxel:ui/names/zh_whole.tsv` 中的全名覆盖与 `modvoxel:ui/names/zh_tokens.tsv` 令牌表，并确保未知的未来令牌不残留 ASCII。`modvoxel:ui/strings/en_us.tsv` 和 `modvoxel:ui/strings/zh_cn.tsv` 保存框架字符串。测试验证内置物品和方块具有自然的 `zh_cn` 名称，不含原始 id 或英文残留。
-- **容器**（`ContainerScreen` + `ContainerModel`）：真实箱子（27 槽）、熔炉（3 个输入/燃料/输出槽，带来自 `FurnaceBlockEntity` 和配方烹饪刻的实时燃烧/烹饪进度）以及通用方块实体物品栏，支持 Shift 移动、拆分、光标归还和输出放置限制。没有物品栏的方块实体显示只读不可用外壳，附带原因和关闭操作。在捕获游戏输入时右键箱子/熔炉/通用方块实体可打开其界面。`--screen container` / `--screen furnace` 会在世界中放置真实方块及带有真实物品的实体，用于确定性截图。
-- **聊天**（`ChatScreen` + `ChatModel`）：滚动历史（系统/玩家/错误色调、固定到底部）、Unicode 文本框（仅在框架文本字段获得焦点时路由 IME 预编辑/提交）、发送、Enter 提交、Tab 补全、输入以 `/` 开头时显示带描述的命令建议标签、Up/Down 召回已发送历史，以及命令桥接。客户端不内置任何命令；平台可通过 `ChatModel.registerCommand` 注册名称/描述。`/help` 列出已注册命令（含描述），或报告“未注册命令”；其他斜杠命令报告未知（引擎尚无可执行命令的 API）。普通消息为本地聊天历史（无网络）。
+- **容器与工作站菜单**（`ContainerScreen` + `ContainerModel`）：模型支持由真实 `WorkstationMenu`/`MenuSession` 驱动的菜单，包括箱子/通用容器（27/动态槽位）、熔炉族（3 个输入/燃料/输出槽与实时燃烧/烹饪进度）、工作台 3×3 网格与虚拟结果、切石机结果选择、砂轮、铁砧、锻造台、织布机、制图台、制箭台、讲台、附魔台与 5 槽酿造台；支持左/右点击、Shift 批量合成/快速移动、拖拽分配、光标渲染、临时输入与光标回写及槽位角色/输出限制。附魔台暴露 `enchantingOffers()`、`selectedEnchantOffer()` 与 `selectEnchantOffer(index)`（与客户端 `ContainerEnchant` 同步），酿造台显示实时酿造进度；无法打开的工作站/目标显示只读不可用外壳并附带原因。在捕获游戏输入时右键工作站或容器方块打开对应界面；Android 使用同一模型/屏幕。`--screen container` / `--screen furnace` 仍放置真实方块及物品用于确定性截图。
+- **聊天**（`ChatScreen` + `ChatModel`）：滚动历史（系统/玩家/错误色调、固定到底部）、Unicode 文本框（仅在框架文本字段获得焦点时路由 IME 预编辑/提交）、发送、Enter 提交、Tab 补全、输入以 `/` 开头时显示带描述的命令建议标签、Up/Down 召回已发送历史，以及命令桥接。共享框架不内置命令；平台可通过 `ChatModel.registerCommand` 注册名称/描述。`/help` 列出已注册命令（含描述）并支持 `/help <command>`；未知命令报告明确错误。桌面/Android 本地会话通过 `LocalCommandService` 接入 `ChatModel.CommandBridge`，执行本地世界/玩家/进度/保存命令并统一处理建议、历史与错误反馈；具体命令集合见 [`gameplay.md`](gameplay.md) 第 16 节。
 - **死亡**（`DeathScreen`）：红色调遮罩、标题、可选原因详情、游戏时长以及“重生”/“返回标题”。`PlayerBody` 已提供生命/氧气与自动重生；桌面不会自动推入死亡界面，平台/测试可推入该界面（`--screen death` 用于展示）。
 - **加载**（`LoadingScreen`）：标题、副标题、旋转指示器、带就绪/总数计数的确定进度条、真实阶段标签（准备/生成/完成）以及轮换提示。桌面端的供应器读取真实 `ChunkRenderer` 进度计数，并在显示期间每帧重建可见的 LoadingScreen。由于运行时加载/切换目前在渲染线程上同步执行，该界面目前用于展示和 `--screen loading`；异步世界加载管线可直接驱动它。
 - **断开连接**（`DisconnectScreen`）：原因文本、可选重试操作和返回标题。桌面本地会话不自动触发致命网络断开界面；平台可在需要时推入该界面。
 - **告示牌编辑器**：`SignEditorRenderer` 与 `SignEditor` 模型支持 IME/拼音输入；桌面端使用 GLFW 预编辑/插入符管线和 `SignEditorInput` 驱动它们。
-- **HUD 增补**（`HudOverlayRenderer` + `HudState`）：选中槽位脉冲轮廓、每槽耐久度条、副手槽（提供时）、生命/饥饿/氧气/盔甲分段条和 XP 条/等级（提供时）、Boss 条、动作栏、上下文准星标记（攻击/交互）以及无状态 HUD 面板;Toast 由常驻 `UiHost` 在界面栈之上绘制。基础天空/快捷栏/准星仍位于 `SceneRenderer` 内的 `HudBuilder`；叠加层增补镜像其物理快捷栏几何，并通过视口缩放进行转换。桌面生产会话当前提供真实快捷栏/耐久度数据，Android 提供真实生命、氧气与副手数据；未由平台提供的状态条保持隐藏。`--screen hud` 演示会提供仅用于演示的状态条/副手/Boss/动作栏/攻击准星，用于截图展示。最小 HUD 模式（`HudState.minimal`）会抑制叠加式 HUD 元素（包括可选的模组元素），同时保留由 `SceneRenderer` 绘制的基础快捷栏/准星。
+- **HUD 增补**（`HudOverlayRenderer` + `HudState`）：选中槽位脉冲轮廓、每槽耐久度条、副手槽（提供时）、生命/饥饿/氧气/盔甲分段条和 XP 条/等级（提供时）、Boss 条、动作栏、上下文准星标记（攻击/交互）以及无状态 HUD 面板;Toast 由常驻 `UiHost` 在界面栈之上绘制。基础天空/快捷栏/准星仍位于 `SceneRenderer` 内的 `HudBuilder`；叠加层增补镜像其物理快捷栏几何，并通过视口缩放进行转换。桌面生产会话当前提供真实快捷栏/耐久度数据，Android 提供真实生命、饥饿、氧气、护甲、副手与经验数据；未由平台提供的状态条保持隐藏。进度解锁在桌面显示聊天提示与 Toast（奖励入库存后同步模型），Android 记录日志并发放奖励。`--screen hud` 演示会提供仅用于演示的状态条/副手/Boss/动作栏/攻击准星，用于截图展示。最小 HUD 模式（`HudState.minimal`）会抑制叠加式 HUD 元素（包括可选的模组元素），同时保留由 `SceneRenderer` 绘制的基础快捷栏/准星。
 - **Toast 与瞬态覆盖层**:`UiHost.toast(message, status[, durationMs][, icon])` 将消息加入 `UiHostOverlays` 的有界队列(最多保留 4 条,超限淘汰最旧条目),默认时长取自当前主题 `motion().toastMs()`;`UiHost.clearToasts()` 可由平台/测试重置。`UiOverlayPainter.drawToasts` 在 `TOAST` 层绘制于界面栈与模态之上:右上角安全区内堆叠,支持自动换行、状态色条、可选 28 单位图标、弹出/退出缓动与滑入位移;减少动态效果时跳过过渡并保持静态不透明显示；提示框/Toast 背景使用不透明主题底色，其布局区域同步加入文本遮挡集合。桌面 `UiSession` 在切换快捷栏物品时显示带真实物品图标的 INFO Toast,拾取物品时显示 SUCCESS Toast;`ToastAccumulator` 在 900 ms 内合并相同拾取消息,避免快速拾取刷屏。工具提示仍遵循悬停延迟并在按下/视口变化时隐藏;`UiFrameworkTest` 与 `UiExtrasTest` 覆盖 Toast 计时、队列限量、图标/状态绘制、减少动态效果和本地化键。
 - **调试叠加层**（`DebugOverlayView` + `DebugHistory`）：分区包括性能（FPS、帧时间、帧数、内存条、FPS/帧时间/粒子历史图表）、世界（位置、区块、生物群系、目标、实体、区块/可见/三角形、粒子、时间、种子）和渲染器（后端、渲染器字符串）。常规高度下使用完整布局，短视口或最小 HUD 下使用紧凑摘要，并提供单块最小摘要。
 
@@ -205,14 +205,14 @@ UiTheme midnight = ui.registerTheme("samplemod:midnight", UiTheme.DARK.withId("s
 ./gradlew :client-core:test :desktop:test
 ./gradlew :desktop:runClient --args="--mods .work/desktop-run/mods --backend opengl \
   --width 960 --height 540 --frames 24 --seed 42 --demo \
-  --screen title --screenshot .work/ui-overhaul/title-960.png"
+  --screen title --screenshot .work/mechanics-final-verify/title-960.png"
 ```
 使用 `--frames 24`（或更多）以获得稳定后的截图：界面进入/退出过渡最长需要 `motion().normalMs`（200 ms），因此 6 帧截图会捕捉到淡入淡出中途的半透明状态。
 对于实时调整大小/DPI 冒烟测试，请运行：
 
 ```bash
 ./gradlew :desktop:runClient --args="--mods .work/desktop-run/mods --backend opengl \
-  --resize-test --screen title --screenshot .work/ui-overhaul/title-resize.png"
+  --resize-test --screen title --screenshot .work/mechanics-final-verify/title-resize.png"
 ```
 
 每个阶段打印一行 `RESIZE stage=...`（包含 `requested`、实际 `framebuffer`、虚拟画布尺寸、缩放和操作系统内容缩放），写入 `title-resize-{1..5}m{height}.png`，并以 `RESIZE-TEST OK stages=5 screenshots=5` 结束。
@@ -227,7 +227,7 @@ UiTheme midnight = ui.registerTheme("samplemod:midnight", UiTheme.DARK.withId("s
 - `UiVirtualListTest` — 虚拟化列表控件的仅绘制视口内行、滚动绑定、指针/右键选择以及键盘导航/显露。
 - `UiFrameworkTest` — 视口缩放/DPI/吸附/安全区域/断点、弹性增长/收缩、主题对比度与运行时切换、黄金布局几何、焦点遍历、控件（按钮/复选框/滑块/下拉/单选/文本字段）、模态栈/焦点陷阱/调暗并替换下层（无幽灵卡片或文本渗漏）、滚动限制/滚轮/拖拽、动画时钟与减少动态效果绕过、toast 计时、tooltip/禁用原因/无障碍树、IME 文本路由与插入符矩形、声音钩子和手柄 `UiAction` 路由。
 - `UiExtrasTest` — JSON 主题深度合并/校验/热重载、复数化、按键绑定冲突检测、设置搜索/重置/按键冲突拒绝、聊天历史与命令描述、世界重命名/复制提示流程、调试粒子历史、断开连接重试、死亡原因，以及新设置/配方/toast 键和显示名称的英/中本地化。
-- `UiScreensTest` — 标题（包括禁用的多玩家原因、紧凑和中文高对比度布局）、世界选择/创建/加载/删除/空状态/当前世界保护、暂停操作与退出确认（包括以编程方式打开/取消确认）、全部七个设置选项卡 + 窗口模式和分辨率选项/能力行为 + 主题/高对比度/减少动态效果/语言/按键绑定捕获及设置钳制，以及标题/设置/世界选择/暂停确认在 589x1237、640x360、960x540、1280x720、1568x1056、1920x1080 和 2400x1080 宽高比下的表现、聊天发送/帮助/命令建议/Tab 补全/关闭、容器模型转移/拆分/Shift/熔炉限制、箱子/熔炉/不支持容器的界面、死亡/加载/断开连接、物品栏选项卡/槽位/分辨率。
+- `UiScreensTest` — 标题（包括禁用的多玩家原因、紧凑和中文高对比度布局）、世界选择/创建/加载/删除/空状态/当前世界保护、暂停操作与退出确认（包括以编程方式打开/取消确认）、全部七个设置选项卡 + 窗口模式和分辨率选项/能力行为 + 主题/高对比度/减少动态效果/语言/按键绑定捕获及设置钳制，以及标题/设置/世界选择/暂停确认在 589x1237、640x360、960x540、1280x720、1568x1056、1920x1080 和 2400x1080 宽高比下的表现、聊天发送/帮助/命令执行/命令建议/Tab 补全/关闭、容器模型转移/拆分/Shift/熔炉限制、箱子/熔炉/不支持容器的界面、死亡/加载/断开连接、物品栏选项卡/槽位/分辨率。
 - `UiRegistryModExtensionTest` — 命名空间校验、保留命名空间、重复项、工厂不匹配处理、确定性排序、示例模组界面/控件/按键绑定/HUD/主题、带安全区域边距的 HUD 锚点解析和最小模式过滤、`WidgetFactory` 复用。
 - `UiOverlayComponentsTest` — `DebugHistory` 环形缓冲区、1x/2x 和最小模式下的 HUD 状态条/Boss/动作栏/副手/耐久度/准星、调试完整/紧凑/最小渲染，以及合成器顺序与调整大小重新同步。
 - `UiItemIconsTest` — 确定性非空白图标覆盖、缓存、模组覆盖以及工具、盔甲、食物、桶、瓶、船、矿车、花、作物、珊瑚、铜阶段、玻璃、墙、盆栽和对等物品种类的家族/方块区分；以及 `IconGalleryScreen` 在桌面和手机宽高比下的分页/无障碍。
@@ -236,11 +236,12 @@ UiTheme midnight = ui.registerTheme("samplemod:midnight", UiTheme.DARK.withId("s
 - `UiOverlayOcclusionTest` — 提示框/Toast 同时可见时底层文本按多个面板区域剔除且前景文本保留、HUD 经 `UiOverlayComposer` 绘制路径同样被遮挡、提示框与 Toast 背景不透明、长文本换行裁切并保持在视口边界内。
 - `UiRoundedRenderingTest` — 圆角填充与描边保持在主题与缩放下的边界内、活动裁剪矩形裁剪，以及选中列表行角部单次混合。
 - `InventoryModelTest`、`InventoryScreenViewTest`、`InventoryLocalizationTest` 和 `UiOverlayTest` — 物品栏模型、框架与 `UiOverlayComposer` 叠加层测试，覆盖物品栏模型/合成语义以及暂停/调试覆盖。`InventoryTestSupport` 持有共享的基础模组测试夹具和宿主辅助方法。模型测试覆盖槽位布局/点击/合成/装备语义；视图测试覆盖渲染、拖拽/右键拖拽分发、搜索/排序/过滤、配方书搜索/分类过滤、多页分页和点击填充、翻页保留滚动位置、分页栏可见与边界焦点回退，以及 589x1237/640x360/1920x1080 渲染；本地化测试验证每个基础物品和方块都具有本地化 zh_cn 名称，无 ASCII 残留或原始标识符。
+- `WorkstationContainerUiTest`（2 项）— 真实工作台菜单的 3×3 合成、Shift 批量合成、光标/槽位点击与无障碍槽位 ID，以及切石机结果选项按钮和可用性。
 - `UiInputMappingTest`（`desktop`，1 项）— GLFW↔UI 按键映射和默认按键绑定往返；`ClientOptionsTest`（3 项）覆盖所有 `--screen` 取值、`--theme/--ui-scale auto/--language`、`--resize-test` 和 `--no-config`；`ClientSettingsStoreTest`（1 项）覆盖持久化往返和损坏/缺失文件回退。
 
-最终验证证据位于 `.work/liquid-final-verify/`：`client-core` 163 项、`desktop` 22 项测试通过；`:desktop:runClient` 以 `--backend opengl --width 960 --height 540 --frames 5 --seed 42 --screen settings` 在最终 22 模组构建上渲染 5 帧设置界面并通过（`Loaded 22 mod(s)`、`screen=SETTINGS`、`Rendered 5 frames`，截图 `opengl-settings.png`）；OpenGL 与 Vulkan 各完成 3 帧冒烟（22 模组、640x360、seed 42）；水视图 30 帧通过（`Rendered 30 frames in 916 ms; chunks=169 meshes=118 visibleChunks=51 visibleTriangles=60334 uploads=99 particles=116`，截图 `water-view-30.png`）。专项截图位于 `.work/water-flow/{opengl-flowing,vulkan-flowing}.png`、`.work/water-fix/fix-opengl-underwater-{960x540,1310x1058,1600x900}.png`、`.work/water-fix/fix-vulkan-underwater-1310x1058.png` 与 `.work/ui-tooltip-fix/recipe-tooltip-hover.png`。完整结果见 [`testing.md`](testing.md) 与 [`android.md`](android.md)；GLES 运行期当前环境缺 EGL 库，GLES 着色器语法由 `glslangValidator` 校验。
+最终验证证据位于 `.work/mechanics-final-verify/`：`client-core` 172 项、`desktop` 22 项测试通过；`:desktop:runClient` 以 `--backend opengl --width 960 --height 540 --frames 5 --seed 42 --screen settings` 在最终 22 模组构建上渲染 5 帧设置界面并通过（`Loaded 22 mod(s)`、`screen=SETTINGS`、`Rendered 5 frames`，截图 `opengl-settings.png`）；OpenGL 与 Vulkan 各完成 3 帧冒烟（22 模组、640x360、seed 42）；水视图 30 帧通过（`Rendered 30 frames in 662 ms; chunks=169 meshes=205 visibleChunks=88 visibleTriangles=177772 uploads=159 particles=113`，截图 `water-view-30.png`）。完整结果见 [`testing.md`](testing.md) 与 [`android.md`](android.md)；GLES 运行期当前环境缺 EGL 库，GLES 着色器语法由 `glslangValidator` 校验。
 
-桌面冒烟测试存储在 `.work/ui-overhaul/` 下，覆盖 960x540、1280x720 以及（选定界面）1920x1080，并涵盖 OpenGL、Vulkan 和 GLES/ANGLE 暂存环境：
+以下为可重新生成的界面画廊截图清单，覆盖 960x540、1280x720 以及（选定界面）1920x1080，并涵盖 OpenGL、Vulkan 与 GLES/ANGLE：
 
 - `{title,worlds,pause,settings-video,settings-controls,settings-audio,settings-language,
   settings-accessibility,settings-mods,settings-about,inventory,chat,death,loading,container,
@@ -257,12 +258,12 @@ GLES 运行需要从 ANGLE 发行版暂存（临时复制到项目工作目录�
 
 ## 限制
 
-- 基础 HUD 天空/快捷栏/准星来自 `SceneRenderer` 中的 `HudBuilder`；叠加层无法在 `HUD CrosshairStyle.HIDDEN` 时移除基础准星，也无法在最小 HUD 模式下隐藏基础快捷栏；它只添加选中脉冲、耐久度以及可选的生存/Boss/动作栏/副手元素。
-- 共享 UI 不接入网络会话，也不提供完整的饥饿/装备生存仪表；粒子密度控制、平滑光照开关、字幕来源与运行时模组启用/禁用仍为带明确原因的只读/禁用设置。音频音量/静音控件实时生效（参见 [`docs/audio.md`](audio.md)）。
+- 基础 HUD 天空/快捷栏/准星来自 `SceneRenderer` 中的 `HudBuilder`；叠加层无法在 `HUD CrosshairStyle.HIDDEN` 时移除基础准星，也无法在最小 HUD 模式下隐藏基础快捷栏；它只添加选中脉冲、耐久度以及可选的生存/Boss/动作栏/副手/经验元素。
+- 桌面本地会话的 HUD 仍以快捷栏/耐久度为主（完整生存条仅在演示/Android 显示），共享 UI 不接入网络会话；粒子密度控制、平滑光照开关、字幕来源与运行时模组启用/禁用仍为带明确原因的只读/禁用设置。音频音量/静音控件实时生效（参见 [`docs/audio.md`](audio.md)）。
 - 窗口化实时调整大小/DPI 和分辨率更改由自动调整大小冒烟测试覆盖；无边框/独占全屏切换需要交互式桌面会话，不属于无头截图套件的一部分（设置选项/禁用原因路径已通过无头测试，自动化仅演练窗口化路径）。
 - 世界加载/切换在渲染线程上同步执行；加载界面真实且可刷新，但尚未由异步加载管线驱动。
-- 聊天命令仅提供建议/补全；不存在引擎命令执行注册表。
+- 聊天命令通过共享 `ChatModel` 命令桥与 `LocalCommandService` 执行本地世界/玩家/进度命令，并接入建议、历史与反馈；具体命令集合见 [`gameplay.md`](gameplay.md) 第 16 节。
 - 容器和物品栏槽位共享相同的单击/右键/拆分/Shift/双击快速移动以及拖拽/右键拖拽分发语义。
-- Android 驱动相同的常驻 `UiHost`/`UiOverlayComposer` 和 `UiRegistry`；其余差异记录在 `docs/android.md` 中（共享告示牌编辑器路径缺少完整的软键盘端到端验证、SettingsScreen 未在模拟器上完整演练、省略饥饿/盔甲、调试已签名、仅 GLES）。
+- Android 驱动相同的常驻 `UiHost`/`UiOverlayComposer` 和 `UiRegistry`；其余差异记录在 `docs/android.md` 中（共享告示牌编辑器路径缺少完整的软键盘端到端验证、SettingsScreen 未在模拟器上完整演练、仅 GLES）。
 - 自动 UI 缩放旨在提供可读的虚拟画布，同时尊重操作系统内容缩放（例如 1920x1080 显示器在 175% 缩放下会产生约 1097x617 的虚拟画布；1280x720 在 175% 下会产生约 731x411 的紧凑画布）。当希望使用特定虚拟尺寸时，仍可使用固定 `--ui-scale`/UI 缩放预设。
 - 在模态对话框下，下层界面栈被有意不绘制（模态遮罩使用调暗的实时场景/HUD）；这避免了分离管线中的文本渗漏和空白幽灵面板，代价是不显示被覆盖菜单的冻结快照。

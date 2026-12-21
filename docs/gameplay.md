@@ -1,6 +1,6 @@
 # 玩法系统、世界生成与内容
 
-本文档介绍 `api`、`engine` 以及随附 `mods:*` 内容模块中的玩法运行时、它们的公共契约、当前 MVXW v1 世界存档格式和随附的原创内容。引擎保持内容无关：每个方块、物品、状态效果、实体类型、生物群系、配方和数据记录都由模组通过公共 API 注册。
+本文档介绍 `api`、`engine` 以及随附 `mods:*` 内容模块中的玩法运行时、它们的公共契约、当前 MVXW v3 世界存档格式（物品堆栈以规范化数据组件负载序列化）、MVXG v1 世界组清单和随附的原创内容。引擎保持内容无关：每个方块、物品、状态效果、实体类型、生物群系、配方和数据记录都由模组通过公共 API 注册。
 
 ## 1. 战斗与伤害
 
@@ -29,6 +29,19 @@
   以及监听器添加的死亡掉落物。
 - 实体暴露 `health`、`maxHealth`、`setHealth`、`isAlive`、`isDead`、
   `invulnerabilityTicks`、`setInvulnerabilityTicks`、`applyKnockback` 和带命名空间的视觉标志。
+
+### 坠落伤害
+
+- `dev.modvoxel.engine.survival.FallDamage` 定义安全坠落阈值 `SAFE_FALL_DISTANCE = 3.0`：
+  `damageFor(fallDistance)` 要求有限非负距离，超过 3 格的部分按 `ceil(distance - 3)` 计算伤害点数；
+  3 格以内返回 0。
+- `FallDamage.apply(world, entity, fallDistance)` 通过 `Combat.damage` 施加 `DamageKind.FALL` 且
+  `bypassingArmor()` 的伤害：遵守 10 tick 无敌窗口与可取消的 `EntityDamageEvent`，跳过护甲，目标已死亡或
+  伤害为 0 时忽略。
+- `FallDamage.Tracker` 跟踪脚部 Y、是否离地与保护状态：离地时取最高脚部高度与当前高度之差累计最大下落距离，
+  落地返回 `max(fallDistance, highestY - y)`；飞行/创造模式/缓降、液体、可攀爬、脚手架与细雪下沉
+  （`isSinking`）等保护状态会重置累计值。`PlayerBody` 与网络服务端玩家移动均使用该跟踪器和阈值；
+  服务端权威流程详见 [`network.md`](network.md)。
 
 ## 2. 状态效果
 
@@ -70,7 +83,33 @@
 - `dev.modvoxel.engine.ai` 中的 AI：`Goal`、`GoalScheduler`、`AiContext`、`TargetGoal`、
   `MeleeAttackGoal`、`RangedAttackGoal`、`AiMovement`。目标先按优先级降序、再按注册顺序运行；更高优先级会打断；新激活的目标会立即 tick。
 - 持久化的实体字段：id、类型、位置、速度、yaw、pitch、是否着地、生命值、效果、
-  视觉标志、当前存档中的装备、生存字段和物品实体载荷。目标/选中状态仅存在于运行时。
+  视觉标志、当前存档中的装备、生存字段、物品实体载荷、目标实体 id 以及排序后的类型化数据标签；
+  `Entity` 提供 `putData`/`data`/`dataSnapshot` 以及有界基本类型读写辅助方法。
+
+### 自然生成与基础生物运行时
+
+- `dev.modvoxel.engine.spawn.SpawnRule` 是不可变刷怪规则，按实体类型配置 `SpawnGroup`
+  权重、群体数量区间、高度区间、光照 `0..15`、生成介质（`LAND`/`WATER`/`AIR`）、维度、
+  具体群系或群系标签/路径、温度区间以及可选位置谓词；规则内容全部由模组提供。
+- `NaturalSpawner` 订阅 `ChunkLoadedEvent` 与 `WorldTickEvent`，由已加载区块驱动初始与周期尝试；
+  随机数以世界种子、区块坐标、刻与尝试序号确定性派生，绝不生成新区块，并按 `SpawnGroup`
+  容量上限快速停止。默认上限为 MONSTER 50、CREATURE 20、AMBIENT 15、WATER_CREATURE 12、
+  WATER_AMBIENT 8；可配置间隔、每区块尝试数、初始尝试数、初始延迟与生成概率。
+- `dev.modvoxel.engine.spawn.AnimalBreeding` 使用实体数据键 `baby`、`growth_ticks` 与
+  `breed_cooldown`：同类型、存活、成年、冷却结束且距离不超过 4 格的双亲在两者中点生成
+  半生命值幼体，默认生长 24,000 tick、繁殖冷却 600 tick；`tick` 推进幼体成长并同步视觉标志。
+- `mods:base` 的 `BaseMobRuntime` 为 15 个基础物种配置运行时：敌对 `zombie`/`spider`
+  使用目标与近战、`skeleton` 使用目标与远程箭矢并在弹药耗尽后近战、`creeper` 使用引信与
+  范围爆炸；被动 `cow`/`pig`/`sheep`/`chicken`/`rabbit` 使用漫游与受击逃跑；
+  `bat` 使用飞行漫游；`cod`/`salmon`/`tropical_fish`/`pufferfish`/`squid` 使用水生漫游、
+  逃跑与不溺水规则。羊与兔子使用确定性变体数据；鸡与水生/飞行生物设置不摔落标志。
+- `BaseMobRuntime` 在 `EntitySpawnEvent`/`EntityLoadedEvent` 重新挂接 AI 目标，在受伤时设置
+  120 tick 逃跑窗口，在 `EntityDeathEvent` 按确定性掉落表生成物品实体（经由
+  `EntityDropSpawner` 注册表与 `ItemDrops`）；物品实体按 `ItemDrops` 规则合并与拾取。
+  仅已实现物种的刷怪蛋注册 `spawnEntity` 目标，右键使用生成对应生物并消耗一个刷怪蛋。
+- 生物数据（类型、位置、健康、目标 id、变体、弹药、幼体/生长、引信/逃跑数据等）随 MVXW v3
+  实体数据映射持久化；网络服务端通过 `EntitySpawn`/`EntityUpdate`/`EntityRemove` 在 128 格可见范围内
+  同步生物及死亡移除，详见 [`network.md`](network.md)。
 
 ## 5. 装备、消耗品与物品实体
 
@@ -95,6 +134,21 @@
   `IllegalStateException`。每次 `ConsumableUse.tick(container, slot)` 推进一个 tick 并
   返回 `IN_PROGRESS`、`CONSUMED`、`CANCELLED`（槽位变化/实体死亡）或 `FULL`（完成前已变满）。
   完成时消耗一个物品，增加营养值（上限 20）并增加饱和度（上限为新的食物值）。食用不会改变消耗度。
+- **服务端权威与客户端预测。** 网络服务端使用不绑定实体的 `Consumables.begin(stack)` 与
+  `tick(container, slot, alive, foodLevel)` 接受 `UseItemRequest`、按服务器 tick 推进、发送
+  `UseItemResult`（`STARTED`/`CONSUMED`/`CANCELLED`/`FULL`/`REJECTED`），完成时权威消耗物品、
+  更新食物/饱和度并广播 `InventorySnapshot` 与生存状态；死亡、槽位物品变化、释放或切换槽位会取消。
+  共享 `PlayerBody` 提供本地预测使用进度与取消（`startUsingItem`/`stopUsingItem`/`isUsingItem`），
+  桌面 `PlayerController` 用右键按住/释放驱动同一预测与死亡掉落，Android `AndroidPlayer` 使用相同
+  共享输入与状态恢复；网络客户端通过 `ItemUseState` 展示服务端进度和最终结果，本地不决定权威消耗。
+- **死亡、重生与床重生点。** 共享 `PlayerBody.respawnAtSpawn` 在重生时记录死亡位置、用 `RespawnPoints.isSafeFeet`
+  校验已设置的床重生点（无效则清除并回退世界出生点），恢复满生命/食物/空气并重置坠落与流体状态；
+  非创造模式桌面控制器按死亡位置触发 `PlayerDeathDrops.dropInventoryAndEquipment`，服务端按
+  `keepInventory` 决定是否掉落并清空物品栏/装备，随后在有效床重生点或世界出生点重生（详见
+  [`network.md`](network.md)）。`RespawnPoints` 通过方块实体类型路径 `bed` 或共享标签 `modvoxel.base:beds`
+  识别床，`bedRespawnPoint`/`isSafeFeet` 校验已加载区块、0.6×1.8 玩家高度空间无碰撞方块且非液体并计算床顶站立位置；
+  Android `PlayerStateStore` 以版本 2 持久化生存字段与床重生点，网络玩家 sidecar 以 `MVPL` v5 持久化，
+  桌面本地会话在运行时保留 `PlayerBody` 的重生点与生存状态。
 - `ItemEntity extends Entity`：持有一个非空 `ItemStack`、`age` 和 `pickupDelay`；受重力/阻力下落，
   通过 `EntityPhysics` 碰撞，应用地面摩擦，并在
   `age > ItemDrops.DESPAWN_AGE_TICKS`（6000）时消失。`canBePickedUp()` 要求延迟 ≤ 0 且实体存活。
@@ -103,8 +157,55 @@
   实体中，直至各物品堆达到最大堆叠数，然后生成剩余部分。
   `spawnAll`、`spawnBlockDrops` 和 `spawnDeathDrops` 是辅助方法。`pickup(world, picker,
   inventory[, radius])` 对每个物品实体发布可取消的 `ItemPickupEvent`，将尽可能多的物品放入物品栏，移除已完全拾取的实体并保留未拾取的剩余部分。
-- `BlockActions.breakBlockAsItems(world, events, inventory, toolSlot, position, itemEntityType)`
-  行为类似 `breakBlock`，会在方块中心按默认拾取延迟生成掷骰得到的掉落物实体；物品栏用于工具耐久损伤。
+ - `BlockActions.breakBlockAsItems(world, events, inventory, toolSlot, position, itemEntityType)`
+   行为类似 `breakBlock`，会在方块中心按默认拾取延迟生成掷骰得到的掉落物实体；物品栏用于工具耐久损伤。
+
+### ItemStack 数据组件
+
+- `DataComponentType<T>` 由 `ResourceLocation` id、值类型与 `Codec<T>` 组成，负责强类型值到
+  `DataComponentValue` 值树的校验编解码；`DataComponents.register` 以唯一 id 注册扩展组件，
+  持久化与网络解码会拒绝未注册类型。
+- 内置组件为：`DAMAGE`（可损坏物品的正整数损伤）、`CUSTOM_NAME`（≤256 字符）、
+  `ENCHANTMENTS`（附魔 id 到 `1..255` 等级，≤64 项）、`POTION`（药水 id）、`MAP_ID`（地图 id）、
+  `SIGN_TEXT`（≤4 行、每行 ≤384 字符）、`CONTAINER`（≤128 个嵌套槽位，每槽位含物品 id、数量与组件）
+  以及 `CUSTOM_DATA`（模组扩展的结构化值映射）。食物营养/使用时长等行为继续由物品设置读取，
+  组件负责保存药水、自定义名称、附魔、容器、告示牌等可变化物品状态。
+- `DataComponentMap` 是不可变、按组件类型 id 字典序规范化的映射，写入时立即校验值，上限 64 个组件，
+  空映射规范化为单例；`DataComponentPatch` 将设置值与移除类型分开保存，同一类型不能同时设置与移除，
+  应用顺序固定为先移除后设置，合并时后操作覆盖前操作。
+- `DataComponentCodec`（组件负载格式版本 1）将组件按类型 id 字典序编码为二进制值树，支持布尔、整数、
+  长整数、有限浮点/双精度、字符串、字节/整数/长整数数组、列表与字符串键映射；限制为每堆 64 个组件、
+  编码 ≤256 KiB、嵌套深度 8、数组 65,536 项、集合 1,024 项、字符串 32,767 字符。未知类型、重复或乱序条目、
+  截断、尾随字节、非有限数值与超限值均快速失败。
+- `ItemStack` 的相等、哈希、`matches` 与 `canStackWith` 都包含完整组件映射；不同附魔、药水、容器、
+  自定义名称或自定义数据不会合并。`of(item, count, 0)` 与 `withDamage(0)` 将零损伤规范化为无 `DAMAGE`
+  组件；伤害值限制在物品 `maxDamage` 内，堆叠数量限制在 `maxStackSize` 内；拆分/增长/收缩保留组件。
+- MVXW v3 中物品实体、实体装备与方块实体物品栏的物品堆栈统一编码为物品 id、数量、组件负载长度与
+  `DataComponentCodec` 字节；读取校验长度上限、组件规范化和物品/伤害/堆叠约束。玩家 sidecar 版本 5
+  同样以组件负载保存物品栏与装备，格式细节见 [`network.md`](network.md)。
+
+### 经验、经验球与经验修补
+
+- `dev.modvoxel.engine.experience.Experience` 提供确定性累计经验曲线：0–15 级每级 `2L+7`，
+  16–30 级每级 `5L-38`，31 级以上每级 `9L-158`；等级上限 `1,000,000`，所有运算使用受约束的
+  64 位整数并拒绝超界/负数。API 包括 `costForNextLevel`、`totalForLevel`、`levelForTotal`、
+  `progressForTotal`、`nextLevelCostForTotal`、`fractionForTotal`、`add`、`canSpendLevels` 与
+  `spendLevels`（扣除整等级时保留目标等级起点以内的剩余进度，不足则失败且不变更）。
+- `Entity` 在数据键 `experience_total`/`experience_reward` 上暴露 `experienceTotal`、`experienceLevel`、
+  `experienceProgress`、`experienceToNextLevel`、`experienceFraction`、`addExperience`、
+  `spendExperienceLevels`、`experienceReward` 与 `setExperienceReward`，并随实体数据映射持久化。
+- `ExperienceOrbEntity` 是独立实体（路径 `experience_orb`），数据键 `xp_amount`、`xp_age`、
+  `xp_pickup_delay` 保存点数（1..32,767）、年龄（超过 6000 tick 消失）与拾取延迟；受重力/阻力/
+  地面摩擦移动。`ExperienceOrbs.spawn` 先合并 1 格内经验球再创建新球；`attract` 以 6 格磁吸半径
+  将球移向玩家，1.25 格内可拾取；`collect` 移除并返回点数。`ExperienceOrbs.defaultBlockExperience`
+  按矿石路径给出 1..5 点，`smeltingExperience` 为常见熔炼产物给出 1 点。
+- 方块破坏在 `BlockActions.breakBlock` 中先生成方块 `BlockSettings.experience()` 声明或矿石默认经验；
+  生物死亡由 `BaseExperienceRuntime` 读取实体奖励或基础物种奖励生成经验球；熔炉完成烹饪时生成
+  熔炼经验球。`BaseExperienceRuntime` 还为 `experience_orb` 注册 `EntityFactory`。
+- 网络服务端 `ExperienceService` 在每 tick 对 6 格内最近存活玩家磁吸经验球，拾取后先执行经验修补
+  （每 2 点经验修复 1 点耐久，优先遍历物品栏再遍历装备槽），剩余点数写入玩家累计经验并广播
+  `PlayerExperienceUpdate`。`/experience`（别名 `/xp`）支持 `add`/`set`/`query` 与 `points`/`levels` 单位，
+  经验与效果随 `MVPL` v5 sidecar 持久化；格式与同步细节见 [`network.md`](network.md)。
 
 ## 6. 工作站、烹饪与切石配方
 
@@ -138,8 +239,84 @@
   - 熔炉：空手取出输出；燃料物品移入燃料槽；可熔炼输入（或输入为空时的任意物品）移入输入槽。
   - 暴露的辅助方法：`StationInteractions.insertIntoContainer`、`insertIntoSlot`、
     `stonecuttingOptions(recipeManager, input)` 和 `stonecut(recipeManager, input, resultItem)`。
-- 方块实体持久化在类型 id 后写入 kind 字节（0 通用/工厂、1 箱子、2 熔炉）；
-  加载时构造匹配的引擎子类并校验槽位数量。
+ - 方块实体持久化在类型 id 后写入 kind 字节（0 通用/工厂、1 箱子、2 熔炉）；
+   加载时构造匹配的引擎子类并校验槽位数量。
+
+### 服务端权威工作站菜单
+
+- `dev.modvoxel.engine.menu` 提供 `WorkstationType`、`MenuSlotRole`、`WorkstationMenu`、
+  `MenuSession` 与 `MenuOpenException`。`WorkstationType` 按方块路径解析工作站类型：
+  `CHEST`、`FURNACE`/`BLAST_FURNACE`/`SMOKER`、`CRAFTING_TABLE`、`STONECUTTER`、`GRINDSTONE`、
+  `ANVIL`、`SMITHING_TABLE`、`LOOM`、`CARTOGRAPHY_TABLE`、`FLETCHING_TABLE`、`LECTERN`、
+  `ENCHANTING_TABLE`、`BREWING_STAND` 与 `GENERIC_CONTAINER`；动态容器槽位为 1..256，
+  网络会话上限为 128。`MenuSlotRole` 标明输出槽位与虚拟结果槽位、输入约束和关闭回写语义。
+- 持久容器、熔炉系列与酿造台直接包装位置上的方块实体物品栏；工作台、切石机、砂轮、铁砧、锻造台、
+  织布机、制图台、制箭台、讲台与附魔台按每次打开创建临时主槽位库存。`WorkstationMenu.open` 校验
+  方块/方块实体类型与槽位数；不支持的工作站或非容器方块抛出携带原因的 `MenuOpenException`。
+- 结果计算复用共享配方与组件规则：工作台解析 3×3 合成；熔炉族按 `SMELTING`/`BLASTING`/`SMOKING`
+  配置 `FurnaceBlockEntity` 并提供燃烧/烹饪进度；切石机按配方 id 排序暴露可选结果；砂轮修复同类可损坏物品
+  或移除附魔；铁砧调用 `EnchantmentRuntime.anvilMerge` 修复耐久、合并附魔/自定义名称并返回经验等级花费；
+  锻造台支持钻石装备升级下界合金或为护甲写入 `CUSTOM_DATA` 纹饰；织布机追加最多 20 条旗帜图案；制图台
+  锁定地图或提升比例并写入 `MAP_ID`/`CUSTOM_DATA`；制箭台用燧石、木棍与羽毛产出箭；讲台管理书输入；
+  附魔台根据玩家等级、目标物品与青金石生成最多 3 个候选附魔并支持选择结果；酿造台 5 槽（材料 0、
+  药水 1..3、烈焰粉燃料 4）每瓶耗时 400 tick，进度通过 `brew_time`/`brew_total` 数据键持久化。
+- `MenuSession` 统一实现主槽位与玩家 36 槽库存的槽位索引：左键拾取/放置/交换/合并、右键半堆/单件、
+  Shift 批量合成或快速移动、拖拽（左键均分且余数优先、右键逐个放置，最多 64 个目标槽位且禁止重复）、
+  丢弃（光标或槽位、单件或整组）、数字键快捷栏交换（0..8），并在修改前完成全部角色/容量/槽位校验；
+  拒绝操作不产生部分变更。虚拟结果被取走时消耗对应输入；关闭会话先回写光标，再回写临时菜单的未消耗输入，
+  放不下的溢出堆栈返回给调用方生成物品实体或掉落；持久方块实体内容保留原位。
+- 方块破坏 `BlockActions.breakBlock` 在同一原子流程中先计算战利品表，并在 `doTileDrops` 为真时追加
+  方块实体物品栏内容，再移除方块与方块实体；生成物品栏溢出或 `breakBlockAsItems` 掉落。网络层
+  `ContainerService` 与 `MenuSession` 共用这套规则，并通过协议 `0x2B..0x2E` 暴露拖拽、丢弃、切石选择和快捷栏交换。
+  `MenuSession` 接收 `ExperienceAccount` 视图：附魔台结果与铁砧结果在取走时按候选/铁砧花费扣除玩家等级，
+  余额不足返回 `Not enough experience`；网络服务端绑定权威玩家经验，本地/测试可使用 `unlimited()`。
+  `ContainerEnchant(0x39)` 选择附魔候选，`ContainerEnchantOffers(0x3A)` 同步候选与选中项。
+
+### 酿造、药水与效果
+
+- `dev.modvoxel.engine.alchemy.Potions` 提供 48 个基础药水定义（水/平凡/浓稠/粗制、夜视、隐身、跳跃、
+  火焰抗性、迅捷、缓慢、神龟、呼吸、治疗/伤害与强化、中毒、再生、力量、虚弱、幸运、缓降、
+  风充能、织网、渗浆、蓄虫等及长/强变体），并包含 Deep Freeze 的 `modvoxel.deepfreeze:freezing`
+  效果对应的 `freezing`/`long_freezing`。`PotionDefinition` 由 `(id, effects, color)` 组成，
+  `PotionEffectSpec` 声明效果 id、持续 tick（1..1,000,000）与放大器（0..255）；`Potions.register`
+  可扩展自定义药水并拒绝重复 id。
+- `PotionRuntime` 解析物品 `POTION` 数据组件：饮用物品路径为 `potion`，可投掷为 `splash_potion`/
+  `lingering_potion`/`tipped_arrow`；饮用耗时 32 tick。`apply`/`applyDefinition`/`applyArea` 按药水定义
+  写入 `EffectRuntime`，即时治疗按 `4*(amplifier+1)` 恢复、即时伤害按 `3*(amplifier+1)` 结算；
+  区域效果支持持续时间倍率与放大器加成，并排除指定源实体。
+- `BrewingRecipes` 以物品路径与 `POTION` 组件为依据：水瓶 + 下界疣 → 粗制药水；粗制/药水 + 材料
+  （糖、兔脚、闪烁西瓜、蜘蛛眼、恶魂之泪、烈焰粉、岩浆膏、河豚、金胡萝卜、海龟壳、幻翼膜、
+  风能棒、蜘蛛网、黏液块、石头、冰球）→ 对应效果；红石/萤石生成长/强变体；发酵蛛眼转换；
+  火药生成溅射药水、龙息生成滞留药水、滞留药水 + 箭生成药箭。
+- `BrewingStandBlockEntity` 为 5 槽方块实体（槽 0 材料、槽 1..3 药水、槽 4 烈焰粉），每次酿造消耗
+  1 个烈焰粉并耗时 400 tick，支持最多 3 瓶并行；`canStart`/`complete` 对每瓶独立应用 `BrewingRecipes`，
+  进度与总时长写入方块实体数据映射并随 MVXW v3 持久化。
+- 服务端 `PotionService` 在玩家登录与效果变化时广播 `PlayerEffectsUpdate`（包含 `ambient`/
+  `showParticles` 标志），每 tick 递减持续时间并同步周期点；处理中毒（每 25 tick 0.5 伤害，仅生命 >1）、
+  凋零（每 40 tick 1 伤害）、再生（每 50 tick 恢复 1）与抗性/火焰抗性减伤；投掷药水/药箭通过
+  `UseItemRequest` 的 `THROW` 动作生成投掷物，飞溅药水命中以 4 格半径/0.75 时长倍率生效，
+  滞留药水以 3 格半径/0.25 倍率生成 200 tick 区域云并每 20 tick 结算，药箭直接命中或小范围生效。
+
+### 附魔运行时与工作站集成
+
+- `dev.modvoxel.engine.enchant.EnchantmentRuntime` 从冻结的 `Registries.ENCHANTMENT` 与
+  `DataComponents.ENCHANTMENTS` 计算全部附魔规则：`offers` 按物品路径、损伤、玩家等级与已有附魔的确定性
+  种子生成最多 3 个非宝藏候选（排除不适用/冲突项）；`eligible` 校验盔甲/剑/斧/三叉戟/重锤/镐/铲/锄/
+  剪刀/弓/弩/钓鱼竿与模组通用物品允许表；`conflicts` 处理锋利/亡灵杀手/节肢杀手/破甲、保护族、
+  时运/精准采集、无限/经验修补、深海探索者/冰霜行者、多重射击/穿透、忠诚/激流冲突；`withEnchantment`
+  强制等级上限与冲突检查并写回组件。
+- 查询与战斗接入：`anvilMerge` 合并同物品/附魔书、修复耐久并返回等级花费；`weaponBonus` 为锋利/
+  亡灵杀手/节肢杀手/力量提供伤害加成；`protectionReduction` 合并保护/火焰保护/弹射物保护/爆炸保护
+  与摔落保护（上限 80%）；`miningSpeedMultiplier` 对应效率；`durabilitySaved` 对应耐久；
+  `mend` 每 2 点经验修复 1 点耐久；`knockbackLevel`/`fireAspectLevel`/`lootingLevel` 接入 `Combat`
+  的击退、火焰附加与抢夺掉落；`fortune`/`silk_touch` 接入 `BlockActions` 掉落；`respiration` 接入
+  水下呼吸；`frostWalkerLevel`、`depthStriderLevel`、`swiftSneakLevel`、`soulSpeedLevel`、
+  `featherFallingLevel` 及武器/工具查询供移动、环境与模组逻辑读取。经验修补由 `ExperienceService`
+  在授予经验时自动触发并回写物品栏/装备及经验广播。
+- 附魔台/铁砧/砂轮/锻造台与组件联动：附魔台在物品栏 0 放入可附魔物品、槽 1 放入青金石后显示候选项，
+  槽 2 为所选附魔的虚拟结果，取走时扣除候选经验等级并消耗青金石/物品；`MenuSession` 在接受结果前
+  统一校验经验余额。砂轮移除附魔或合并同物品修复；铁砧调用 `anvilMerge` 并扣除返回花费；锻造台
+  保留组件并写入下界合金升级或护甲纹饰 `CUSTOM_DATA`。附魔书可作为附魔台目标并产出带组件附魔书。
 
 ## 7. 方块行为与引擎钩子
 
@@ -178,6 +355,41 @@
   `part`、`occupied`，16 个）、旗帜（`rotation`/墙上 `facing`）、玻璃板（4 个侧面，16 个）、
   滴水石（`vertical_direction`、`thickness`、`waterlogged`，16 个）、铜灯泡（`lit`、`powered`，4 个）。
 - Deep Freeze 方块的属性定义稳定，状态排序保持一致以确保存档兼容性。
+
+### 红石引擎与自动化
+
+- **引擎模型。** `RedstoneEngine(EventBus[, maxUpdatesPerTick])` 是内容无关的确定性服务，订阅
+  `BlockStateChangeFastEvent`、`BlockScheduledTickEvent`、`ChunkLoadedEvent`、`WorldTickEvent`、
+  `BlockUseEvent` 与 `EntityStepEvent`；`registerWire(block, power, north, east, south, west)` 注册
+  红石线，`registerComponent(blockId, RedstoneComponent)` 注册元件行为，`setComponentResolver` 为
+  通用方块提供回退解析。红石线功率为 `0..15`，沿相邻线每格衰减 1，并传播弱充能、强充能与直接信号；
+  实心完整且非液体/非可替换方块视为导电体，可被强充能并向相邻元件输出强充能。
+- **队列、边界与重算。** 状态变化只入队受影响的线与元件，实际重算在 `WorldTickEvent` 末尾按队列顺序执行；
+  每刻默认最多处理 `4096` 次（`DEFAULT_MAX_UPDATES_PER_TICK`），多余队列保留到下一 tick 并可通过
+  `processedUpdatesThisTick`/`deferredUpdatesThisTick`/`pendingUpdates`/`lastProcessedTick` 查询。计划刻按
+  “世界刻、序号”排序并去重，单世界上限 `65536`，超过抛出诊断；队列去重与每刻预算使反馈环保持有界。
+  每世界状态存入 `WeakHashMap`；`ChunkLoadedEvent` 扫描区段调色板中的红石线/元件并重新入队，
+  以恢复存档或加载区块中的线路与元件状态。
+- **元件注册。** `BaseRedstoneContent` 注册 `redstone_wire`、`redstone_torch`/`wall_torch`、`lever`、
+  `repeater`、`comparator`、`redstone_lamp`、`dispenser`、`dropper`、`hopper`、`observer`、`piston`/`sticky_piston`、
+  `piston_head`、`moving_piston`、`daylight_detector`、`tripwire`/`tripwire_hook`、`rail` 与
+  `powered_rail`/`detector_rail`/`activator_rail`、`iron_door`/`iron_trapdoor`、轻/重质测重压力板及通用
+  门/活板门/栅栏门/按钮/压力板解析器；`mods:base` 提供对应方块实体/物品/战利品与属性定义。
+- **已实现行为。** 红石火把反相并在快速振荡时烧尽后恢复；拉杆切换；中继器 1..4 tick 延迟与锁定；
+  比较器 compare/subtract、容器满载度输出；红石灯、门/活板门/栅栏门、普通/测重压力板、绊线与绊线钩、
+  探测/动力/激活铁轨、阳光探测器（含右键反相和周期更新）；发射器/投掷器弹出物品或投射物；
+  漏斗在锁定/未锁定状态间传输物品；观察器脉冲；活塞/粘性活塞推动/拉动至多 12 格并拒绝不可推动方块、
+  世界边界、方块实体及脆弱方块（脆弱方块按破坏掉落处理），活塞头失效会收回。
+- **测试。** `mods:base` 的 `RedstoneSystemTest`（7 项）覆盖线路弱/强充能、功率衰减与循环有界；
+  火把反相/烧尽恢复；中继器延迟/锁定与比较器 compare/subtract/容器输出；红石灯、门/活板门/栅栏门、
+  压力板/测重压力板、绊线、铁轨与阳光探测器响应；活塞推拉、不可推动方块、12 格上限与持久化；
+  漏斗锁定/容器传输；发射器/投掷器、观察器与反馈环有界。`client-core` 的 `RedstoneBlockVisualTest`
+  验证红石状态的功率/连接方向、发光与状态精灵。`ChunkLoadedEvent` 重算与 `WorldTickEvent` 队列由测试
+  世界 tick/保存往返覆盖。
+- **剩余边界。** 音符盒及音频交互、活塞推动实体、`moving_piston` 位移动画、矿车/运输矿车/漏斗矿车及
+  其铁路物理、红石比较器与潜影盒/各类容器的全部交互、红石粉信号强度在复杂斜向连接中的精确视觉与
+  模拟器方块更新优先级仍未实现；这些边界按当前内容/引擎模型保留，不冒充完整原版红石。
+
 ## 8. 流体注册表、模拟、接触与生存
 
 - **流体内容 API。** `dev.modvoxel.api.content.Fluid` 是不可变的 `(block, settings)` 定义，注册在 `Registries.FLUID` 中；`Fluid.block()` 是液体方块的 id。
@@ -223,14 +435,14 @@
   下潜 `0.02` 每 tick；岩浆发光等级 15、距离 3、延迟 30、每秒 4 点伤害、非半透明且不溺水，
   垂直游泳加速度为上浮 `0.06`、下潜 `0.02`。`FluidInteractions`
   确定性地转换接触的水/岩浆单元格：岩浆源会产生黑曜石，流动岩浆接触水源会产生石头，流动岩浆接触流动水会产生圆石。`lava`、黑曜石
-  方块/物品及自身战利品表均已注册；水的 16 个状态保持稳定排序，其中 variant 0 为完整源状态，MVXW v1 存档往返保持流动/下落状态。
+  方块/物品及自身战利品表均已注册；水的 16 个状态保持稳定排序，其中 variant 0 为完整源状态，MVXW v3 存档往返保持流动/下落状态。
  - **已知缺口。** `pushesEntities`、`extinguishesFire`/`ignites` 仅是数据设置（引擎
    尚无流场实体推动或火焰状态模型）。客户端查看器通过 `LiquidAppearance` 使用已注册的
    `FluidSettings` 雾/密度/色调/半透明度/光照；流动水网格通过 `ChunkVisualTable`/`LiquidState` 消费引擎
    `FluidState` 的表面高度与下落状态，并在流体状态变化时由 `ChunkRenderer` 自动重建所属及边界相邻区块。
 - **测试。** `mods:base` 的 `WaterFluidTest`（6 项）覆盖水的状态/variant 0、确定性的水平流动距离与固体阻挡、
   双源稳定、下落/移除排空、已加载流体补排程且不生成区块、源移除回流与岩浆延迟/距离、
-  有界 1000 单元格更新与延迟计数、受控的水中上浮/下潜/水面离开速度，以及当前 MVXW v1 流动/下落状态往返。
+  有界 1000 单元格更新与延迟计数、受控的水中上浮/下潜/水面离开速度，以及当前 MVXW v3 流动/下落状态往返。
   `FluidSystemTest`（3 项）覆盖流体注册表/标签/设置、岩浆流动距离、确定性的
   水/岩浆反应、表面/眼部接触、溺水/岩浆伤害、进入/退出事件以及设置驱动的
   游泳/阻力。引擎 `FluidContractTest` 覆盖严格的设置校验以及已注册流体/未注册液体契约；
@@ -369,15 +581,50 @@ step、流体转换和方块实体 tick 事件，状态变更分发使用池化�
     （浮冰/方解石外壳、冰锥链、冰晶、脆冰裂缝和冰川矿石矿囊）与温暖列普通石头洞穴空腔，并处理
     冰锥生长/支撑/坠落与脆冰开裂行为；`mods:flora` 的 `FloraFeatures` 在沙漠生物群系地表上方确定性生成仙人掌。
 
-## 11. 世界存档格式版本 1
+### 结构与自然特征
 
-`BinaryWorldStorage` 写出并加载当前 MVXW 版本 `1`（文件魔数 `0x4D565857`，格式版本 `1`）。等价世界按稳定排序输出字节一致的存档，加载通过严格校验后返回世界。
+- `dev.modvoxel.engine.worldgen.NaturalFeatureGenerator` 由配置与冻结注册表驱动，在单个
+  `ChunkColumn` 内确定性生成洞穴口袋、峡谷、湖泊、河流、植被与冰刺；配置可限定维度、开关各特征、
+  指定植被群系与植物方块列表、指定冰刺群系及冰/浮冰方块。生成器不读取邻接区块，适合挂接在
+  `ChunkGeneratedEvent`；`mods:biomes` 为主世界注册了洞穴、峡谷、湖泊、河流、平原/草甸/稀树草原/
+  樱花林植被与雪原/冰刺冰刺特征。
+- `StructureTemplate` 声明有界尺寸（每轴 ≤64）的局部方块、容器标记与实体标记及锚点；
+  `StructurePlacement` 声明模板 id、间距、间距保留、盐、允许群系与维度；`StructureGenerator`
+  按放置 id 排序并在每个网格单元内以世界种子确定性选择模板与原点。跨区块结构由每个区块只裁剪
+  写入自己的方块/容器/实体标记完成，不加载邻接区块；容器用 `LootTableRoller` 确定性填充战利品表，
+  实体标记在区块内生成对应实体。
+- `mods:biomes` 注册 5 个原创结构模板与对应放置：`village_house`、`temple`、`ruin`、`camp` 与
+  `trial_entrance`，并注册 `chests/village_house`、`chests/temple`、`chests/ruin`、`chests/camp`、
+  `chests/trial_entrance` 5 个战利品表；模板包含箱子容器以及村民/盔甲架等实体标记。
+  测试验证跨区块生成、确定性、与请求次序无关、容器/实体完整以及单区块生成不加载邻接区块。
 
-- 文件头与区块：`magic`、`formatVersion`、UTF 维度 id、种子和区块数量；每个区块写入 `chunkX`、`chunkZ`、`sectionCount`，每个区段写入 `bitsPerEntry`、调色板（方块 id 与 `variantIndex`）以及打包后的 long 数据。
-- 实体：id、类型 id、位置/速度/朝向/着地/生命值、状态效果、排序后的视觉标志、kind 字节（`0` 普通实体、`1` 物品实体）、物品实体载荷（物品 id、数量、耐久、`age`、`pickupDelay`）、生存字段（`foodLevel`、`saturation`、`exhaustion`、`airSupply`）以及排序后的装备条目（槽位、物品 id、数量、耐久）。
+### 维度、传送门与世界组
+
+- `mods:biomes` 注册 `modvoxel.base:nether` 与 `modvoxel.base:the_end` 两个维度及其
+  `nether_wastes`/`the_end` 群系，使用 `netherrack`/`end_stone` 基础地形、熔岩/空液体配置与
+  独立高度/海平面；与 `modvoxel.base:starter` 一起构成 3 个维度。下界与末地当前复用通用列式地形流水线。
+- `PortalLink` 是有向维度链接记录并注册于 `PortalLink.REGISTRY_TYPE`，声明源/目标维度、传送门方块、
+  框架方块、坐标倍率、冷却 tick、搜索半径与是否构建返回传送门；`PortalBuilder` 识别竖直 2×3 内部
+  4×5 框架（沿 X 或 Z）与水平 3×3 末地风格框架并点燃；`PortalService` 按链接 id 确定性匹配，
+  缩放目标坐标、复用附近既有传送门或搜索安全落点/构建返回平台与传送门，最后原子迁移实体并设置冷却。
+  `mods:biomes` 注册 `starter↔nether`（倍率 0.125/8、黑曜石/下界传送门）与
+  `starter↔the_end`（末地传送门框架/末地传送门）链接。
+- `WorldGroup` 让多个维度共享冻结注册表、事件总线、生成管线与种子，每个维度拥有独立区块/实体/
+  方块实体存储，并按逻辑刻推进各世界。`WorldGroupStorage` 使用 `MVXG` v1 清单 `group.mvxw`
+  （魔数 `0x4D565847`、格式版本 1、种子、维度数量与排序后的维度 id/文件名），每个维度写入独立
+  `dimension-N.mvxw` MVXW 文件；读取严格校验版本、重复维度、非法文件名、文件维度/种子不匹配、
+  截断与尾部数据，并在返回前完成全部维度加载。
+
+## 11. 世界存档格式版本 3
+
+`BinaryWorldStorage` 写出并加载当前 MVXW 版本 `3`（文件魔数 `0x4D565857`，格式版本 `3`）。等价世界按稳定排序输出字节一致的存档，加载通过严格校验后返回世界；非版本 3（包括版本 2/1）直接拒绝。版本 3 在种子之后新增 `timeOfDay`、天气状态与剩余刻、以及排序后的全部游戏规则键值表。
+
+- 文件头与区块：`magic`、`formatVersion`、UTF 维度 id、种子、昼夜时间、天气/剩余刻、规则表和区块数量；每个区块写入 `chunkX`、`chunkZ`、`sectionCount`，每个区段写入 `bitsPerEntry`、调色板（方块 id 与 `variantIndex`）以及打包后的 long 数据。
+- 实体：id、类型 id、位置/速度/朝向/着地/生命值、状态效果、排序后的视觉标志、kind 字节（`0` 普通实体、`1` 物品实体）、物品实体载荷（物品 id、数量、规范化数据组件负载、`age`、`pickupDelay`）、生存字段（`foodLevel`、`saturation`、`exhaustion`、`airSupply`）、排序后的装备条目（槽位、物品 id、数量、组件负载）、目标实体 id 与按键排序的类型化数据标签（字节/短整型/整型/长整型/浮点/双精度/字符串/布尔/数组）。
 - 方块实体：坐标、类型 id、kind 字节（`0` 通用/工厂、`1` 箱子、`2` 熔炉）、按键排序的数据标签以及可选物品栏。告示牌以 kind `0` 和字符串数据标签保存，并通过 `sign`/`hanging_sign` 工厂恢复为 `SignBlockEntity`；木桶和潜影盒使用 kind `1`（`ChestBlockEntity`，27 个槽位）；高炉和烟熏炉使用 kind `2`（`FurnaceBlockEntity`，3 个槽位）；床和营火使用通用方块实体。
+- 所有物品堆栈以物品 id、数量与 `DataComponentCodec` 负载保存；加载验证组件长度上限、未知/重复/乱序组件、值树范围、堆叠数量与物品最大耐久，组件错误以 `WorldStorageException` 快速失败。
 - 严格校验以 `WorldStorageException` 拒绝不支持的格式版本、未知方块/物品/实体类型/效果/方块实体类型/视觉标志 id、无效的变体/数量/倍率/生命值/持续时间/生存值/实体或方块实体 kind、重复的 id/键/槽位/位置、不允许的装备物品堆、方块实体类型不匹配、畸形标签、数组上限、截断文件以及尾部多余字节。
-- 验证：引擎 `BinaryWorldStorageTest` 覆盖方块/区块/设置往返以及损坏与截断文件快速失败；`WorldPersistenceTest` 覆盖装备、生存、物品实体、箱子/熔炉持久化及当前格式的严格诊断；`mods:base` 的 `OverworldContentTest` 与 `WaterFluidTest` 覆盖告示牌/木桶和流体状态的当前 MVXW v1 往返。
+- 验证：引擎 `BinaryWorldStorageTest` 覆盖方块/区块/设置往返以及损坏与截断文件快速失败；`WorldPersistenceTest`、`NaturalSpawnAndEntityDataTest` 覆盖装备/生存/物品实体/组件/目标/数据标签/箱子与熔炉持久化及当前格式的严格诊断；`mods:base` 的 `BaseMobSystemTest` 覆盖生物数据与 AI 重挂接，`mods:biomes` 的 `WorldgenDimensionPortalTest` 覆盖 3 维度 MVXG v1 往返；`OverworldContentTest` 与 `WaterFluidTest` 覆盖告示牌/木桶和流体状态。
 
 ## 12. 随附内容模组（`mods:*`）
 
@@ -389,15 +636,15 @@ step、流体转换和方块实体 tick 事件，状态变更分发使用池化�
 完整主题边界、迁移范围、缺口与依赖见 [`content-themes.md`](content-themes.md)。
 
 - **`mods:base`（CORE，`partial`）**：starter（air/water/lava/stick/string、自检实体/效果/音效/方块实体）、
-  水/熔岩流体与反应、共享方块实体类型/工厂、官方路径占位表、`starter` 维度、共享标签词汇表与
-  默认群系注册。
+  水/熔岩流体与反应、共享方块实体类型/工厂、官方路径占位表、`starter` 维度、共享标签词汇表、
+  默认群系注册，以及 `BaseMobRuntime` 的 15 个基础物种自然生成/AI/繁殖/掉落/刷怪蛋运行时。
 - **`mods:kit`（LIBRARY，`complete`）**：共享内容目录、`ContentCatalog`、`Shape`/`FamilySupport`、
   迁移辅助、`BlockBehaviorEngine`、`OreVeinFeature`、`ResourceTsv`/`ShapeTable` 等；不注册内容。
 - **21 个 THEME 内容家族包**：`color`、`copper`、`wood`、`stone`、`deepslate`、`tuff`、`dripstone`、
   `nether_stone`、`sandstone`、`ocean_blocks`、`end_blocks`、`amethyst`、`sculk`、`earth`、`minerals`、
   `equipment`、`farming`、`flora`、`workstations`、`biomes`、`deepfreeze`。各包的 `originUpdates`、
   归属计数与缺口见 `docs/content-themes.md` 第 3.5 节；`biomes` 提供 69 个生物群系中的主世界群系
-  数据与气候源，`deepfreeze` 提供 Deep Freeze 冰/雪/方解石/灵魂页岩、Frostbite/ice_ball、冻结、
+  数据与气候源、下界/末地维度与传送门链接、自然特征及 5 个原创结构模板，`deepfreeze` 提供 Deep Freeze 冰/雪/方解石/灵魂页岩、Frostbite/ice_ball、冻结、
   `cold_peaks`/`ice_caves` 与唱片机播放列表等。
 
 每个可加载包都在自己的描述符 id 命名空间中注册方块、物品、配方、战利品表、生物群系和实体；
@@ -413,6 +660,7 @@ owner。`mods:kit` 通过 `ModClassLoader` 共享工具类，模组之间不直�
 
 - `modvoxel.base:data/parity/*.tsv`：未迁移占位基线（blocks 155、items 433、block_entities 26、
   entities 160、effects 40、enchantments 43、menus 11、particles 127、sounds 2049 行）。
+- `modvoxel.base:data/advancements.tsv`：7 条基础进度定义（根、石龄、工作台、怪物猎人、面包、探索者、深度冻结）。
 - `modvoxel.biomes:data/biomes.tsv`：主世界群系参数；`modvoxel.deepfreeze:data/*.tsv`：生物群系、
   实体、唱片机曲目、粒子、药水、进度、配方、切石与硫磺立方体原型。
 - 内容家族表：`color`（color_blocks/colors/migrated_*/tag_names）、`copper`（block_kinds/
@@ -422,13 +670,14 @@ owner。`mods:kit` 通过 `ModClassLoader` 共享工具类，模组之间不直�
 - `modvoxel.kit:data/shapes.tsv`：`ShapeTable` 使用的 20 个声明式命名形状（9 列，按形状分组连续
   盒体并校验序号与坐标范围），供 `BaseBlockShapes` 的命名形状查询。
 
-最终注册表计数为 **blocks 1314、items 1691、recipes 1079、loot 1209、biomes 69、block entities 52、
-entities 164、effects 42、enchantments 44、sounds 2051、particles 129、menus 27、dimensions 1、
+最终注册表计数为 **blocks 1314、items 1691、recipes 1079、loot 1214、biomes 69、block entities 52、
+entities 164、effects 42、enchantments 44、sounds 2051、particles 129、menus 27、dimensions 3、
 fluids 2**；详细家族计数、路径匹配覆盖与缺口见 [`content-parity-26.4.1.md`](content-parity-26.4.1.md)。
 `mods:base` 的 `ParityContent` 保持占位注册基线，主题包按自身命名空间注册已迁移内容；
 43 个官方附魔保留在 base 共享占位，`equipment` 另有自定义 `sure_grip`。归属表由
-`verifyThemeOwnership`、`ContentOwnership`（app 与 Android）校验。结构、进度、伤害类型、药水与
-游戏规则注册表仍属未建系统主题与内容对齐缺口。
+`verifyThemeOwnership`、`ContentOwnership`（app 与 Android）校验。官方 26.4.1 的结构类型/结构集/
+数据模板、进度、药水与游戏规则的官方数据注册仍待补齐；原创经验/进度/规则/命令、附魔/酿造/药水运行时、
+结构模板、3 个维度与传送门由引擎与 `mods:base`/`mods:biomes` 提供；伤害类型官方注册仍待补齐。
 
 - **木材家族（13）**：oak、spruce、birch、jungle、acacia、dark_oak、mangrove、cherry、
   pale_oak、crimson、warped、bamboo 和 poplar。每个家族都有官方路径的原木/菌柄/菌核或
@@ -502,19 +751,28 @@ fluids 2**；详细家族计数、路径匹配覆盖与缺口见 [`content-parit
   委托给音频工作者的 `SoundRegistry`。当前计数见
   [`content-parity-26.4.1.md`](content-parity-26.4.1.md)。
 - **测试**：`mods:base` 的集成 `testFixtures` 测试夹具（`BaseTestHarness`）按依赖顺序初始化全部
-  22 个可加载内容包，并断言最终合并注册表总数与关键配方。行为测试按模块归属：
-  `mods:base` 共 21 项，包含 `ParityContentTest`、`ExpandedContentTest`、`OverworldContentTest`、
+  22 个可加载内容包，并断言最终合并注册表总数与关键配方。行为测试按模块归属（全仓共 441 项）：
+  `mods:base` 共 32 项，包含 `ParityContentTest`、`ExpandedContentTest`、`OverworldContentTest`、
   `BaseCollisionShapeTest`、`ResourceTableTest`、`FluidSystemTest`、`WaterFluidTest`（6 项）、
-  `EnginePerformanceTest`、`ChunkGenerationPerformanceTest` 与 `RandomTickPerformanceTest`；
+  `RedstoneSystemTest`（7 项）、`BaseMobSystemTest`（4 项）、`EnginePerformanceTest`、`ChunkGenerationPerformanceTest` 与 `RandomTickPerformanceTest`；
   `mods:deepfreeze` 共 9 项，包含 `DeepFreezeContentTest`、`DeepFreezeTablesTest`、
-  `FrostbiteGameplayTest`、`FrozenFeaturesTest` 与 `JukeboxPlaylistTest`；`mods:biomes` 共 3 项；
+  `FrostbiteGameplayTest`、`FrozenFeaturesTest` 与 `JukeboxPlaylistTest`；`mods:biomes` 共 8 项
+  （含 `WorldgenStructuresAndFeaturesTest` 4 项与 `WorldgenDimensionPortalTest`）；
   `mods:kit` 共 7 项（`BaseBlockShapeTest`、`ResourceTsvTest`、`ShapeTableTest`）；其余 19 个主题包
   各 1 项注册/归属测试。`app` 共 6 项（含 `ContentOwnershipTest` 运行期归属校验与 `GameRuntimeTest`
-  的水扩散/下落、profile/注册表断言），`engine` 共 36 项（含 `LiquidPlacementTest` 2 项）；
+  的水扩散/下落、profile/注册表断言），`engine` 共 53 项（含 `ProgressionRuntimeTest` 4 项、
+  `NaturalSpawnAndEntityDataTest` 4 项、`WorkstationMenuTest` 6 项、`FallDamageTest`、
+  `LiquidPlacementTest` 2 项与红石/重生点/生存契约）；
+  `api` 共 37 项（含 `DataComponentTest` 5 项），`client-core` 共 172 项（含 `WorkstationContainerUiTest` 2 项、
+  `PlayerBodyTest`、`PlayerBodySurvivalTest`、`RedstoneBlockVisualTest` 等），`network` 共 29 项
+  （含 `ProgressionIntegrationTest` 3 项、`WorkstationIntegrationTest`、`MobEntitySyncIntegrationTest`
+  与 `PlayerDataCodecTest`）；
   `tools` 中的 `StartupPerformanceTest` 测量加载全部 22 个可加载模组
   jar 时的冷/热加载器启动。这些测试共同覆盖形状/标签/战利品一致性、资源表解析与失败诊断、
-  存档往返、生物群系选择、洞穴、矿石矿脉、行为钩子以及可复现的 tick/实体/AI/碰撞/流体/配方/
-  战利品/查询/区块基准；加载器测试还验证 `ModClassLoader` 共享 `dev.modvoxel.mods.kit.*`
+  存档往返、数据组件、生物群系选择、洞穴/峡谷/湖泊/河流/植被/冰刺、结构模板、维度传送门、
+  自然生成、经验曲线/经验球/附魔台/酿造台、规则与 MVXW v3 持久化、库存菜单/工作站、行为钩子以及可复现的
+  tick/实体/AI/碰撞/流体/配方/战利品/查询/区块基准；
+  加载器测试还验证 `ModClassLoader` 共享 `dev.modvoxel.mods.kit.*`
   同时隔离模组类。完整测试矩阵见 [`testing.md`](testing.md)。
 
 ## 13. 碰撞形状、扫掠物理与目标选取
@@ -567,31 +825,30 @@ fluids 2**；详细家族计数、路径匹配覆盖与缺口见 [`content-parit
 
 - 未实现船/箱子船实体和物品、悬挂告示牌编辑 UI 以及门上半部分放置
   自动化；门的两半/状态可通过状态 API 放置。
-- 门/活板门/栅栏门/按钮/压力板上存在 powered 方块状态，本地切换会重置，但
-  没有红石能量传播或线路模拟。树叶腐烂未模拟。
+- 红石引擎已实现线路/元件自动化（见第 7 节“红石引擎与自动化”）；音符盒、活塞推动实体、
+  `moving_piston` 动画与矿车/漏斗矿车等仍属剩余边界。树叶腐烂未模拟。
 - 作物生长是每个相关随机 tick 确定性推进一级年龄（没有光照/土壤/肥料
   变化）；树苗生长是一个紧凑的确定性树形。重力通过
   已调度 tick 移动方块状态，避免创建下落方块实体。
-- 切石机/工作台/工作站方块提供配方索引和 `StationInteractions` 辅助方法，
-  但没有 GUI/菜单运行时；高炉和烟熏炉方块复用熔炉处理器（它们的
-  `BLASTING`/`SMOKING` 配方索引存在，但方块 tick 仍查找 `SMELTING`）。
-  破坏容器方块时不会掉落其中的物品。
-- 没有酿造、附魔运行时、铁砧修复、锻造变换 UI、村民交易、战利品
-  箱子/结构或数据/资源包加载器；所有内容均为程序化注册。
-- 没有自然生物生成或详细动物/鱼类 AI（一致性生物使用基础目标/近战/远程
-  和漫游目标），没有湖泊/河流雕刻、冰刺/结构生成，也没有冰锥基于光照的
-  融化/坠落命中伤害；`ice_caves` 仍注册为
-  数据，但不会被 2D 地表气候源选中。
+- 服务端权威工作站菜单覆盖工作台、熔炉族（按 `SMELTING`/`BLASTING`/`SMOKING` 配置）、切石、砂轮、
+  铁砧、锻造、织布、制图、制箭、讲台、附魔台与 5 槽酿造台；附魔台候选/经验扣除与酿造台 400 tick 酿造已实现。
+  铁砧/锻造/织布等使用确定性组件规则；炼药锅液位/交互、部分弓/三叉戟/重锤专属附魔行为、随机铁砧重铸、
+  村民交易与完整动画/历史记录仍属剩余边界。
+- 自然生成与生物运行时覆盖 `mods:base` 的 15 个基础物种及其繁殖/幼体、敌对/被动/水生/飞行 AI、掉落、
+  刷怪蛋与持久化；其他官方实体仍保持通用数据/目标基线，驯服、骑乘、拴绳与完整鱼群/水生行为待补齐。
+  下界与末地维度当前复用通用列式地形（仅基础方块/群系/液体配置不同），尚未提供专用群系气候/洞穴/结构生成；
+  传送门与跨维度迁移在本地世界组可用，网络协议仍按单一维度会话运行。
+- 5 个原创结构模板、5 个结构宝箱战利品表、自然特征与 3 个维度已实现；官方 26.4.1 的结构类型、结构集、
+  1511 个结构模板数据、试炼密室/末地城/远古城市等专用内容仍待补齐。`ice_caves` 仍注册为数据，
+  当前由 2D 地表气候源选择的范围不包含它；冰锥基于光照的融化/坠落命中伤害仍待补齐。
 - 生物群系选择是按列的 2D 选择，区块列不存储按单元格区分的生物群系数组；
   `biomeAt` 会确定性地重新计算。深板岩生成是覆盖在石头上的矿石矿脉，未形成
   全局深板岩层。
 - 官方路径覆盖包含补齐的方块/物品家族、生物群系、实体类型、
   效果、附魔、菜单、粒子和声音事件；大多数一致性方块/生物的行为有意保持通用
-  （没有单独的方块实体处理、酿造/附魔/铁砧 UI、
-  红石线路、珊瑚生长、试炼密室或结构生成）。药水、伤害类型
-  注册表、游戏规则注册表、进度和结构仍是 API 缺口；标签覆盖仍
-  不完整。当前标签/覆盖率计数见
-  [`content-parity-26.4.1.md`](content-parity-26.4.1.md)。所有定义和资源均为原创内容。
+  （没有单独的方块实体处理、珊瑚生长或试炼密室专用生成）。药水、经验、附魔、酿造、游戏规则与进度已有
+  共享运行时，官方 26.4.1 数据/触发钩子与剩余专属行为仍待补齐；伤害类型、官方结构类型与完整标签覆盖仍待补齐。
+  当前标签/覆盖率计数见 [`content-parity-26.4.1.md`](content-parity-26.4.1.md)。所有定义和资源均为原创内容。
 - 对于随附内容模组未注册的方块（例如脚手架、细雪、蜘蛛网、
   灵魂沙或基础家族之外的锁链），其碰撞形状通过
   `BlockSettings` 形状/物理提供器支持（一致性注册的技术/铜变体使用通用默认值）。实体对
@@ -619,3 +876,11 @@ fluids 2**；详细家族计数、路径匹配覆盖与缺口见 [`content-parit
 `sand`、`glass`、`metal`、`wool`、`water`、`lava`、`snow`），因此模组方块无需硬编码 id
 也能获得合适的提示音。`GameplaySoundSink` 还暴露 `blockHit`、`eat`、`drink` 和 `explosion`
 钩子，用于基础客户端中目前尚未存在的玩法流程。参见 [`docs/audio.md`](audio.md)。
+
+
+## 16. 游戏规则、进度与命令
+
+- **游戏规则**：`dev.modvoxel.engine.world.GameRules` 与 `World.gameRules()` 提供 16 条类型化规则（布尔/整数，严格范围与大小写不敏感名称查询），完整集合为 `doDaylightCycle`、`doWeatherCycle`、`doMobSpawning`、`keepInventory`、`doFireTick`、`randomTickSpeed`、`naturalRegeneration`、`doEntityDrops`、`doTileDrops`、`mobGriefing`、`fallDamage`、`drowningDamage`、`freezeDamage`、`doImmediateRespawn`、`spawnRadius` 与 `maxEntityCramming`；默认值分别为 13 个布尔规则与 `randomTickSpeed=3`、`spawnRadius=10`、`maxEntityCramming=24`。修改会发布不可取消的 `GameRuleChangedEvent`，规则随 MVXW v3 世界存档严格往返；已接入随机刻、自然生成、伤害/保留、掉落、实体挤压和昼夜/天气推进。
+- **世界时间与天气**：`World.timeOfDay()` 归一化到 `[0, 24000)`，`setTimeOfDay` 在 `doDaylightCycle` 开启时随世界 tick 推进；`WeatherState` 为 `CLEAR`/`RAIN`/`THUNDER`，`weatherTicksRemaining()` 与 `setWeather(state, ticks)` 管理天气（非清晰天气要求 1..1,000,000 tick，`doWeatherCycle` 递减并在归零时转晴）。服务端登录与命令修改时同步，游玩中每 20 tick 广播 `WorldTimeUpdate`。
+- **进度**：`dev.modvoxel.api.gameplay.Advancement` 定义父进度、条件（`INVENTORY_CHANGED`、`CRAFTED`、`KILLED_ENTITY`、`CONSUMED_ITEM`、`VISITED_BIOME`、`ENTERED_DIMENSION`、`TRADED`、`IMPOSSIBLE`，可选目标与所需次数）、展示信息（标题、描述、图标、框架、隐藏）、物品与经验奖励；`AdvancementManager` 严格校验 id/父环/目标/奖励/图标，累计条件并在父进度完成后级联解锁，支持 `grant`/`revoke`/奖励堆栈/恢复校验，`PlayerProgress` 保存条件计数与完成集合。`modvoxel.base:data/advancements.tsv` 提供 7 个基础进度（根/石龄/工作台/怪物猎人/面包/探索者/深度冻结），运行时省略引用缺失可选内容的条目；网络服务端已接入物品栏变化、消耗品、维度和群系触发，本地运行时已接入物品栏变化与击杀触发，`CRAFTED`/`TRADED` 等剩余钩子待补齐。进度通过 `MVPL` v5 持久化并由 `AdvancementSnapshot`/`AdvancementUpdate` 同步。
+- **命令**：`dev.modvoxel.engine.command.CommandDispatcher` 提供可注册命令表、别名、权限等级 0–4、引号/反斜杠转义分词、统一错误反馈和上下文补全。服务端 `CommandService` 提供 28 条命令：`/help`、`/list`、`/seed`、`/time`、`/weather`、`/gamerule`、`/setblock`、`/fill`、`/clone`、`/tp`、`/give`、`/clear`、`/summon`、`/effect`、`/kill`、`/experience`（别名 `/xp`）、`/advancement`、`/save`、`/stop`、`/kick`、`/ban`、`/pardon`、`/banlist`、`/op`、`/deop`、`/oplist`、`/whitelist`、`/reload`；网络客户端 `NetworkClient.sendCommand`/`suggestCommand` 与 `CommandCatalog`/`CommandFeedback`/`CommandSuggestRequest`/`CommandSuggestResponse` 同步目录、反馈和补全，`ChatSend` 以 `/` 开头时进入服务端命令执行器。普通网络玩家默认权限 2，操作员（`ops.txt`）为 4；封禁列表、白名单、白名单开关与操作员列表分别持久化于 `banned-players.txt`、`whitelist.txt`、`whitelist-enabled.txt` 与 `ops.txt` 并在登录时强制执行。桌面/Android 本地会话共用 `LocalCommandService`（18 条世界/玩家/进度/保存命令，接入 `ChatModel` 命令桥、建议、历史与错误提示），服务端专属的 `/experience` 与访问控制命令不在本地集合中。

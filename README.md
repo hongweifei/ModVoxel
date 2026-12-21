@@ -18,10 +18,13 @@ ModVoxel 是一个用 Java 25 独立开发、模组优先的体素游戏与运�
 - **模组优先架构**：公共 API 位于 `api` 的增量式包中，提供 `modvoxel.mod.json` 描述符、语义版本依赖约束、类型化注册表与标签、事件总线、模组初始化器/上下文与日志工厂。引擎内核不包含硬编码的官方内容 ID 或资源；内容以 jar、解压目录或预加载类加载器来源加载，并由加载器完成依赖排序与类加载器隔离/共享。
 - **三个桌面渲染后端**：桌面客户端基于 GLFW/LWJGL，支持 OpenGL 3.3、OpenGL ES 3.0（EGL/ANGLE）与 Vulkan，并共用 `render-api` 的后端无关渲染契约、`client-core` 的网格/图集/液体/文本逻辑与程序化音频运行时。
 - **Android 客户端**：基于 OpenGL ES 3.0，复用共享 UI、图集、玩家身体、液体处理与程序化音频代码，支持质量预设与预加载的内置/运行时模组包；构建需要 Android SDK 37。
-- **原创联机协议 v1**：`network` 提供专用服务端与客户端，使用协议 `modvoxel:main` 版本 1，包含内容指纹登录、权威背包/装备/生存状态、容器交互、实体同步、区块/玩家/聊天/保活流程与 `.players` 侧车持久化；当前支持协议 v1，与 Mojang 协议互不兼容。
+- **原创联机协议 v1**：`network` 提供专用服务端与客户端，使用协议 `modvoxel:main` 版本 1，包含内容指纹登录、权威背包/装备/生存状态、附魔台/酿造台/16 条规则/进度/经验/状态效果同步、命令目录/补全/权限与访问控制列表、容器交互、实体同步、区块/玩家/聊天/保活流程以及 `MVPL` v5 `.players` 侧车持久化；当前支持协议 v1，与 Mojang 协议互不兼容。
 - **共享 UI、输入法、音频与液体管线**：平台无关的 `client-core` 提供共享 `UiHost` 屏幕栈、主题/布局/本地化、Unicode 文本与输入法所有权、多区域文本遮挡与不透明提示框/Toast 覆盖层、程序化声音合成与混音、通用液体材质/动画、水面视角背面剔除、流动水网格自动重建与全屏水下色调/滞回过渡；引擎提供确定性流体流动、游泳速度、水中放置、服务端流体状态同步，桌面与 Android 共同使用。
+- **P0 生存闭环与红石自动化**：共享 `FallDamage`（3 格安全阈值、按超出距离取整并绕过护甲）、服务端权威消耗品/死亡掉落/`keepInventory`/床重生点与坠落伤害、`PlayerStateStore` 与网络 `MVPL` v5 持久化；`RedstoneEngine` 以 0..15 功率、弱/强充能、去重更新队列、计划刻、每刻预算与区块重算驱动红石线、火把、拉杆、中继器、比较器、红石灯、发射器/投掷器、漏斗、观察器、活塞、压力板、绊线、铁轨、门和阳光探测器。
+- **第二波机制**：`ItemStack` 规范化数据组件（伤害/名称/附魔/药水/地图/告示牌/容器/自定义数据、补丁与二进制编解码）贯穿 MVXW v3 与 `MVPL` v5；`SpawnRule`/`NaturalSpawner` 与 `mods:base` 15 个基础物种的自然生成、繁殖幼体、敌对/被动/水生/飞行 AI、掉落、刷怪蛋与持久化；3 个维度、`PortalLink`/`PortalService`、`WorldGroup`/MVXG v1、洞穴/峡谷/湖泊/河流/植被/冰刺与 5 个原创结构模板/宝箱战利品表；服务端权威工作站菜单覆盖工作台、熔炉族、切石、砂轮、铁砧、锻造、织布、制图、制箭与讲台，协议 `0x2B..0x2E` 提供拖拽/丢弃/切石选择/快捷栏交换。
+- **第三波机制**：确定性经验曲线（0-15/16-30/31+ 分段）、经验球生成/磁吸/拾取/合并与经验修补；`mods:base` 15 个基础物种经验奖励与 `modvoxel.base:data/advancements.tsv` 中 7 条原创进度；`AdvancementManager`/`PlayerProgress` 父进度门控、奖励与网络同步；16 条类型化 `GameRules`（`MVXW` v3 持久化）、世界时间/天气、`CommandDispatcher`/28 条服务端命令与 18 条本地命令、引号/转义分词、补全、权限 0-4 与 `ops/banned/whitelist` 文件；48 个药水定义、29 种效果、44 个附魔与附魔台/5 槽 400 tick 酿造台、铁砧/砂轮/锻造/经验消耗；协议 `0x26..0x3A`（含 `THROW`、附魔选择、经验/效果/规则/时间/进度/命令包）与 `MVPL` v5。工作站/界面/桌面/Android 已接入附魔候选、酿造进度、经验条、进度 Toast/聊天与本地命令桥。
 - **23 包内容架构与迁移工作集**：`mods:base` 提供核心 starter、公共注册词汇、初始世界基础与官方路径占位基线（`partial`）；`mods:kit` 是共享内容编写工具包与共享库（`complete`）；21 个内容家族包（`color`、`copper`、`wood`、`stone`、`deepslate`、`tuff`、`dripstone`、`nether_stone`、`sandstone`、`ocean_blocks`、`end_blocks`、`amethyst`、`sculk`、`earth`、`minerals`、`equipment`、`farming`、`flora`、`workstations`、`biomes`、`deepfreeze`）全部 `partial`，组成当前迁移工作集。机器归属表 `content/ownership/26.4.1.tsv` 共 2997 条（block 1311、item 1686）：主题归属 2398 条（block 1153、item 1245），核心占位 599 条（block 158、item 441，owner 为 `modvoxel.base`）。`verifyThemeOwnership`、`verifyContentPacks`、`verifyVersionMetadata` 与运行期 `ContentOwnership`/`ContentProfile` 校验已接入构建、app 与 Android。完整主题目录、迁移范围、缺口与归属规则见 [`docs/content-themes.md`](docs/content-themes.md)；未建包玩法与系统主题保留在目录与缺口清单中，21 个包不构成完整主题集合。
-- **统一资源系统**：核心与模组资源统一通过 `ResourceManager`/`ClientResources`/`ModContext.resources()` 读取，严格 JSON/TSV 解析与 `./gradlew validateResources` 校验覆盖各模块资源。当前主资源为 **162 个文件、465,344 B**（TSV 80、JSON 56、vert 8、frag 8、SPV 8、TXT 2），测试资源 1 个文件 11 B，合计 **163 个文件、465,355 B**；模组资源 **95 个文件、137,936 B**（22 个内容模组 94 个文件 136,211 B，`mods:kit` 1 个文件 1,725 B）。资源包含音频配置、UI 主题/布局/字体/43 字形/图标调色板与 1,035 个颜色字面量、视觉/液体/粒子参数、着色器、联机默认配置与内容模组资源表；Android 生成 `assets/modvoxel/bundled-mods.json`（22 个可加载模组，10,672 B）汇总当前 profile 选中的内置包描述符。详细约定与清单见 [`docs/resources.md`](docs/resources.md)。
+- **统一资源系统**：核心与模组资源统一通过 `ResourceManager`/`ClientResources`/`ModContext.resources()` 读取，严格 JSON/TSV 解析与 `./gradlew validateResources` 校验覆盖各模块资源。当前主资源为 **163 个文件、466,592 B**（TSV 81、JSON 56、vert 8、frag 8、SPV 8、TXT 2），测试资源 1 个文件 11 B，合计 **164 个文件、466,603 B**；模组资源 **96 个文件、139,184 B**（22 个内容模组 95 个文件 137,459 B，`mods:kit` 1 个文件 1,725 B）。资源包含音频配置、UI 主题/布局/字体/43 字形/图标调色板与 1,035 个颜色字面量、视觉/液体/粒子参数、着色器、联机默认配置与内容模组资源表（含 `modvoxel.base:data/advancements.tsv` 7 条进度）；Android 生成 `assets/modvoxel/bundled-mods.json`（22 个可加载模组，10,672 B）汇总当前 profile 选中的内置包描述符。详细约定与清单见 [`docs/resources.md`](docs/resources.md)。
 
 ## 截图画廊
 
@@ -60,7 +63,7 @@ ModVoxel 是一个用 Java 25 独立开发、模组优先的体素游戏与运�
 ### 构建与测试
 
 ```bash
-# 完整构建、版本/内容包/归属校验与资源校验（Java 25 工具链；最终验证 344 个可执行任务、381 项测试）
+# 完整构建、版本/内容包/归属校验与资源校验（Java 25 工具链；最终验证 344 个可执行任务、441 项测试）
 ./gradlew clean build verifyContentPacks verifyThemeOwnership verifyVersionMetadata --console=plain
 
 # 单独校验各模块资源（JSON/TSV/PNG/SVG/SPIR-V）
@@ -82,7 +85,7 @@ gradle build
 
 测试工作区和启动准备目录位于被 Git 忽略的根 `.work/` 目录，构建输出写入各模块的 `build/` 目录。测试矩阵、证据位置与基准测试说明见 [`docs/testing.md`](docs/testing.md)；内置模组的测试由各自模块维护，`mods:base` 通过共享 `testFixtures` 测试夹具提供跨模组集成与性能测试。
 
-最终干净构建（JDK 25，Gradle 9.9.4）通过：`./gradlew clean build verifyContentPacks verifyThemeOwnership verifyVersionMetadata --console=plain` 成功；**344 个可执行任务**（333 executed、11 up-to-date）、**381 项测试**（0 失败 / 0 错误 / 0 跳过）、**33/33 个模块资源校验通过**、Android lint 0 错误 / 7 警告；最终注册表含 blocks 1314、items 1691、recipes 1079、loot 1209。Android 调试 APK 与未签名发布 APK 的数据、资源条目与校验和见 [`docs/android.md`](docs/android.md)，构建与 UI/液体流动/水下渲染回归冒烟证据位于 `.work/liquid-final-verify/`。
+最终干净构建（JDK 25，Gradle 9.9.4）通过：`./gradlew clean build verifyContentPacks verifyThemeOwnership verifyVersionMetadata --console=plain` 成功；**344 个可执行任务**（333 executed、11 up-to-date）、**441 项测试**（0 失败 / 0 错误 / 0 跳过）、**33/33 个模块资源校验通过**、Android lint 0 错误 / 7 警告；最终注册表含 blocks 1314、items 1691、recipes 1079、loot 1214、dimensions 3。Android 调试 APK（`2,341,561 B`，SHA-256 `14180b3c0f3cce434e263b9591701537c3b36cc3b38d97317f08e2769865a009`）与未签名发布 APK（`1,594,968 B`，SHA-256 `744acc7e680d9bd2d3ed32d31bd65594e21fcf65e3e6e524cb6cea9aa9cc2db2`）的数据、资源条目与校验和见 [`docs/android.md`](docs/android.md)，构建与第三波机制/进度/经验/附魔/酿造/UI/水体冒烟证据位于 `.work/mechanics-final-verify/`。
 
 
 ### 运行桌面客户端
@@ -133,7 +136,7 @@ Android 端的构建、包结构、GLES 渲染、操作方式、模组加载与�
 | `build-logic` | `build-logic/` | 构建逻辑 | 共享 Gradle 约定：Java 25 工具链、测试配置与工作目录、`ValidateResourcesTask` 资源校验、内置模组暂存、版本资源生成与 Android GLES 着色器同步任务 |
 | `api` | `modules/api` | 核心 | 公共模组 API：资源位置、语义版本与约束、类型化注册表/标签、事件总线、模组描述符/上下文、内容与声音契约 |
 | `loader` | `modules/loader` | 核心 | 模组发现、`modvoxel.mod.json` 解析、依赖解析、类加载器隔离/共享、初始化顺序与日志接线 |
-| `engine` | `modules/engine` | 核心 | 确定性模拟内核：区块与世界生成流水线、物理/碰撞、实体/AI/战斗、方块实体、流体、合成/战利品与 MVXW v1 存储 |
+| `engine` | `modules/engine` | 核心 | 确定性模拟内核：区块与世界生成流水线、物理/碰撞、实体/AI/战斗、方块实体、流体、合成/战利品、自然生成/菜单、经验与附魔/酿造/状态效果/游戏规则/进度运行时、维度传送门与 MVXW v3 存储 |
 | `render-api` | `modules/render-api` | 核心 | 后端无关渲染契约：设备、表面/帧、管线、网格、纹理、相机/视锥与着色器源 |
 | `client-core` | `modules/client-core` | 核心 | 平台无关客户端：程序化图集/视觉、网格构建、粒子、目标选取、玩家身体、Unicode 文本/UI 框架与程序化音频运行时 |
 | `desktop` | `modules/desktop` | 平台 | GLFW/LWJGL 桌面客户端，支持 OpenGL 3.3、OpenGL ES 3.0、Vulkan 与 Java Sound |
@@ -193,9 +196,9 @@ Android 端的构建、包结构、GLES 渲染、操作方式、模组加载与�
 
 ## 项目状态与边界
 
-ModVoxel 当前处于功能面逐步实现阶段，26.4.1 完整对齐仍在推进。官方路径标识符已覆盖不少内容类别，行为、配方、战利品表、标签、进度、结构、药水、伤害类型、维度与游戏规则仍在补齐；所有定义、配方、战利品与视觉资源都是原创数据，官方路径匹配与自定义项分开统计。当前内容注册计数、路径匹配覆盖率与逐家族对齐状态只维护在 [`docs/content-parity-26.4.1.md`](docs/content-parity-26.4.1.md)；目标清单与原创边界见 [`docs/vanilla-26.4.1.md`](docs/vanilla-26.4.1.md)。
+ModVoxel 当前处于功能面逐步实现阶段，26.4.1 完整对齐仍在推进。官方路径标识符已覆盖不少内容类别，行为、配方、战利品表、标签、官方结构/进度/药水/规则/命令数据与部分专属行为仍在补齐；经验、附魔、酿造、状态效果、进度、16 条游戏规则与 28 条服务端命令已有共享运行时；所有定义、配方、战利品与视觉资源都是原创数据，官方路径匹配与自定义项分开统计。当前内容注册计数、路径匹配覆盖率与逐家族对齐状态只维护在 [`docs/content-parity-26.4.1.md`](docs/content-parity-26.4.1.md)；目标清单与原创边界见 [`docs/vanilla-26.4.1.md`](docs/vanilla-26.4.1.md)。
 
-仓库不包含 Mojang 源代码、资源、音频、纹理、数据文件或硬编码的官方内容；引擎内核只认识内容类型与通用机制。已知玩法、渲染、UI、文本/输入法、音频、Android、网络与平台限制汇总在 [`docs/gaps.md`](docs/gaps.md)，并分别在各专题文档的限制章节中详细说明。当前已知的典型边界包括：Android 支持 OpenGL ES 3.0 后端，运行时模组必须预编译为 dex 包；联机支持原创协议 v1；程序化音频与图标/视觉资源均为原创内容，不使用 Mojang 素材；26.4.1 的生物、结构、维度、附魔、酿造、村民交易、资源包加载器等系统仍在实现中。
+仓库不包含 Mojang 源代码、资源、音频、纹理、数据文件或硬编码的官方内容；引擎内核只认识内容类型与通用机制。已知玩法、渲染、UI、文本/输入法、音频、Android、网络与平台限制汇总在 [`docs/gaps.md`](docs/gaps.md)，并分别在各专题文档的限制章节中详细说明。当前已知的典型边界包括：Android 支持 OpenGL ES 3.0 后端，运行时模组必须预编译为 dex 包；联机支持原创协议 v1；程序化音频与图标/视觉资源均为原创内容，不使用 Mojang 素材；26.4.1 的完整生物名录、官方结构数据、部分专属附魔行为、炼药锅交互、村民交易、资源包加载器等系统仍在实现中。
 
 ## 扩展模组
 

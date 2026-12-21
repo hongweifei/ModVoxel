@@ -37,7 +37,7 @@
   - 不提供 `modvoxel.mod.json`，不注册主题内容，不进入 `ModLoader` 模组源列表；以独立语义化版本记录版本，供所有内容包作为 `libraries` 依赖。
 - **共享字典与能力清单**
   - 当前 API 已建模的注册类型：`block`、`item`、`entity_type`、`mob_effect`、`sound_event`、`block_entity_type`、`recipe`、`loot_table`、`biome`、`dimension`、`enchantment`、`particle`、`menu`、`fluid`。
-  - 目标目录需要覆盖、部分尚待注册或系统化的类型：`advancement`、`structure`、`structure_template`、`damage_type`、`game_rule`、`command`、`tag`、`jukebox_song`、`sulfur_cube_archetype` 等扩展字典。当前 `deepfreeze` 已定义 `jukebox_song` 与 `sulfur_cube_archetype` 注册类型；`tag` 通过标签服务绑定；`damage_type` 目前只在玩法层有 `DamageKind`/`DamageSource`，尚未进入完整注册表；`advancement`、`structure`、`structure_template`、`game_rule`、`command` 尚未建模。
+  - 目标目录需要覆盖、部分尚待注册或系统化的类型：`advancement`、`structure`、`structure_template`、`damage_type`、`game_rule`、`command`、`tag`、`jukebox_song`、`sulfur_cube_archetype` 等扩展字典。当前 `deepfreeze` 已定义 `jukebox_song` 与 `sulfur_cube_archetype` 注册类型；`tag` 通过标签服务绑定；`damage_type` 目前只在玩法层有 `DamageKind`/`DamageSource`，尚未进入完整注册表；第三波已提供原创进度、16 条游戏规则、28 条命令、药水与附魔/酿造运行时，但尚未按官方路径建立完整扩展注册字典，结构与结构模板仍待建模。
   - 共享字典的具体条目按第 4 节归属规则由对应主题或核心占位持有；共享字典类型本身不属于任何一个内容主题。
 
 ### 1.3 更新来源、内容家族与更新主题
@@ -152,7 +152,7 @@
 | --- | --- | --- | --- | --- | --- |
 | `base` / `modvoxel.base` | `core` | 核心 starter、公共注册契约、共享标签词汇、共享字典基线、官方路径 Parity 占位基线；不拆出 parity 主题模块。 | 1.0 基础世界与公共基线，以及各版本中尚未迁入主题的官方路径条目。 | **部分实现（`partial`）**：starter、`Registries`、事件、资源与流体等已存在；`content/ownership/26.4.1.tsv` 中 base 占位 599 条（block 158、item 441，owner `modvoxel.base`）；`modvoxel.base:data/parity/*.tsv` 保存未迁移占位表（blocks 155、items 433、block_entities 26、entities 160、effects 40、enchantments 43、menus 11、particles 127、sounds 2049 行）；43 个官方附魔保留 base 共享占位，`equipment` 另有自定义 `sure_grip`。 | 未建包玩法/系统主题的官方路径仍由 base 占位；占位条目随主题完整迁移继续清零。 |
 | `kit` / `modvoxel.kit` | `library` | 共享内容创作工具包：目录、ID、形状/碰撞、TSV 解析、注册辅助、标签绑定与数据加载工具；不注册内容。 | 跨版本共享代码库，不记录版本内容。 | **完整（`complete`）**：`modules/mods/kit` 14 个 Java 类，含目录、形状、迁移与表解析辅助；无 `modvoxel.mod.json`。 | 保持无内容注册；所有内容包通过 `libraries` 依赖。 |
-| 共享字典与能力 | 核心/共享契约 | 配方、战利品、进度、标签、声音、粒子、菜单、状态效果、附魔、伤害类型、结构模板、规则、命令、流体、维度、资源管理、存储与网络等基础能力与共享词汇。 | 跨版本公共契约。 | **部分实现**：注册/标签/配方/战利品/流体/维度/资源/存储/网络等已有实现；`advancements`、`structures`、`damage_type` 注册、`game_rule`、`command` 等尚未进入完整注册表。 | 类型与字典规则见第 4.2 节；不得由多个主题重复定义。 |
+| 共享字典与能力 | 核心/共享契约 | 配方、战利品、进度、标签、声音、粒子、菜单、状态效果、附魔、伤害类型、结构模板、规则、命令、流体、维度、资源管理、存储与网络等基础能力与共享词汇。 | 跨版本公共契约。 | **部分实现**：注册/标签/配方/战利品/流体/维度/资源/存储/网络、经验/附魔/酿造/效果、原创进度/16 条规则/28 条命令运行时已有实现；`advancements`、`structures`、`damage_type` 的官方数据注册与完整扩展字典仍待补齐。 | 类型与字典规则见第 4.2 节；不得由多个主题重复定义。 |
 
 ### 3.2 跨版本内容家族目录（`content-family`）
 
@@ -176,8 +176,8 @@
 | `flora` | `content-family` | 野生植物、花卉、蘑菇、水生植物、珊瑚、藤蔓、仙人掌、甘蔗、洞穴植物与支撑行为。 | 1.7、1.13、1.14、1.17、1.19、1.20、1.21.5、26.3 | **部分实现（`partial`）**：`mods:flora` 归属 156 方块 / 100 物品（256 条），覆盖花卉、草/蕨、蘑菇、水生植物、珊瑚、攀援/沙漠植物与洞穴植物。 | 依赖 `base`、`biomes`、`color`、`minerals`；海洋/洞穴/荒野主题玩法协作与完整主题验收待完成。 |
 | `farming` | `content-family` | 农业、作物、食物与烹饪：小麦/胡萝卜/马铃薯/甜菜根等作物、甜浆果、南瓜/西瓜、蛋糕、食物与熔炼/烹饪配方、作物生长。 | 1.0、1.4.2、1.8、1.9、1.14、1.15、1.19 | **部分实现（`partial`）**：`mods:farming` 归属 15 方块 / 57 物品（72 条），覆盖作物/食物/烹饪内容。 | 依赖 `base`、`earth`、`flora`、`equipment`、`minerals`；完整作物/食物/烹饪交互、动物与交易系统归 `mobs_entities`/`trading`；完整主题验收待完成。 |
 | `equipment` | `content-family` | 工具、武器、盔甲与装备：木/石/铁/金/钻石/下界合金/铜工具与盔甲、皮革/锁链、盾牌、弓/箭、剪刀、打火石、钓鱼竿、马铠等骑乘装备、装备配方/标签与装备附魔定义。 | 1.0、1.9、1.16、1.21.9、1.21.11 | **部分实现（`partial`）**：`mods:equipment` 归属 126 物品（工具/武器/盔甲/基础装备与装备附魔内容；另有 1 个自定义附魔 `sure_grip`）。 | 依赖 `base`、`wood`、`stone`、`minerals`、`copper`、`nether_stone`；附魔运行时归 `brewing_enchanting`；载具/骑乘归 `vehicles_riding`；`copper_age`/`mounts_of_mayhem` 依赖本家族。 |
-| `workstations` | `content-family` | 工作站、容器、照明与实用方块：工作台、炉类、切石机、锻造/制箭/制图/织布台、铁砧、砂轮、堆肥桶、木桶、箱子、营火、灯笼、梯子、铁栏杆、目标/黏液/蜂蜜方块等。 | 1.0、1.14、1.20 | **部分实现（`partial`）**：`mods:workstations` 归属 46 方块 / 41 物品（87 条），覆盖工作站/容器/照明/功能方块与配方标签。 | 依赖 `base`、`stone`、`wood`、`minerals`、`nether_stone`；酿造/附魔/交易/红石系统主题与菜单交互待建；颜色变体归 `color`。 |
-| `biomes` | `content-family` | 生物群系与世界生成规则：官方主世界群系定义、温度/湿度/地表/树种/色彩参数、确定性气候 `BiomeSource` 与世界生成特征协作。 | 1.0、1.7、1.13、1.16、1.17、1.18、1.19、1.20、1.21.4、26.2、26.3 | **部分实现（`partial`）**：最终注册表共 69 个生物群系；`mods:biomes` 提供主世界群系数据与气候群系源，`deepfreeze` 提供 `cold_peaks`/`ice_caves`，`base` 提供 starter 默认群系。 | 依赖 `base`、`wood`、`earth`、`stone`、`sandstone`、`deepslate`、`dripstone`、`nether_stone`、`end_blocks`、`color`、`deepfreeze`；结构、进度与群系实体玩法未建，完整主题验收待完成。 |
+| `workstations` | `content-family` | 工作站、容器、照明与实用方块：工作台、炉类、切石机、锻造/制箭/制图/织布台、铁砧、砂轮、堆肥桶、木桶、箱子、营火、灯笼、梯子、铁栏杆、目标/黏液/蜂蜜方块等。 | 1.0、1.14、1.20 | **部分实现（`partial`）**：`mods:workstations` 归属 46 方块 / 41 物品（87 条），覆盖工作站/容器/照明/功能方块与配方标签。 | 依赖 `base`、`stone`、`wood`、`minerals`、`nether_stone`；附魔/酿造/红石运行时与服务端菜单交互已实现，炼药锅交互/交易仍待补齐；颜色变体归 `color`。 |
+| `biomes` | `content-family` | 生物群系与世界生成规则：官方主世界群系定义、温度/湿度/地表/树种/色彩参数、确定性气候 `BiomeSource` 与世界生成特征协作。 | 1.0、1.7、1.13、1.16、1.17、1.18、1.19、1.20、1.21.4、26.2、26.3 | **部分实现（`partial`）**：最终注册表共 69 个生物群系；`mods:biomes` 提供主世界群系数据与气候群系源，`deepfreeze` 提供 `cold_peaks`/`ice_caves`，`base` 提供 starter 默认群系。 | 依赖 `base`、`wood`、`earth`、`stone`、`sandstone`、`deepslate`、`dripstone`、`nether_stone`、`end_blocks`、`color`、`deepfreeze`；原创进度/结构已提供运行时与 5 个结构模板，但完整官方群系进度/结构玩法与主题验收待完成。 |
 
 ### 3.3 更新/玩法主题目录（`gameplay-theme`）
 
@@ -189,11 +189,11 @@
 | `village_and_pillage` | `gameplay-theme` | 村庄与掠夺玩法：村庄结构、村民职业与交易、袭击、掠夺者/劫掠兽、流浪商人/行商羊驼与工作站交互。 | 1.14、1.19（相关） | **部分实现**：`workstations`（87 条）已迁移工作站/容器等方块；村民/交易/袭击/村庄结构与交互未建，实体仅有 base 占位。 | 依赖 `workstations`、`farming`、`trading`、`structures`、`mobs_entities`、`advancements`。 |
 | `wilderness_and_sculk` | `gameplay-theme` | 荒野与幽匿玩法：深暗之域/远古城市、幽匿机制/监守者、红树林沼泽、青蛙/蝌蚪/悦灵与箱船等 1.19 玩法。 | 1.19 | **部分实现**：`sculk`（17 条）与 `flora`/`wood` 红树相关条目已迁移；幽匿行为、监守者、深暗之域、红树林生态与结构未建。 | 依赖 `sculk`、`flora`、`wood`、`earth`、`equipment`、`structures`、`mobs_entities`、`advancements`。 |
 | `archaeology_and_exploration` | `gameplay-theme` | 考古与探索：刷子、可疑沙/砂砾、陶片、饰纹陶罐、嗅探兽、制图师/探索者地图、村庄地图、废弃营地/埋藏结构地图、藏宝图与发现机制。 | 1.11、1.20、1.21.5、26.3 | **仅占位**：只有核心 Parity 基线与部分地图/方块占位；考古交互、陶片/陶罐、嗅探兽与完整地图物品链未迁移。 | 依赖 `flora`、`earth`、`structures`、`mobs_entities`、`advancements`；全部地图物品归本主题，`wilderness_bound` 负责营地结构本体。 |
-| `tricky_trials` | `gameplay-theme` | 试炼：试炼密室/试炼刷怪笼/宝库/不祥事件与钥匙、旋风/风弹/重锤、铜灯/铜格栅/铜门/活板门、凝灰岩砖、沼泽骷髅与试炼附魔。 | 1.20.3（实验）、1.20.5（实验）、1.21 | **部分实现**：`copper` 有铜灯/格栅/门/活板门，`tuff` 有凝灰岩砖，`sculk` 有校准感测体；试炼密室、宝库、旋风/风弹/重锤、不祥事件与附魔运行时未实现。 | 依赖 `copper`、`tuff`、`sculk`、`equipment`、`brewing_enchanting`、`structures`、`mobs_entities`、`advancements`。 |
+| `tricky_trials` | `gameplay-theme` | 试炼：试炼密室/试炼刷怪笼/宝库/不祥事件与钥匙、旋风/风弹/重锤、铜灯/铜格栅/铜门/活板门、凝灰岩砖、沼泽骷髅与试炼附魔。 | 1.20.3（实验）、1.20.5（实验）、1.21 | **部分实现**：`copper` 有铜灯/格栅/门/活板门，`tuff` 有凝灰岩砖，`sculk` 有校准感测体；附魔/酿造共享运行时已实现，但试炼密室、宝库、旋风/风弹/重锤与不祥事件、部分试炼专属附魔行为未实现。 | 依赖 `copper`、`tuff`、`sculk`、`equipment`、`brewing_enchanting`、`structures`、`mobs_entities`、`advancements`。 |
 | `pale_garden` | `gameplay-theme` | 苍白花园：苍白花园群系、苍白橡木、树脂/树脂砖、嘎枝/嘎枝之心、眼眸花、苍白苔藓/垂苔与相关玩法。 | 1.21.2（实验）、1.21.4 | **部分实现**：`wood` 苍白橡木与 `biomes` 苍白花园条目已迁移；嘎枝、树脂、眼眸花等完整主题玩法与交互未建。 | 依赖 `wood`、`flora`、`biomes`、`mobs_entities`、`advancements`。 |
 | `chaos_cubed` | `gameplay-theme` | Chaos Cubed：硫磺洞穴/硫磺泉、硫磺与朱砂建筑家族、硫磺立方体与 13 个原型、间歇泉/硫磺尖刺、`Bounce` 唱片、朋友列表与实验性 Vulkan。 | 26.2 | **仅占位**：`deepfreeze` 仅有 `cold` 原型扩展；硫磺洞穴、硫磺方块/立方体、间歇泉与完整版本玩法未迁移；Vulkan 属平台能力。 | 依赖 `deepfreeze`（cold 原型边界）、`structures`、`mobs_entities`、`biomes`、`audio`/核心平台能力。 |
 | `wilderness_bound` | `gameplay-theme` | Wilderness Bound：斑驳森林、杨木生态、红色灌木、货架蘑菇、废弃营地（18 变体）、16 色坐垫、稻草床与 16 色羊毛/混凝土台阶楼梯；地图物品与发现机制由 `archaeology_and_exploration` 持有。 | 26.3（杨木/颜色成员在 1.21.9/26.3 家族扩展中另记来源） | **部分实现**：`wood` 杨木、`color` 羊毛/混凝土台阶楼梯与坐垫、`flora`/`biomes` 相关条目已迁移；废弃营地、稻草床、斑驳森林完整生成与交互、地图物品链未建。 | 依赖 `wood`、`color`、`flora`、`biomes`、`archaeology_and_exploration`、`structures`、`advancements`。 |
-| `deep_freeze` | `gameplay-theme` | Deep Freeze：冰洞/冰裂缝、25 个新方块与相关物品、冰/雪/方解石/灵魂页岩家族、霜咬与冰球、冰冻效果/药水、`Flurry` 唱片与唱片机播放列表、`cold` 硫磺原型、冰洞群系与冰冻特征。 | 1.17（方解石/冰材料来源）、1.20（雪/冰族来源）、1.21、1.21.9、26.4 | **部分实现（`mods:deepfreeze` 为 partial）**：已有冰/雪/方解石/灵魂页岩等冷主题内容、霜咬/冰球、冻结、唱片机播放列表、`cold` 原型、`cold_peaks`/`ice_caves` 与冰柱/冰裂缝特征；Deep Freeze 引擎能力边界包括酿造/进度运行时、冰柱伤害、光照融化等，完整行为与跨系统验收待完成。 | 依赖 `biomes`（群系选择器协作）、`stone`、`flora`、`audio`、`brewing_enchanting`、`advancements`；与 `chaos_cubed` 共享原型规则但主题独立。 |
+| `deep_freeze` | `gameplay-theme` | Deep Freeze：冰洞/冰裂缝、25 个新方块与相关物品、冰/雪/方解石/灵魂页岩家族、霜咬与冰球、冰冻效果/药水、`Flurry` 唱片与唱片机播放列表、`cold` 硫磺原型、冰洞群系与冰冻特征。 | 1.17（方解石/冰材料来源）、1.20（雪/冰族来源）、1.21、1.21.9、26.4 | **部分实现（`mods:deepfreeze` 为 partial）**：已有冰/雪/方解石/灵魂页岩等冷主题内容、霜咬/冰球、冻结、唱片机播放列表、`cold` 原型、`cold_peaks`/`ice_caves` 与冰柱/冰裂缝特征；共享酿造/药水/进度运行时已接入，但冰柱伤害、光照融化与完整跨系统行为仍待补齐。 | 依赖 `biomes`（群系选择器协作）、`stone`、`flora`、`audio`、`brewing_enchanting`、`advancements`；与 `chaos_cubed` 共享原型规则但主题独立。 |
 | `copper_age` | `gameplay-theme` | Copper Age：1.21.9 铜傀儡实体与行为、铜傀儡雕像变换、铜箱/铜火把/铜灯笼交互、假人、铜装备/货架与既有铜家族的完整玩法；方块/物品本体分别归 `copper`/`equipment`/`wood`。 | 1.17、1.21、1.21.9 | **部分实现**：`copper` 铜材料/氧化/链/栏杆、`equipment` 铜工具/盔甲/马铠、`wood` 货架等条目已迁移；铜傀儡行为、铜箱/火把/灯笼/雕像交互、假人等完整玩法未建。 | 依赖 `copper`、`equipment`、`wood`、`workstations`、`mobs_entities`、`vehicles_riding`、`commands_rules`。 |
 | `mounts_of_mayhem` | `gameplay-theme` | Mounts of Mayhem：鹦鹉螺/僵尸鹦鹉螺、5 种鹦鹉螺盔甲、7 种长矛与 `Lunge`、干枯者、骆驼尸壳、僵尸马生成/骑手、下界合金马铠与鹦鹉螺之息。 | 1.21.11 | **仅占位**：核心 Parity 表中有相关实体/物品占位；完整生物、骑乘、长矛与附魔行为未迁移。 | 依赖 `equipment`（长矛/马铠/盔甲条目）、`vehicles_riding`、`mobs_entities`、`brewing_enchanting`、`biomes`。 |
 | `chase_the_skies` | `gameplay-theme` | Chase the Skies：快乐恶魂/干燥恶魂、染色挽具、定位条、可合成鞍、新音乐/唱片与环境雾。 | 1.21.6、1.21.7、1.21.8 | **仅占位**：核心基线有相关实体/物品占位；生物、挽具/骑乘、音乐与 UI 定位条未迁移。 | 依赖 `mobs_entities`、`vehicles_riding`、`audio`、核心 UI/网络能力。 |
@@ -210,14 +210,14 @@
 
 | 主题 | 类别 | 玩家边界与能力 | 主要更新来源（`originUpdates` 多值） | 当前实现状态与依据 | 缺口与依赖 |
 | --- | --- | --- | --- | --- | --- |
-| `redstone` | `system-theme` | 红石粉、活塞/粘性活塞、侦测器、比较器/中继器、漏斗、投掷器/发射器、合成器、红石块、压力板/按钮/绊线/感应与红石逻辑、矿车/轨道。 | 1.5、1.13、1.14、1.19、1.21 | **仅占位**：核心 Parity 基线提供相关方块/物品 ID 占位；引擎没有红石更新/信号传播逻辑。 | 依赖 `workstations`、`mobs_entities`、`vehicles_riding`、引擎方块刻系统；不从内容家族中取走功能性方块归属。 |
-| `brewing_enchanting` | `system-theme` | 酿造台/酿造配方与燃料、药水/喷溅/滞留药水、附魔台/铁砧/砂轮/附魔效果与物品附魔运行时。 | 1.0、1.4.2、1.9、1.11、1.13、1.19、1.21 | **仅占位**：核心已注册附魔字典与状态效果，`equipment` 有 1 个自定义附魔定义；酿造、药水与附魔运行时未实现。 | 依赖 `workstations`、`equipment`、`farming`、`mobs_entities`；物品附魔定义归装备/系统边界。 |
+| `redstone` | `system-theme` | 红石粉、活塞/粘性活塞、侦测器、比较器/中继器、漏斗、投掷器/发射器、合成器、红石块、压力板/按钮/绊线/感应与红石逻辑、矿车/轨道。 | 1.5、1.13、1.14、1.19、1.21 | **部分实现（无独立主题包）**：引擎 `RedstoneEngine` 已实现线路传播/充能、去重队列、计划刻、常见红石元件及服务端权威同步；部分动画/交互界面与官方数据行为仍待补齐。 | 依赖 `workstations`、`mobs_entities`、`vehicles_riding`、引擎方块刻系统；不从内容家族中取走功能性方块归属。 |
+| `brewing_enchanting` | `system-theme` | 酿造台/酿造配方与燃料、药水/喷溅/滞留药水、附魔台/铁砧/砂轮/附魔效果与物品附魔运行时。 | 1.0、1.4.2、1.9、1.11、1.13、1.19、1.21 | **部分实现（无独立主题包）**：引擎已接入 48 个药水定义、29 种效果、44 个附魔、经验消耗、附魔台/铁砧/砂轮/锻造与 400 tick 酿造台，并完成 MVPL v5 持久化与网络同步；剩余边界为炼药锅液位/交互、部分弓/三叉戟/重锤专属附魔、随机铁砧重铸与村民交易。 | 依赖 `workstations`、`equipment`、`farming`、`mobs_entities`；物品附魔定义归装备/系统边界。 |
 | `trading` | `system-theme` | 村民职业/等级/交易表、交易组、流浪商人、猪灵交易与村庄/袭击经济交互。 | 1.3.1、1.14、1.16 | **未实现（核心基线占位）**：核心基线有相关实体占位；没有交易注册/选择/序列化实现。 | 依赖 `village_and_pillage`、`nether`、`mobs_entities`、`structures`、`commands_rules`。 |
-| `structures` | `system-theme` | 结构类型、结构集、结构池、模板、放置与单结构/拼图生成、结构方块与战利品挂接。 | 1.10、1.11、1.13、1.14、1.16、1.19、1.21、26.4 | **未实现**：当前 API 尚无结构注册表/模板系统，`content-parity` 结构覆盖率为零；无主题包。 | 依赖世界生成管线、`biomes` 与各玩法主题；结构类型/模板由本系统统一持有，具体更新结构内容可按唯一归属依赖本系统。 |
-| `advancements` | `system-theme` | 进度树、触发条件、展示、奖励、统计与进度文件。 | 1.12、各版本内容进度 | **未实现**：核心基线尚无进度注册条目/运行时；`content-parity` 记录 0/1919。 | 依赖 `commands_rules`、各内容主题触发点与网络同步。 |
-| `mobs_entities` | `system-theme` | 通用实体/生物模型、AI 目标、寻路、刷怪、战斗/伤害、碰撞、物品/经验掉落与实体变种。 | 1.0 起各版本 | **部分实现**：引擎已有实体、物理/AI/战斗/伤害基础与 `ParityMobRuntime` 共享行为；核心基线 160 个实体路径、`deepfreeze` 有霜咬/冰球；完整生物名录、群系刷怪与 AI 未实现。 | 依赖 `biomes`、`worldgen`、各内容主题、`advancements`、`structures`；伤害类型规则见第 4.2 节。 |
+| `structures` | `system-theme` | 结构类型、结构集、结构池、模板、放置与单结构/拼图生成、结构方块与战利品挂接。 | 1.10、1.11、1.13、1.14、1.16、1.19、1.21、26.4 | **部分实现（无独立主题包）**：引擎 `StructureTemplate`/`StructurePlacement`/`StructureGenerator` 与 `mods:biomes` 的 5 个原创结构模板/宝箱战利品表已存在；官方结构注册表/结构集/模板管线仍为空，`content-parity` 结构覆盖率为零。 | 依赖世界生成管线、`biomes` 与各玩法主题；结构类型/模板由本系统统一持有，具体更新结构内容可按唯一归属依赖本系统。 |
+| `advancements` | `system-theme` | 进度树、触发条件、展示、奖励、统计与进度文件。 | 1.12、各版本内容进度 | **部分实现（无独立主题包）**：`AdvancementManager`/`PlayerProgress` 与 7 条基础原创进度 `modvoxel.base:data/advancements.tsv` 已实现，支持父进度门控、奖励、MVPL v5 持久化与网络同步；官方进度覆盖仍为 0/1919，`CRAFTED`/`TRADED` 等触发钩子待补齐。 | 依赖 `commands_rules`、各内容主题触发点与网络同步。 |
+| `mobs_entities` | `system-theme` | 通用实体/生物模型、AI 目标、寻路、刷怪、战斗/伤害、碰撞、物品/经验掉落与实体变种。 | 1.0 起各版本 | **部分实现**：引擎已有实体、物理/AI/战斗/伤害、经验球/状态效果与 `ParityMobRuntime`/`BaseMobRuntime` 共享行为；核心基线 160 个实体路径、`deepfreeze` 有霜咬/冰球；15 个基础物种已接入自然生成/AI/繁殖，完整官方生物名录与专用 AI 未实现。 | 依赖 `biomes`、`worldgen`、各内容主题、`advancements`、`structures`；伤害类型规则见第 4.2 节。 |
 | `vehicles_riding` | `system-theme` | 船/箱船/竹筏、矿车、轨道、马/驴/骡/骆驼/鹦鹉螺等载具实体与骑乘行为、鞍/挽具/盔甲使用；船/矿车物品本体按材料家族或更新主题归属。 | 1.5、1.6、1.9、1.10、1.11、1.13、1.20、1.21.6、1.21.11 | **仅占位**：核心基线有船/矿车/坐骑实体与物品 ID 占位；骑乘、载具物理、鞍具与箱子容器行为未实现。 | 依赖 `mobs_entities`、`equipment`、`workstations`、`chase_the_skies`、`mounts_of_mayhem`；船/矿车物品与 `wood`/`minerals` 协作。 |
-| `commands_rules` | `system-theme` | 命令树/命令方块/函数/数据包命令、游戏规则、世界边界、计分板、队伍、Boss 条与命令反馈。 | 1.4.2、1.5、1.8、1.12、1.13、1.14、1.20.3、1.21 | **未实现**：当前模块只有 CLI 与网络管理命令，未建立游戏内命令/规则注册表与执行器。 | 依赖核心 API、网络同步、存档与各内容主题；`commands_rules` 完整后供 `administrative`/进度/结构等依赖。 |
+| `commands_rules` | `system-theme` | 命令树/命令方块/函数/数据包命令、游戏规则、世界边界、计分板、队伍、Boss 条与命令反馈。 | 1.4.2、1.5、1.8、1.12、1.13、1.14、1.20.3、1.21 | **部分实现（无独立主题包）**：已实现 `CommandDispatcher`/28 条服务端命令与 18 条本地命令、权限 0–4/别名/补全、访问控制列表、16 条类型化游戏规则与 MVXW v3/MVPL v5 持久化及网络同步；官方 59 条规则/94 条根命令、命令方块/函数/数据包、计分板/队伍/Boss 条待补齐。 | 依赖核心 API、网络同步、存档与各内容主题；`commands_rules` 完整后供 `administrative`/进度/结构等依赖。 |
 
 ### 3.5 当前迁移工作集（21 个内容家族包）
 
@@ -240,12 +240,12 @@
 | `modvoxel.sculk` / `mods:sculk` | `content-family` | `partial` | sculk、deep_dark、sculk_catalyst/sensor/shrieker/vein；block 7 / item 10（17） | 1.19、1.20 | 幽匿行为/监守者/深暗之域归 `wilderness_and_sculk`；依赖 base |
 | `modvoxel.earth` / `mods:earth` | `content-family` | `partial` | earth、soil、farmland、mud、clay、moss；block 19 / item 20（39） | 1.0、1.7、1.19、1.21 | 考古可疑沙/砂砾与荒野红树泥根按主题边界另归；完整主题验收；依赖 base |
 | `modvoxel.minerals` / `mods:minerals` | `content-family` | `partial` | minerals、ores、ore_veins、mineral_blocks、mining；block 27 / item 42（69） | 1.0、1.3.1、1.5、1.8、1.16、1.17 | 下界矿/远古残骸等归下界主题或 base 占位；完整矿物链与矿脉依赖审计；依赖 base、wood、stone |
-| `modvoxel.equipment` / `mods:equipment` | `content-family` | `partial` | equipment、tools、weapons、armor、equipment_enchantments、mounts；block 0 / item 126（126） | 1.0、1.9、1.16、1.21.9、1.21.11 | 附魔运行时归 `brewing_enchanting`；骑乘/载具归 `vehicles_riding`；Copper Age/Mounts 玩法未建；依赖 base、wood、stone、minerals、copper、nether_stone |
+| `modvoxel.equipment` / `mods:equipment` | `content-family` | `partial` | equipment、tools、weapons、armor、equipment_enchantments、mounts；block 0 / item 126（126） | 1.0、1.9、1.16、1.21.9、1.21.11 | 共享附魔运行时已由引擎提供；骑乘/载具归 `vehicles_riding`；Copper Age/Mounts 玩法未建；依赖 base、wood、stone、minerals、copper、nether_stone |
 | `modvoxel.farming` / `mods:farming` | `content-family` | `partial` | farming、crops、food、cooking；block 15 / item 57（72） | 1.0、1.4.2、1.8、1.9、1.14、1.15、1.19 | 完整作物/食物/烹饪交互与动物/交易主题；依赖 base、earth、flora、equipment、minerals |
 | `modvoxel.flora` / `mods:flora` | `content-family` | `partial` | flora、flowers、plants、coral、aquatic_plants、cave_plants、mushrooms；block 156 / item 100（256） | 1.7、1.13、1.14、1.17、1.19、1.20、1.21.5、26.3 | 海洋/洞穴/荒野主题玩法协作与完整主题验收；依赖 base、biomes、color、minerals |
-| `modvoxel.workstations` / `mods:workstations` | `content-family` | `partial` | workstations、stations、containers、lighting、functional_blocks；block 46 / item 41（87） | 1.0、1.14、1.20 | 酿造/附魔/交易/红石系统主题与菜单交互未建；依赖 base、stone、wood、minerals、nether_stone |
-| `modvoxel.biomes` / `mods:biomes` | `content-family` | `partial` | biomes、climate_biome_source、worldgen、features；全局注册 69 个生物群系（`biomes` 主世界群系/气候源 + `deepfreeze` 2 个冷群系 + `base` starter 默认群系） | 1.0、1.7、1.13、1.16、1.17、1.18、1.19、1.20、1.21.4、26.2、26.3 | 结构、进度与群系实体玩法未建；依赖 base、wood、earth、stone、sandstone、deepslate、dripstone、nether_stone、end_blocks、color、deepfreeze |
-| `modvoxel.deepfreeze` / `mods:deepfreeze` | `content-family`（更新主题内容） | `partial` | deepfreeze/deep_freeze、ice、snow、calcite、soulshale、frostbite、freezing、jukebox、jukebox_playlist、sulfur_archetype、features；block 32 / item 34（66） | 1.17、1.20、1.21、1.21.9、26.4 | Deep Freeze 仍有引擎能力边界（酿造/进度运行时、冰柱伤害、光照融化等）；完整行为与跨系统验收；依赖 base、stone、workstations |
+| `modvoxel.workstations` / `mods:workstations` | `content-family` | `partial` | workstations、stations、containers、lighting、functional_blocks；block 46 / item 41（87） | 1.0、1.14、1.20 | 酿造/附魔/红石运行时与服务端菜单交互已实现；炼药锅交互/交易仍待补齐；依赖 base、stone、wood、minerals、nether_stone |
+| `modvoxel.biomes` / `mods:biomes` | `content-family` | `partial` | biomes、climate_biome_source、worldgen、features；全局注册 69 个生物群系（`biomes` 主世界群系/气候源 + `deepfreeze` 2 个冷群系 + `base` starter 默认群系） | 1.0、1.7、1.13、1.16、1.17、1.18、1.19、1.20、1.21.4、26.2、26.3 | 共享进度/结构运行时与 5 个原创结构模板已提供；完整官方结构/群系玩法验收待完成；依赖 base、wood、earth、stone、sandstone、deepslate、dripstone、nether_stone、end_blocks、color、deepfreeze |
+| `modvoxel.deepfreeze` / `mods:deepfreeze` | `content-family`（更新主题内容） | `partial` | deepfreeze/deep_freeze、ice、snow、calcite、soulshale、frostbite、freezing、jukebox、jukebox_playlist、sulfur_archetype、features；block 32 / item 34（66） | 1.17、1.20、1.21、1.21.9、26.4 | 共享酿造/药水/进度运行时已接入；Deep Freeze 剩余引擎边界为冰柱伤害、光照融化与完整跨系统行为；依赖 base、stone、workstations |
 
 补充说明：
 
@@ -263,13 +263,13 @@
 
 **尚未建包的系统主题**（状态见 3.4）：
 
-- 红石与自动化、酿造与附魔运行时、村民/猪灵交易、结构类型/模板/生成、进度/统计、完整生物实体与刷怪、载具/骑乘、游戏内命令与游戏规则；其中实体/战斗/物理有部分共享实现，红石/酿造/交易/结构/进度/载具/命令规则尚无完整实现或主题包。
+- 红石与自动化、酿造/药水/附魔运行时、进度/统计、玩家经验与状态效果、16 条游戏规则/服务端与本地命令均已有共享或引擎/网络实现，但尚无独立主题包；村民/猪灵交易、完整官方结构数据、完整生物名录与刷怪、载具/骑乘、官方规则/命令/计分板/队伍/数据包仍待补齐。
 
 **共享层与迁移缺口**：
 
-- `advancements`、`structures`、`damage types` 注册、`game rules`、`commands` 等字典/系统尚未进入完整 API 注册表。
-- 43 个官方附魔保留在 base 共享占位；`equipment` 另有自定义附魔 `sure_grip`。未建包玩法与系统主题的官方 block/item 路径由 base 占位 599 条（block 158、item 441，owner `modvoxel.base`）；`content/ownership/26.4.1.tsv` 已完成路径级唯一归属，主题归属 2398 条（block 1153、item 1245）。
-- Deep Freeze 仍有引擎能力边界：酿造/进度运行时、冰柱伤害、光照融化等机制待补齐；这些边界登记在 `deep_freeze` 缺口并保留 base 占位或未建系统主题。
+- `advancements`、`structures`、`damage types` 官方数据注册与完整扩展字典仍待补齐；原创进度/规则/命令/经验/效果/药水运行时已存在。
+- 43 个官方附魔保留在 base 共享占位；`equipment` 另有自定义附魔 `sure_grip`。未建包玩法与系统主题的官方 block/item 路径由 base 占位 599 条（block 158、item 441，owner `modvoxel.base`）；`content/ownership/26.4.1.tsv` 已完成路径级唯一归属，主题归属 2398 条（block 1153、item 1245）；`modvoxel.base:data/advancements.tsv` 提供 7 条基础原创进度。
+- Deep Freeze 剩余引擎能力边界为冰柱伤害、光照融化与部分专属交互；酿造/药水/进度运行时已接入；这些边界登记在 `deep_freeze` 缺口并保留 base 占位或未建系统主题。
 - `content/targets/26.4.1.json` 的 `status` 为 `migration`，23 个包清单均声明 `status`（`base: partial`、`kit: complete`、21 主题 `partial`）；`migration` 选择非 placeholder 主题，`complete` 规则仅选择完整主题并已实现。
 - `ContentPackCatalogLoader` 支持包独立 SemVer（包版本、描述符、pin 三者一致）并与产品版本分离；Gradle 项目版本继续与产品版本 `0.1.0` 保持一致。
 
@@ -319,12 +319,12 @@
 | `enchantments` | API `ENCHANTMENT`；最终注册表 44；base 占位表 43 行（43 个官方附魔保留 base 共享占位），`equipment` 有自定义 `sure_grip`。 | 附魔定义归 `equipment`/`brewing_enchanting` 规则域；附魔运行时归系统主题；核心占位在主题完整后迁出。 |
 | `recipes` | API `RECIPE`；核心有共享 starter/cooking 基线；候选主题各自注册局部配方。 | 配方随结果/主要方块的主归属主题或系统主题；跨主题输入通过标签/依赖引用；不得重复注册同一配方路径。 |
 | `loot` | API `LOOT_TABLE`；核心基线生成普通方块掉落占位；主题注册完整掉落实例。 | 战利品表随被掉落方块/实体/结构的主题归属；共享占位仅存在于基线阶段。 |
-| `advancements` | 尚未进入 API 注册表；`content-parity` 记录 0/1919。 | 归系统主题 `advancements`；触发条件依赖内容主题；完整后按进度 ID 归属系统主题。 |
+| `advancements` | 运行时已提供 `AdvancementManager`/`PlayerProgress` 与 `modvoxel.base:data/advancements.tsv` 的 7 条原创进度；官方进度尚未注册，`content-parity` 记录 0/1919。 | 归系统主题 `advancements`；触发条件依赖内容主题；完整官方进度按官方 ID 归属系统主题。 |
 | `tags` | API 标签服务与 `TagKey`；`core` 持有共享键与根词汇。 | 标签键与共享词汇归 `core`；成员绑定归各自内容主题；禁止多个主题定义同名共享标签语义。 |
 | `biomes` | API `BIOME`；最终注册表 69；`biomes` 提供主世界群系数据与 `modvoxel.base:starter` 气候源，`deepfreeze` 持有 `cold_peaks`/`ice_caves`，base starter 提供默认 `meadow`。 | 官方群系由 `biomes` 与更新主题按规则分割；`deepfreeze` 自有群系归 deepfreeze，`biomes` 气候源通过依赖选择；核心 starter 保留最小默认群系。 |
-| `structures` / `structure templates` | 尚未进入 API；无结构实现。 | 结构类型、结构集、模板、结构池归系统主题 `structures`；具体更新结构内容和战利品依赖 `structures`，按 ID 唯一归属更新主题或系统主题。 |
+| `structures` / `structure templates` | 5 个原创结构模板与 5 个结构宝箱战利品表已由 `mods:biomes` 加载并生成；官方结构注册表/结构模板管线尚未建立，`content-parity` 覆盖率仍为零。 | 结构类型、结构集、模板、结构池归系统主题 `structures`；具体更新结构内容和战利品依赖 `structures`，按 ID 唯一归属更新主题或系统主题。 |
 | `damage types` | 只有玩法层 `DamageKind`/`DamageSource`；未完整注册。 | 伤害类型注册归 `mobs_entities`/核心共享字典规则；内容主题只声明关联伤害来源，不复制类型定义。 |
-| `game rules` / `commands` | 尚未建模游戏内规则/命令系统。 | 归系统主题 `commands_rules`；命令/规则 ID 由该系统主题持有，内容主题通过公共 API 注册规则或命令扩展。 |
+| `game rules` / `commands` | 运行时已提供 16 条类型化游戏规则、28 条服务端命令与 18 条本地命令、权限/补全/访问控制，官方 59 条规则/94 条根命令尚未注册为官方扩展字典。 | 归系统主题 `commands_rules`；官方命令/规则 ID 由该系统主题持有，内容主题通过公共 API 扩展规则或命令。 |
 | `fluids` | API `FLUID`；`base` 提供 water/lava 与流体交互。 | 流体基础契约归 `core`；主题新增流体通过核心流体注册或对应玩法主题，ID 唯一归属；流体渲染/模拟由共享能力处理。 |
 | `dimensions` | API `DIMENSION`；`base` 提供 starter 维度。 | 核心提供默认维度/starter；完整维度（下界/末地）由对应玩法主题或 `biomes`/世界生成依赖协作，不重复注册 starter 维度。 |
 | `jukebox songs` / `sulfur archetypes` 等扩展字典 | `deepfreeze` 已定义 `JukeboxSong` 与 `SulfurCubeArchetype` 类型并注册 `flurry`/`cold`。 | 扩展字典类型由对应更新/系统主题声明；条目随主归属主题，`originUpdates` 多值记录；核心基线只保留迁移前占位。 |
@@ -391,6 +391,6 @@ profile 生成与校验机制：
 - 2025–2026 年版本的日期、官方名称、发布说明与 26.4.1 统计以仓库 [`vanilla-26.4.1.md`](vanilla-26.4.1.md) 中的官方页面、版本清单、服务端 jar 数据生成器报告为主，并与 Minecraft Wiki 交叉核对；本地官方页面副本位于 `.work/`，仅用于核验，不提交到仓库。
 - 1.21.11 下界合金马铠来自官方发布说明与 Minecraft Wiki 新增列表；1.21.5 探索者地图与村庄地图物品化来自 Minecraft Wiki 1.21.5 新增列表；26.3 完成范围、重命名列表、废弃营地 18 个生物群系变体与 18 个结构文件来自官方 26.3 发布说明及 26.4.1 服务端数据包。
 - 1.20.3 的 `Bats and Pots` 属于后来追溯命名；1.1、1.2.1、1.3.1 没有官方主题名；1.0.0 官方名称为 Adventure Update (Part 2)。
-- 实现状态与最终验证：21 个内容家族包的范围与 `originUpdates` 来自 `content/packs/*.json`，归属计数来自 `content/ownership/26.4.1.tsv`（2997 条），最终注册表计数来自 `.work/liquid-final-verify/tools-run.log`（blocks 1314、items 1691、recipes 1079、loot 1209、biomes 69、BE 52、entities 164、effects 42、enchantments 44、sounds 2051、particles 129、menus 27、dimensions 1、fluids 2）；最终 clean 构建与冒烟证据位于 `.work/liquid-final-verify/`（344 个任务、381 项测试全部通过、33/33 个模块资源校验通过）。
+- 实现状态与最终验证：21 个内容家族包的范围与 `originUpdates` 来自 `content/packs/*.json`，归属计数来自 `content/ownership/26.4.1.tsv`（2997 条），最终注册表计数来自 `.work/mechanics-final-verify/tools-info.log`（blocks 1314、items 1691、recipes 1079、loot 1214、biomes 69、BE 52、entities 164、effects 42、enchantments 44、sounds 2051、particles 129、menus 27、dimensions 3、fluids 2）；最终 clean 构建与冒烟证据位于 `.work/mechanics-final-verify/`（344 个任务、441 项测试全部通过、33/33 个模块资源校验通过）。
 - 最终构建命令：`./gradlew clean build verifyContentPacks verifyThemeOwnership verifyVersionMetadata --console=plain`；`verifyThemeOwnership`、`verifyContentPacks`、`verifyVersionMetadata` 全部通过；运行期 `ContentProfile`/`ContentOwnership`、app `RuntimeBootstrap` 与 Android `BundledMods` 校验已接入。
 - 本仓库所有内容、数据、资源与代码均为原创实现，不包含 Mojang 源代码、资源、音频、纹理或数据文件；外部资料仅用于版本事实与行为规格核对。

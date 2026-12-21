@@ -309,9 +309,10 @@ HUD 和 Unicode 文本。正常运行时不会每帧调用 `glGetError`；
   拖动不会请求覆盖层重绘。`AndroidPlayer` 更新 `PlayerBody`，通过
   引擎 `BlockActions` 应用破坏/放置，并在 `ChunkRenderer` 中将受影响的区块标记为脏。
 - `AndroidPlayer` 缓存眼睛/视角姿态、`SceneState`/快捷栏状态、HUD 状态与射线检测目标；
-  `sceneState(atlas)` 和 `hudState(atlas)` 在相机姿态、
-  选中槽位、物品栏堆叠、生命值或氧气确实变化之前返回缓存的不可变对象。快捷栏填充使用有界
-  top-k 选择，避免对所有已注册物品排序。
+  `sceneState(atlas)` 和 `hudState(atlas)` 在相机姿态、选中槽位、物品栏堆叠、生命值、饥饿、氧气、
+  护甲或累计经验确实变化之前返回缓存的不可变对象。HUD 状态条从共享 `PlayerBody` 读取生命、食物、氧气，
+  按 HEAD/CHEST/LEGS/FEET 装备槽的 `armorPoints` 汇总护甲，并通过 `Experience` 曲线提供等级与经验进度。
+  快捷栏填充使用有界 top-k 选择，避免对所有已注册物品排序。
 - `GameRenderer` 按世界刻缓存 `EnvironmentState`，按眼睛姿态/刻缓存 `LiquidViewState`，
   还缓存目标 `SceneOverlay`/`TargetOverlay` 以及 HUD/模态 `UiCanvas`/`UiMesh`；单个可复用的
   `HudOverlaySource` 报告内容版本，当除限频 1 Hz 选中槽脉冲更新外没有变化时跳过重建 HUD
@@ -320,8 +321,11 @@ HUD 和 Unicode 文本。正常运行时不会每帧调用 `glGetError`；
   toast 与 tooltip。
 - `DayNightClock` 提供环境时间；`SceneRenderer` 渲染地形、粒子、通用
   液体、HUD、模态 UI 与文本。
-- `PlayerState` 被捕获到 `files/saves/player.properties`；世界状态通过
-  `GameRuntime.save` 保存到 `files/saves/world.mvxw`。
+- `PlayerState` 被捕获到 `files/saves/player.properties`（`PlayerStateStore.FORMAT_VERSION = 2`）；世界状态通过
+  `GameRuntime.save` 保存到 `files/saves/world.mvxw`。v2 文件保存位置/朝向/快捷栏/飞行/时间、生存字段
+  `health`、`food`、`saturation`、`exhaustion`、`airSupply`、`dead` 以及可选 `hasRespawnPoint` +
+  `respawnX/Y/Z`；读取严格校验 `formatVersion == 2`、数值有限性与生存范围，其他版本、损坏字段或缺失值
+  返回空状态与诊断警告（无版本兼容迁移），保存经临时文件原子替换且不遗留临时文件。
 - 热路径日志仅限状态转换和周期摘要；粒子数量变化不逐帧记录，
   `DebugHistory` 仅在调试覆盖层打开时记录。
 
@@ -380,9 +384,10 @@ Android 使用与客户端其余部分相同的通用液体模型，不包含硬
   `uUnderwater` uniform，并用当前流体的 `fogColor` 替换雾 RGB（与
   桌面 GL/GLES/Vulkan 会话一致）。`HudBuilder` 使用相同的 `UnderwaterState` 生成屏幕色调
   与暗角，因此水和熔岩产生不同的雾/色调行为。
-- 流体运动、游泳、浮力、阻力、氧气消耗、溺水伤害、伤害性流体伤害与
-  自动重生都来自共享 `PlayerBody` 和引擎流体系统。`AndroidPlayer`
-  只提供 `TouchSnapshot` 输入，并读取 `PlayerBody.health()` / `airSupply()` 供 HUD 使用。
+- 流体运动、游泳、浮力、阻力、氧气消耗、溺水伤害、伤害性流体伤害、坠落伤害、床重生点、
+  消耗品使用与自动重生都来自共享 `PlayerBody` 和引擎生存/流体系统。`AndroidPlayer`
+  只提供 `TouchSnapshot` 输入，并读取 `PlayerBody.health()`/`foodLevel()`/`airSupply()` 与装备护甲点
+  供 HUD 使用；`captureState`/`restoreState` 会保存并恢复 `PlayerState` v2 的完整生存与重生点字段。
 
 ### 3.5 共享 UI 集成与扩展点
 
@@ -398,6 +403,10 @@ Android 驱动共享 `client-core/ui` 框架，复用统一界面实现：
 - `InventoryScreen` 使用 `runtime.registries()`（完整的五参数构造函数）构造，
   因此共享配方书会枚举真实配方注册表并显示真实条目；合成/装备/物品栏标签页、
   配方搜索、分类筛选、分页和存储槽位都操作实时 Android 物品栏模型。
+- 玩法目标为 `WorkstationMenu.isWorkstationBlock` 时，`AndroidPlayer` 记录打开请求并在 GL 线程
+  推入共享 `ContainerScreen`/`ContainerModel`，复用真实 `WorkstationMenu` 与 `MenuSession`
+  处理工作台/熔炉族/切石/砂轮/铁砧/锻造/织布/制图/制箭/讲台、附魔台、酿造台及箱子/通用容器，支持拖拽、丢弃、
+  数字键快捷栏交换、切石结果选择、附魔候选选择与酿造进度及光标/临时输入回写。
 - HUD 新增元素与界面通过 `UiOverlayComposer.paint(canvas, uiHost, text,
   hudState, debugInfo, debugHistory, uiRegistry)` 组合到可复用的 `UiCanvas`。
   `GameRenderer` 中单一可复用的 `HudOverlaySource` 实现缓存生成的 `UiMesh`，
@@ -630,7 +639,7 @@ GL 资源重建后仍保留；`ChunkRenderer` 会在新上下文上重新上传�
 重复 id、未知字段与 `ContentProfile` 包集合），`BundledMods` 从该资源读取预加载
 `ModDescriptor` 列表（按依赖顺序），并将每个 `PreloadedModSource` 包装在轻量 `ModSource` 适配器中，
 使 origin 报告不调用 Android 启动类加载器不支持的 `ClassLoader.getName()`。描述符的唯一来源是
-生成资源，Java 代码中不保存元数据副本。22 个内容包共提供 94 个资源文件（136,211 B，含 22 个
+生成资源，Java 代码中不保存元数据副本。22 个内容包共提供 95 个资源文件（137,459 B，含 22 个
 根描述符与 73 个数据表 TSV），`mods:kit` 另提供 `modvoxel.kit/data/shapes.tsv`（1,725 B）。
 `AndroidMods` 首先返回所有内置源，为运行时包保留所有内置模组 ID，然后追加在 `files/mods` 中
 发现的运行时包。
@@ -664,28 +673,28 @@ GL 资源重建后仍保留；`ChunkRenderer` 会在新上下文上重新上传�
 
 | 检查项 | 结果 |
 | --- | --- |
-| `./gradlew clean build verifyContentPacks verifyThemeOwnership verifyVersionMetadata --console=plain`（JDK 25，Gradle 9.9.4） | `BUILD SUCCESSFUL`；**344 个可执行任务**（333 executed、11 up-to-date）；**381 项测试**，0 失败 / 0 错误 / 0 跳过；Android **28 项测试**，0 失败；Android lint **0 错误 / 7 警告**；**33/33 个模块资源校验通过**；clean debug APK `modules/android/build/outputs/apk/debug/android-debug.apk`：**2,072,718 字节**，SHA-256 `29a50f43fb094c1e8b278cc5204197a633ee095f82000be97a50eaa45c1d1808`；未签名 release APK **1,414,175 字节**，SHA-256 `4b2392ec20a7263c3f510b76f7c77f16967e286b5a627575ecf263095465a348` |
-| `./gradlew :android:testDebugUnitTest :android:lint :android:assembleDebug`（JDK 25，Gradle 9.9.4） | `BUILD SUCCESSFUL`；Android **28 项测试**，0 失败；lint **0 错误 / 7 警告**；clean debug APK **2,072,718 字节**，SHA-256 `29a50f43fb094c1e8b278cc5204197a633ee095f82000be97a50eaa45c1d1808` |
+| `./gradlew clean build verifyContentPacks verifyThemeOwnership verifyVersionMetadata --console=plain`（JDK 25，Gradle 9.9.4） | `BUILD SUCCESSFUL`；**344 个可执行任务**（333 executed、11 up-to-date）；**441 项测试**，0 失败 / 0 错误 / 0 跳过；Android **29 项测试**，0 失败；Android lint **0 错误 / 7 警告**；**33/33 个模块资源校验通过**；clean debug APK `modules/android/build/outputs/apk/debug/android-debug.apk`：**2,341,561 字节**，SHA-256 `14180b3c0f3cce434e263b9591701537c3b36cc3b38d97317f08e2769865a009`；未签名 release APK **1,594,968 字节**，SHA-256 `744acc7e680d9bd2d3ed32d31bd65594e21fcf65e3e6e524cb6cea9aa9cc2db2` |
+| `./gradlew :android:testDebugUnitTest :android:lint :android:assembleDebug`（JDK 25，Gradle 9.9.4） | `BUILD SUCCESSFUL`；Android **29 项测试**，失败 0；lint **0 错误 / 7 警告**；clean debug APK **2,341,561 字节**，SHA-256 `14180b3c0f3cce434e263b9591701537c3b36cc3b38d97317f08e2769865a009` |
 | `./gradlew :app:test`（增量运行时入口） | `BUILD SUCCESSFUL`；`AppCommandLineTest`（1）、`ContentOwnershipTest`（1）与 `GameRuntimeTest`（4）共 **6 项测试**，包含水扩散/下落、profile 与 ownership 运行期校验 |
 
 Android 测试类：`BundledModsTest`（3）、`AndroidAudioBackendTest`（1）、
-`AndroidAudioPerformanceTest`（1）、`AndroidPlayerTest`（4）、`DayNightClockTest`（1）、
+`AndroidAudioPerformanceTest`（1）、`AndroidPlayerTest`（5）、`DayNightClockTest`（1）、
 `PlayerStateStoreTest`（1）、`GameLoopClockTest`（1）、`TouchControlsTest`（3）、
 `TouchControlsCachingTest`（1）、`AndroidModPackageScannerTest`（3）、`ModPackageCacheTest`（2）、
 `AndroidPerfRecorderTest`（1）、`AndroidQualityGovernorTest`（1）、`AndroidQualityPresetTest`（1）、
 `AndroidTextInputControllerTest`（1）、`AndroidViewportMetricsTest`（2）以及
-`AndroidGlesSurfaceTest`（1），共 **28 项测试**。Android 测试覆盖触控/指针映射与快照复用、固定步长刻进、快捷栏选择、玩家移动/动作/流体生存/HUD 与状态缓存、生成的 bundled 模组资源读取/严格校验、运行时模组包验证/缓存、IME 文本控制器、DPI 安全区视口与坐标映射、零尺寸表面帧与负尺寸拒绝、音频后端与性能、基准摘要，以及画质预设/调速器的滞回、冷却、宽限帧和最小边界行为。内容数量与 ID 从注册表发现；Android 代码或测试中没有硬编码的基础内容总量或具体液体方块 ID。
+`AndroidGlesSurfaceTest`（1），共 **29 项测试**。Android 测试覆盖触控/指针映射与快照复用、固定步长刻进、快捷栏选择、玩家移动/动作/流体生存/消耗品/坠落伤害/床重生点/HUD（生命、饥饿、氧气、护甲）与状态缓存、共享工作站打开请求与容器界面数据流、`PlayerStateStore` v2 往返及非 v2/损坏字段拒绝、生成的 bundled 模组资源读取/严格校验、运行时模组包验证/缓存、IME 文本控制器、DPI 安全区视口与坐标映射、零尺寸表面帧与负尺寸拒绝、音频后端与性能、基准摘要，以及画质预设/调速器的滞回、冷却、宽限帧和最小边界行为。内容数量与 ID 从注册表发现；Android 代码或测试中没有硬编码的基础内容总量或具体液体 ID。
 
 ### APK 检查
 
 当前 clean debug APK（versionCode `1`，versionName `0.1.0`，内嵌 `modvoxel/version.properties` 为 `0.1.0`）：
 
 - 路径：`modules/android/build/outputs/apk/debug/android-debug.apk`
-- 大小：`2,072,718` 字节
-- SHA-256：`29a50f43fb094c1e8b278cc5204197a633ee095f82000be97a50eaa45c1d1808`
-- Debug 签名；**未签名 release APK：** `modules/android/build/outputs/apk/release/android-release-unsigned.apk` — **1,414,175 字节**，SHA-256 `4b2392ec20a7263c3f510b76f7c77f16967e286b5a627575ecf263095465a348`；versionCode `1`、versionName `0.1.0`、内嵌 `modvoxel/version.properties` 为 `0.1.0`。
-- 复现：`./gradlew clean build verifyContentPacks verifyThemeOwnership verifyVersionMetadata --console=plain`（JDK 25，Gradle 9.9.4；证据位于 `.work/liquid-final-verify/`）；（28 项 Android 测试，0 失败，lint 0 错误 / 7 警告）。
-- 组成：debug APK 含 25 个 DEX 文件，未签名 release APK 含 2 个 DEX 文件（`unzip -l`，已在当前 APK 上验证）；归档包含 134 个资源条目（587,499 B），其中包括 `assets/modvoxel/bundled-mods.json`（10,672 B，22 个模组）、`assets/modvoxel/shaders/gles/` 与 `modvoxel/shaders/gles/` 下的八个共享着色器资源、73 个模组数据 TSV、23 个 UI/图标/字形资源以及 `modvoxel/version.properties`（`0.1.0`）。全部 22 个可加载内容包及 `mods:kit` 类均已打包；内置模组描述符的唯一来源是 `generateBundledModsResource` 生成的 `assets/modvoxel/bundled-mods.json`，Java 代码中不保存描述符副本，`BundledMods` 结合 `ContentProfile` 与 `ContentOwnership` 校验包集合与归属。
+- 大小：`2,341,561` 字节
+- SHA-256：`14180b3c0f3cce434e263b9591701537c3b36cc3b38d97317f08e2769865a009`
+- Debug 签名；**未签名 release APK：** `modules/android/build/outputs/apk/release/android-release-unsigned.apk` — **1,594,968 字节**，SHA-256 `744acc7e680d9bd2d3ed32d31bd65594e21fcf65e3e6e524cb6cea9aa9cc2db2`；versionCode `1`、versionName `0.1.0`、内嵌 `modvoxel/version.properties` 为 `0.1.0`。
+- 复现：`./gradlew clean build verifyContentPacks verifyThemeOwnership verifyVersionMetadata --console=plain`（JDK 25，Gradle 9.9.4；证据位于 `.work/mechanics-final-verify/`）；（29 项 Android 测试，0 失败，lint 0 错误 / 7 警告）。
+- 组成：debug APK 含 25 个 DEX 文件，未签名 release APK 含 2 个 DEX 文件（`unzip -l`，已在当前 APK 上验证）；归档包含 135 个资源条目（588,747 B），其中包括 `assets/modvoxel/bundled-mods.json`（10,672 B，22 个模组）、`assets/modvoxel/shaders/gles/` 与 `modvoxel/shaders/gles/` 下的八个共享着色器资源、74 个模组数据 TSV、23 个 UI/图标/字形资源以及 `modvoxel/version.properties`（`0.1.0`）。全部 22 个可加载内容包及 `mods:kit` 类均已打包；内置模组描述符的唯一来源是 `generateBundledModsResource` 生成的 `assets/modvoxel/bundled-mods.json`，Java 代码中不保存描述符副本，`BundledMods` 结合 `ContentProfile` 与 `ContentOwnership` 校验包集合。
 
 `clean` 构建是规范的打包结果，APK 包含所有必需的 Android、基础模组、文本/IME、
 通用液体、共享 UI 与性能类，已通过 `dexdump` / `unzip -l` 检查。
@@ -703,10 +712,10 @@ uses-gl-es: '0x30000'
 
 `dexdump`/DEX 字符串检查确认 APK 包含 `dev.modvoxel.mods.base.BaseMod`、Android 客户端类
 （`MainActivity`、`AndroidModLogFactory`、`AndroidGlesPipeline`、`AndroidQualityGovernor`）
-以及共享 UI/文本/液体类。`unzip -l` 确认 134 个资源条目（587,499 B）：
+以及共享 UI/文本/液体类。`unzip -l` 确认 135 个资源条目（588,747 B）：
 `assets/modvoxel/bundled-mods.json`（10,672 B，22 个模组）、`assets/modvoxel/shaders/gles/` 与
 `modvoxel/shaders/gles/` 下的八个共享着色器资源（`terrain`、`hud`、`overlay` 和 `text`
-顶点/片段阶段）、73 个模组数据 TSV、23 个 UI/图标/字形资源以及 `modvoxel/version.properties`
+顶点/片段阶段）、74 个模组数据 TSV、23 个 UI/图标/字形资源以及 `modvoxel/version.properties`
 （`0.1.0`）。`aapt2 dump badging` 确认包名、API 级别、可启动 Activity、
 `uses-gl-es: '0x30000'` 以及可选触摸屏特性。
 
@@ -830,14 +839,14 @@ OpenGL ES 3.1 translator），证据位于 `.work/android-resize/`。以下验�
   `final-save.log` 和 `final-cold-restart.log`，位于 `.work/android-resize/` 下。
 - 无窗口模拟器进程在 `swiftshader_indirect` 下仍偶发以宿主状态 `0xC0000005`
   退出；最终尺寸/UI 检查在新的 `-gpu host` 启动上完成。
-- 最终 clean 验证（`.work/liquid-final-verify/`）：`./gradlew clean build verifyContentPacks verifyThemeOwnership verifyVersionMetadata --console=plain`（JDK 25，Gradle 9.9.4）完成
-  **344 个可执行任务**（333 executed、11 up-to-date）、**381 项测试**、0 失败 / 0 错误 / 0 跳过，
-  Android **28 项测试**、0 失败，Android lint **0 错误 / 7 警告**，33/33 个模块资源校验通过。
-  当前 clean debug APK 为 **2,072,718 字节**，SHA-256
-  `29a50f43fb094c1e8b278cc5204197a633ee095f82000be97a50eaa45c1d1808`；未签名 release APK 为
-  **1,414,175 字节**，SHA-256 `4b2392ec20a7263c3f510b76f7c77f16967e286b5a627575ecf263095465a348`。
+- 最终 clean 验证（`.work/mechanics-final-verify/`）：`./gradlew clean build verifyContentPacks verifyThemeOwnership verifyVersionMetadata --console=plain`（JDK 25，Gradle 9.9.4）完成
+  **344 个可执行任务**（333 executed、11 up-to-date）、**441 项测试**、0 失败 / 0 错误 / 0 跳过，
+  Android **29 项测试**、0 失败，Android lint **0 错误 / 7 警告**，33/33 个模块资源校验通过。
+  当前 clean debug APK 为 **2,341,561 字节**，SHA-256
+  `14180b3c0f3cce434e263b9591701537c3b36cc3b38d97317f08e2769865a009`；未签名 release APK 为
+  **1,594,968 字节**，SHA-256 `744acc7e680d9bd2d3ed32d31bd65594e21fcf65e3e6e524cb6cea9aa9cc2db2`。
   两者均打包全部 22 个可加载内容包及 `mods:kit`，versionCode `1`、versionName `0.1.0`、内嵌
-  `modvoxel/version.properties` 为 `0.1.0`，并各包含 134 个资源条目（587,499 B）；证据位于 `.work/liquid-final-verify/`。
+  `modvoxel/version.properties` 为 `0.1.0`，并各包含 135 个资源条目（588,747 B）；证据位于 `.work/mechanics-final-verify/`。
 
 - 完整软键盘告示牌编辑器会话、实体 Android 设备以及强制同进程 EGL
   上下文丢失仍未实际演练；共享告示牌编辑器和上下文哨兵重建代码
@@ -866,7 +875,8 @@ High -> Medium -> Low -> Auto -> High 并打开暂停/物品栏单独验证（`:
   `(8.5, 75.0, 8.5)` 变为 `(6.98, 75.0, 7.36)`；后台化保存了世界和玩家状态，
   冷重启恢复了相同位置、偏航、俯仰、槽位、飞行状态与一天中时间
   （`final-save-restart.log`）。
-- 普通地形使用共享 HUD 渲染；来自 `HudState` 的生命条在快捷栏上方可见。
+- 普通地形使用共享 HUD 渲染；来自 `HudState` 的生命、饥饿、氧气、护甲与经验等级/进度在快捷栏上方由共享
+  `HudOverlayRenderer` 绘制；Android `AndroidPlayer.hudState` 按真实数值与缓存失效路径生成该状态（经验条使用共享 `Experience` 曲线）。
   一次触控 `BREAK` 产生 20 个实时方块碎片粒子并更新了被破坏的区块。
 - 共享 `UiHost` 暂停与物品栏界面通过 `UiOverlayComposer` 渲染；点击
   暂停界面 Resume 按钮关闭界面，返回导航同时关闭暂停和物品栏。
@@ -912,7 +922,7 @@ High -> Medium -> Low -> Auto -> High 并打开暂停/物品栏单独验证（`:
   触控视角/摇杆移动、中文 Unicode 文本、返回导航、后台保存/冷重启，以及上表中的
   参考基准配置。
 - 仅单元测试：`AndroidTextInputController` 组合/提交/删除/选区/键盘/
-  剪贴板语义；`AndroidPlayer` HUD 推导、状态缓存失效与共享流体
+  剪贴板语义；`AndroidPlayer` HUD 推导（含生命/饥饿/氧气/护甲）、状态缓存失效、消耗品/坠落/床重生点与 `PlayerStateStore` v2 持久化、共享流体
   游泳/溺水/伤害；`TouchControls` 快照复用/视觉失效以及竖屏目标
   几何与密度灵敏度；`AndroidViewportMetrics` DPI/安全区视口与指针
   映射；`AndroidGlesSurface` 零尺寸/负尺寸帧；`AndroidPerfRecorder` 预热/百分位/分解格式化；
@@ -929,8 +939,11 @@ High -> Medium -> Low -> Auto -> High 并打开暂停/物品栏单独验证（`:
 
 - 仅实现了 OpenGL ES 3.0。没有 Vulkan/NDK 后端、CMake 依赖或回退
   到 ES 2.0 路径；不支持 ES 3.0 的设备会显示初始化错误。
-- HUD 状态条显示来自共享 `PlayerBody` 的生命值与氧气；饥饿与护甲数据待
-  共享身体暴露权威数值后补充，对应槽位保持空白。
+- HUD 状态条显示来自共享 `PlayerBody` 的真实生命、饥饿、氧气，以及按当前 HEAD/CHEST/LEGS/FEET 装备
+  `armorPoints` 汇总的护甲，并按累计经验曲线显示 XP 等级/进度。
+- 工作站/容器界面由共享 `ContainerScreen`/`ContainerModel` 与真实 `WorkstationMenu`/`MenuSession` 驱动，
+  支持拖拽、丢弃、快捷栏交换、切石选择、附魔台候选与酿造进度；Android 本地会话通过 `LocalCommandService`
+  执行本地命令并显示进度奖励日志（本轮模拟器流程未专门演练该命令/进度交互）；炼药锅交互、部分弓/三叉戟/重锤专属附魔行为与村民交易仍待补齐。
 - 告示牌编辑器使用 Android `SignEditorRenderer` / 隐藏 IME 桥接渲染的共享模型，
   与 `UiHost` 界面路径并行；模拟器运行未演练完整软键盘告示牌编辑会话，
   尽管同一桥接/控制器路径已通过共享 UI 文本字段演练（输入、Backspace、

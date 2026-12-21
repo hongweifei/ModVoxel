@@ -108,9 +108,13 @@
 - 内容由 `mods:base` 核心基线与 active profile 中的 21 个 `partial` 内容家族包通过公共 API
   注册；当前 `migration` profile 含 22 个可加载模组描述符，状态与缺口见
   [`content-themes.md`](content-themes.md)。最终注册表含 blocks 1314、items 1691、
-  recipes 1079、loot 1209、biomes 69、BE 52、entities 164、effects 42、enchantments 44、
-  sounds 2051、particles 129、menus 27、dimensions 1、fluids 2；方块、物品、配方、战利品表、
+  recipes 1079、loot 1214、biomes 69、BE 52、entities 164、effects 42、enchantments 44、
+  sounds 2051、particles 129、menus 27、dimensions 3、fluids 2；方块、物品、配方、战利品表、
   生物群系、实体、状态效果、附魔、菜单、粒子与声音事件通过数据/API 类型描述。
+- 引擎提供确定性经验曲线与经验球、进度/玩家进度、16 条类型化游戏规则与时间/天气状态、
+  48 个药水定义/状态效果、44 个附魔与 `EnchantmentRuntime`、附魔台/5 槽 `BrewingStandBlockEntity`、
+  铁砧/砂轮/锻造规则、28 条服务端命令的 `CommandDispatcher`（权限/别名/补全），以及
+  `BinaryWorldStorage` 的 MVXW v3（含时间/天气/16 条规则）与 `WorldGroup` 的 MVXG v1 清单。
 - 世界生成是由维度/生物群系内容驱动的有序 `WorldGenStage` 管线（默认包括
   `TerrainStage`、`SurfaceStage`、`DecorationStage`）。模组可以订阅区块
   生成以及方块/状态/刻事件。
@@ -134,11 +138,12 @@
   其会话分解为共享 `SessionContext` 的渲染线程协作者
   （`WorldManager`、`UiSession`、`ScreenRouter`、`InputRouter`、`SignEditorController`、
   `AudioController`、`FrameRenderer`、`AmbientEffects`、`CursorManager`、基准/尺寸调整辅助类），
-  位于 `ClientSession` 门面之后。参见 [`desktop.md`](desktop.md)。
+  位于 `ClientSession` 门面之后，并通过共享 `LocalCommandService` 执行本地命令、进度奖励与
+  `ChatModel` 命令桥；参见 [`desktop.md`](desktop.md)。
 - Android（`android`）承载 GLES 3.0 客户端，包含 `AudioTrack`、共享 UI/图集/液体/玩家
-  代码以及预加载的内置/运行时模组。参见 [`android.md`](android.md)。
+  代码（含经验条、附魔台/酿造台容器界面与本地命令桥）以及预加载的内置/运行时模组。参见 [`android.md`](android.md)。
 - 共享 `client-core/ui` 框架提供持久化的 `UiHost` 栈、主题/布局/
-  视口系统、本地化表、界面、扩展注册表与模组 UI 钩子；当前 UI API 版本为 `1.0`，
+  视口系统、本地化表、界面（含附魔候选/酿造进度与经验 HUD）、扩展注册表与模组 UI 钩子；当前 UI API 版本为 `1.0`，
   主题 JSON schema 为 `modvoxel-ui-theme/1`；参见
   [`ui.md`](ui.md)。Unicode 文本/输入法所有权在各平台间共享；参见
   [`text-input.md`](text-input.md)。
@@ -149,8 +154,9 @@
 ## 网络与专用服务器
 
 `network` 实现原创网络协议 `modvoxel:main` 版本 1，支持内容指纹登录、
-权威物品栏/装备/生存与容器处理、实体同步、玩家
-附属文件持久化以及区块/玩家/聊天/保活流程。参见 [`network.md`](network.md)。
+权威物品栏/装备/生存与容器处理（含附魔台/酿造台）、实体同步、命令目录/反馈/补全/权限与访问控制、
+16 条规则与时间/天气/进度/经验/状态效果同步、玩家 `MVPL` v5 附属文件持久化以及
+区块/玩家/聊天/保活流程。参见 [`network.md`](network.md)。
 
 ## 性能与质量架构
 

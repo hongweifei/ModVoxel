@@ -152,6 +152,7 @@ modules/desktop/tools/compile-shaders.sh
   - `ParticleConfigTest`、`EnvironmentConfigTest`、`SemanticPaletteResourceTest` - 粒子/环境/语义调色板资源的严格加载、确定性与非法配置快速失败。
   - `UnderwaterOverlayTest`、`UnderwaterStateTrackerTest` - 全屏水下色调在多种视口/DPI 缩放下严格覆盖裁剪空间且无内缩边缘色带、天空随浸没强度平滑淡出并在完全浸入时隐藏；进入阈值 `0.25`、退出滞回 `0.125`、逐帧强度步进 `0.125` 与水面上下浮动不闪烁。
   - `ChunkRendererFluidUpdateTest` - 流体状态变化触发区块网格自动重建并更新表面高度，跨区块边界的流体变化同时重建相邻区块。
+  - `RedstoneBlockVisualTest` - 红石线/元件状态暴露功率、连接方向、发光与状态精灵。
   - `WaterAnimationStabilityTest`、`LavaAnimationStabilityTest` - 静态时间位稳定性，随时间平滑交叉淡入淡出，以及水与熔岩的 frame-7->0 连续环绕。
   - `ChunkRendererWaterOrderTest` - 确定性的从远到近半透明区块排序，以及带深度测试/无深度写入的 alpha 管线。
   - `WaterShaderContractTest` - GLES 泛化液体条带分组、图块局部双线性采样、静态 `flowUv` 足迹 LOD、远端图块平均色、连续时间相位、交叉淡入淡出、贪心保护、辉光脉动与热染色，以及非水下 `gl_FrontFacing` 水面背面剔除契约。
@@ -172,13 +173,13 @@ Android 源码编译与单元测试包含在最终干净构建验证中；完整
 
 ## 当前验证
 
-最终干净构建与冒烟日志位于 `.work/liquid-final-verify/`；完整构建与测试计数见 [`testing.md`](testing.md)。最终 `client-core` 163 项（含新增 UI/水体/流动水网格/水下遮罩回归测试）、`desktop` 22 项测试全部通过，构建加载 22 个可加载内容包并冻结注册表。
+最终干净构建与冒烟日志位于 `.work/mechanics-final-verify/`；完整构建与测试计数见 [`testing.md`](testing.md)。最终 `client-core` 172 项（含 UI/水体/水下遮罩/红石状态视觉与工作站容器界面回归测试）、`desktop` 22 项测试全部通过，构建加载 22 个可加载内容包并冻结注册表。
 
 - OpenGL 3.3：`opengl-smoke.log` / `opengl-smoke.png` — 640x360、种子 42、22 模组下 3 帧捕获通过。
 - Vulkan：`vulkan-smoke.log` / `vulkan-smoke.png` — 640x360、种子 42、22 模组下 3 帧捕获通过。
 - 设置界面：`settings-smoke.log` / `opengl-settings.png` — 960x540、22 模组下 5 帧捕获通过（`screen=SETTINGS`）。
-- 水视图：`water-view.log` / `water-view-30.png` — 640x360、种子 42、22 模组下 30 帧捕获通过（`Rendered 30 frames in 916 ms; chunks=169 meshes=118 visibleChunks=51 visibleTriangles=60334 uploads=99 particles=116`）。
-- 专项截图：`.work/water-flow/{opengl-flowing,vulkan-flowing}.png`、`.work/water-fix/fix-opengl-underwater-{960x540,1310x1058,1600x900}.png`、`.work/water-fix/fix-vulkan-underwater-1310x1058.png` 与 `.work/ui-tooltip-fix/recipe-tooltip-hover.png` 已核验。
+- 水视图：`water-view.log` / `water-view-30.png` — 640x360、种子 42、22 模组下 30 帧捕获通过（`Rendered 30 frames in 662 ms; chunks=169 meshes=205 visibleChunks=88 visibleTriangles=177772 uploads=159 particles=113`）。
+- 截图位于 `.work/mechanics-final-verify/{opengl-smoke,vulkan-smoke,opengl-settings,water-view-30}.png`。
 - 着色器与水面契约：`WaterShaderContractTest` 与 `WaterShaderResourcesTest` 验证 GL/GLES/Vulkan 地形片元着色器的图块局部双线性采样、静态 `flowUv` 足迹 LOD、远端图块平均色、连续时间相位与非水下 `gl_FrontFacing` 背面剔除契约；`ChunkMesherTest` 覆盖岸线 culling/侧壁，`SceneRendererResizeTest` 覆盖选中轮廓/裂纹先于半透明水体的提交顺序。GLES 运行期当前环境缺 EGL 库，GLES 着色器语法由 `glslangValidator` 校验，OpenGL/Vulkan 运行截图已核验。
 
 ## 液体材质扩展指南（面向未来）
@@ -203,7 +204,7 @@ Android 源码编译与单元测试包含在最终干净构建验证中；完整
 ### 扩展规模与限制
 
 - 当前限制：每个图集 **32 个液体材质组**（`LiquidMaterialTable.MAX_MATERIALS`），每组 8 个连续帧；溢出时抛出诊断信息并保持完整着色器效果。
-- 图集布局保留一条对齐到 2 的幂行的连续水平条带；32 组 = 256 个图块 = 16 px 图块下 4096 px 行，处于 8192 px 图集上限内。当前完整内置内容图集为 `1024x1024`，共 **3265** 个精灵（水/熔岩组、粒子、变体、实体/物品与填充）。
+- 图集布局保留一条对齐到 2 的幂行的连续水平条带；32 组 = 256 个图块 = 16 px 图块下 4096 px 行，处于 8192 px 图集上限内。当前完整内置内容图集为 `1024x1024`，共 **3432** 个精灵（水/熔岩组、粒子、变体、实体/物品与填充）。
 - 若要提高组限制：增大 `LiquidMaterialTable.MAX_MATERIALS`，更新 GL/GLES/Vulkan 地形片元着色器中的 `uLiquidA/B/C` 数组大小，调整 Vulkan `LiquidMaterials` 结构与 `UNIFORM_BYTES` 打包，添加表限制测试，并重新生成 SPIR-V。
 - 若要添加新的逐材质效果：将字段加入 `LiquidMaterial`，打包到 `LiquidMaterialTable` 的保留槽位/扩展数组中，添加 `FEATURE_*` 位，在三个地形片元着色器中暴露/应用该标志，更新 `LiquidMaterialTest` 和着色器契约测试，并在此记录布局变更。如果添加新后端，请覆盖 `setLiquidMaterials` 并绑定相同的打包数组。
 

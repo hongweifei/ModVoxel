@@ -55,6 +55,12 @@
 
 行为契约：自动限帧运行会捕获光标以支持目标叠加层，菜单启动界面会释放光标，`--resize-test` 强制至少 30 帧和五张分阶段截图，`--benchmark` 默认关闭 vsync 并打印 `BENCHMARK`/`BENCHMARK-PHASES`/`BENCHMARK-AUDIO`，`--audio-test` 无窗口无头运行，且 `--no-config`/限帧运行不会持久化设置。
 
+## 进度、命令与反馈
+
+- `WorldManager` 在会话初始化时为 `ChatModel` 安装 `LocalCommandService` 命令桥（18 条本地世界/玩家/进度/保存命令，含 `/help`、`/list`、`/seed`、`/time`、`/weather`、`/gamerule`、`/setblock`、`/fill`、`/clone`、`/tp`、`/give`、`/clear`、`/summon`、`/effect`、`/kill`、`/advancement`、`/save` 与可选 `/stop`），支持别名、上下文补全、历史与统一错误反馈；服务端专属 `/experience`、访问控制命令不在本地集合中，联机时由服务器命令目录提供。
+- `WorldManager` 注册 `GameRuntime.setAdvancementListener`：进度解锁时向聊天写入提示并显示带状态色的 Toast，随后通过 `AdvancementManager.rewardStacks` 发放物品奖励到本地玩家物品栏；`GameRuntime` 已为本地 `INVENTORY_CHANGED` 与 `KILLED_ENTITY` 触发对应进度，`/reload` 重新加载定义。
+- 桌面生产 HUD 仍以快捷栏/耐久度为主。完整生存/经验条在 `--screen hud` 演示与 Android 提供；桌面本地命令/进度反馈见 `docs/ui.md` 与 `docs/gameplay.md` 第 16 节。
+
 ## 边界与验证
 
 - `client-core` 保持平台无关；仅桌面使用的辅助类（来自 `mods:kit` 的 `ContentIds.locateItem`）只用于桌面图标库解析内置内容 id 的场合。如果其他前端需要相同的查找能力，应将其提升为共享 API 辅助方法，避免重复实现。
@@ -74,13 +80,13 @@
   --screenshot .work/render-smoke/opengl-demo.png"
 ./gradlew :desktop:runClient --args="--backend opengl --mods .work/desktop-run/mods \
   --width 960 --height 540 --frames 6 --seed 42 --demo \
-  --screen title --screenshot .work/ui-overhaul/title-960.png"
+  --screen title --screenshot .work/mechanics-final-verify/title-960.png"
 
 # Benchmark, resize smoke, sign/IME demonstration and headless audio self-test
 ./gradlew :desktop:runClient --args="--backend opengl --mods .work/desktop-run/mods \
   --width 1280 --height 720 --frames 240 --benchmark --demo --seed 42 --time-of-day 0.30"
 ./gradlew :desktop:runClient --args="--backend opengl --mods .work/desktop-run/mods \
-  --resize-test --no-config --screen title --screenshot .work/ui-overhaul/title-resize.png"
+  --resize-test --no-config --screen title --screenshot .work/mechanics-final-verify/title-resize.png"
 ./gradlew :desktop:runClient --args="--backend vulkan --mods .work/desktop-run/mods \
   --width 1280 --height 720 --frames 30 --screen sign --screenshot .work/text-expansion/vulkan-sign.png"
 ./gradlew :desktop:runClient --args="--audio-test"
