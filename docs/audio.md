@@ -19,6 +19,19 @@ ModVoxel 提供原创的运行时合成音频子系统，音频内容全部在�
 | `AudioDevice` | `(id, name, defaultDevice, available)` 输出设备描述符。 |
 | `SoundHandle` | 线程安全句柄：`stop`、`pause`、`resume`、`setVolume`、`setPitch`、`setPosition`、`isPlaying`、`isStopped`。 |
 
+### 音频资源与严格加载
+
+音频配置由核心命名空间下的 11 个 JSON 资源提供，统一通过 `ClientResources` 与 `AudioJson` 严格解析：
+
+- `modvoxel:audio/sound-mappings.json`（`SoundRoutingData`）：事件/动作路由与 UI 播放映射。
+- `modvoxel:audio/tracks.json`（`TrackData`）：环境铺底、音乐选择顺序、日/夜阈值、曲目与循环参数。
+- `modvoxel:audio/synth/archetypes.json`（`ArchetypeData`）：声音原型音高、增益与移动分类。
+- `modvoxel:audio/synth/materials.json`（`MaterialData`）：43 种材质模态频率、增益、时长与交互分类。
+- `modvoxel:audio/synth/catalog.json`（`CatalogData`）：程序合成目录、动作与类别。
+- `modvoxel:audio/synth/{ui,item,combat,player,event,weather}.json`（`PresetData`）：各家族的确定性合成配方路由。
+
+`AudioJson` 只接受 RFC 8259 JSON：拒绝注释、尾随逗号、非有限数值、重复对象键、非法转义、文本尾部多余内容与超过 128 层的嵌套；字段白名单、必填字段、数值范围和枚举在解析时一次性校验。每个数据模型按需解析一次并缓存为不可变对象（并发访问由同步初始化保护），资源缺失、UTF-8 损坏或内容非法时抛出带资源标识的 `ResourceException`；默认值与路径均由资源提供，缺失时快速失败。`AudioResourceTest` 覆盖单次加载与不可变快照、资源驱动的映射/曲目/材质/原型/目录/预设、未知/缺失/重复/越界字段拒绝以及缺失资源的快速失败。
+
 ### 模组注册
 
 ```java
@@ -90,9 +103,9 @@ sounds.override(ResourceLocation.of("samplemod", "laser"), ctx -> synthesizeLase
 
 ## 6. 测试与验证命令
 
-音频相关覆盖：**19 项测试**（client-core 14、desktop 2、android 2、loader 1）。
+音频相关覆盖包括 **19 项运行时/集成测试**（client-core 14、desktop 2、android 2、loader 1）与 **`AudioResourceTest` 5 项**，共 **24 项音频相关测试**。
 
-- `client-core`：`ProceduralSynthesisTest`（2 项：分类、声音库覆盖与波形质量；内置材质与 UI 提示音的确定性、可听性和差异），`AudioMixerTest`（3 项：音量/静音/音高混合；声像/定位/实体跟随；预算/削波/传输控制），`BoundedCommandQueueTest`（1 项：有界 FIFO 与并发生产者消费者），`AudioEngineTest`（2 项：无头引擎传输/环境/输出路由；输出线程节奏、错误暴露与关闭），`SoundBankTest`（2 项：LRU 条目/字节上限与大型循环跳过；预热和低内存配置），`SoundMappingCoverageTest`（1 项：已注册声音事件映射到可听程序化提示音及语义一致性），`AudioPerformanceTest`（1 项：游戏线程热播放入口零分配），`FootstepCadenceTest`（2 项：移动上下文要求地面并触发脚步声事件；各步态使用不同步幅与节奏）。
+- `client-core`：`ProceduralSynthesisTest`（2 项：分类、声音库覆盖与波形质量；内置材质与 UI 提示音的确定性、可听性和差异），`AudioMixerTest`（3 项：音量/静音/音高混合；声像/定位/实体跟随；预算/削波/传输控制），`BoundedCommandQueueTest`（1 项：有界 FIFO 与并发生产者消费者），`AudioEngineTest`（2 项：无头引擎传输/环境/输出路由；输出线程节奏、错误暴露与关闭），`SoundBankTest`（2 项：LRU 条目/字节上限与大型循环跳过；预热和低内存配置），`SoundMappingCoverageTest`（1 项：已注册声音事件映射到可听程序化提示音及语义一致性），`AudioPerformanceTest`（1 项：游戏线程热播放入口零分配），`FootstepCadenceTest`（2 项：脚步距离节奏、速度/姿态/液体抑制），以及 `AudioResourceTest`（5 项：资源模型单次加载/不可变快照、资源驱动数据、预设路由、严格解析拒绝非法内容、缺失资源快速失败）。
 - `desktop`：`DesktopAudioIntegrationTest`（2 项：CLI 参数解析与音频设置持久化；无头自检与 Java Sound 后端校验）。
 - `android`：`AndroidAudioBackendTest`（1 项：默认设备元数据与不支持格式拒绝），`AndroidAudioPerformanceTest`（1 项：游戏线程音频成本相对静音配置可忽略）。
 - `loader`：`ModSoundRegistryTest`（1 项：验证 `ModContext.sounds()` 共享 loader 的 `SoundRegistry`，预加载模组可注册自定义资源并覆盖内置 id）。
@@ -108,10 +121,10 @@ sounds.override(ResourceLocation.of("samplemod", "laser"), ctx -> synthesizeLase
 ```
 
 最终验证（JDK 25，Windows 主机；完整干净构建与模块计数见 [`testing.md`](testing.md)）：
-- `./gradlew :client-core:test --tests "dev.modvoxel.client.audio.*"`：通过（14 项测试，其中 `FootstepCadenceTest` 2 项）。
-- `./gradlew :desktop:test`：通过（包含 2 项 `DesktopAudioIntegrationTest`）。
-- `./gradlew :android:testDebugUnitTest --tests "dev.modvoxel.android.audio.*"`：通过（2 项测试）。
-- 最终构建的 `--audio-test` 通过：`AUDIO-TEST OK`（证据位于 `.work/final-gate-verify/audio-test.log`）。
+- `./gradlew :client-core:test --tests "dev.modvoxel.client.audio.*"`：通过（client-core 音频相关 19 项，其中 `FootstepCadenceTest` 2 项、`AudioResourceTest` 5 项）。
+- `./gradlew :desktop:test`：通过（桌面共 22 项，包含 2 项 `DesktopAudioIntegrationTest`）。
+- `./gradlew :android:testDebugUnitTest --tests "dev.modvoxel.android.audio.*"`：通过（Android 共 28 项，其中音频 2 项）。
+- 最终构建的 `--audio-test` 通过：`AUDIO-TEST OK`（sounds=610、distinctSignatures=603；证据位于 `.work/resources-final-verify3/audio-test.log`）。
 
 ## 7. 说明与有意范围
 

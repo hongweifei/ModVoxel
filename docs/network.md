@@ -446,13 +446,22 @@ repeat playerCount times (sorted by normalized username):
 
 ## 10. 服务器配置与 CLI
 
- `ServerConfig` 字段/默认值保持不变：构建器中的回环 `127.0.0.1` 绑定、`25565` 端口、
- `mods` 目录、种子 0、可选存档文件、16 名玩家、区块半径 4、keepalive 间隔 5 秒、超时
- 30 秒；限制为端口 `0..65535`、maxPlayers `1..1024`、chunkRadius `0..8`、keepalive 值
- `>=1 ms`。服务器版本字符串为 `0.1.0`。位于 `(8.5, spawnY, 8.5)` 的出生点从列 `(8, 8)`
- 最顶部的固体方块之上开始，并向上推进，直到玩家的脚部单元和头部单元
- （`floor(y + 1.8 * 0.85)`）均位于非液体、非固体的可站立空间，由此将出生点放在干燥空气中
- （在海洋列上位于水面之上）。
+ 专用服务端默认配置由核心资源 `modvoxel:network/server-defaults.json` 提供，`ServerDefaults.load(ResourceManager)`
+ 通过 `ClasspathResourceManager.core()` 严格读取并缓存一次。资源必须且只能包含 `bindHost`、
+ `cliBindHost`、`port`、`modsDirectory`、`seed`、`maxPlayers`、`chunkRadius`、`motd`、
+ `keepaliveIntervalMillis`、`keepaliveTimeoutMillis` 与 `tickRate` 字段；`StrictJson` 拒绝重复键、
+ 未知/缺失字段、尾随内容与非法类型，缺失/语法/范围错误均携带 `modvoxel:network/server-defaults.json`
+ 快速失败。资源默认值为：构建器回环绑定 `127.0.0.1`、CLI 默认绑定 `0.0.0.0`、端口 `25565`、
+ `mods` 目录、种子 `0`、16 名玩家、区块半径 `4`、MOTD `ModVoxel dedicated server`、
+ keepalive 间隔 `5000 ms`、超时 `30000 ms`、tick rate `20`；限制为端口 `0..65535`、
+ maxPlayers `1..1024`、chunkRadius `0..8`、keepalive 值 `>=1 ms`、tick rate `1..1000`。
+ `ServerConfig.builder()` 从 `ServerDefaults.current()` 取得上述默认值；`DedicatedServerMain`
+ 按“资源默认值 → `MODVOXEL_SERVER_*` 环境变量 → 显式 CLI 选项”的优先级覆盖，环境变量包括
+ `MODVOXEL_SERVER_BIND`、`PORT`、`MODS`、`SEED`、`SAVE`、`MAX_PLAYERS`、`CHUNK_RADIUS`、
+ `MOTD`、`KEEPALIVE_INTERVAL_MS`、`KEEPALIVE_TIMEOUT_MS`、`TICK_RATE`。服务器版本字符串为 `0.1.0`。
+ 位于 `(8.5, spawnY, 8.5)` 的出生点从列 `(8, 8)` 最顶部的固体方块之上开始，并向上推进，直到
+ 玩家的脚部单元和头部单元（`floor(y + 1.8 * 0.85)`）均位于非液体、非固体的可站立空间，
+ 由此将出生点放在干燥空气中（在海洋列上位于水面之上）。
 
 CLI `DedicatedServerMain`（选项相同；`--help` 退出码为 0，用法信息报告协议 1）：
 
@@ -503,10 +512,11 @@ stderr。`await(Predicate<ClientState>, Duration)` 和 `awaitDisconnected(Durati
 （`modvoxel.baseJar` 仍可用于聚焦的单模组检查）。
 
 集成测试共享 `NetworkIntegrationTestBase`（工作区/模组 jar 夹具、服务器/客户端辅助方法、
-`RecordingListener` 和原始帧连接），共 **13 项测试**：
+`RecordingListener` 和原始帧连接），共 **14 项测试**：
 
-- 集成测试：`ConnectionIntegrationTest`（1：状态/登录/区块/聊天/移动/断开与协议拒绝）、`InventoryAndBlockEditIntegrationTest`（1：物品栏快照/手持槽/权威同步、方块编辑与序列校验）、`SurvivalIntegrationTest`（1：生存默认值/更新/护甲/死亡/重生/疲劳/溺水/再生）、`ContainerIntegrationTest`（1：箱子与熔炉点击/查看者/拒绝/重同步）、`EntitySyncIntegrationTest`（1：实体生成/更新/移除/可见性）、`PersistenceIntegrationTest`（1：玩家 sidecar 持久化/恢复/损坏快速失败）与 `DedicatedServerMainTest`（1：CLI 解析、启动、状态 ping 与优雅停止）。
+- 集成测试：`ConnectionIntegrationTest`（1：状态/登录/区块/聊天/移动/断开与协议拒绝）、`InventoryAndBlockEditIntegrationTest`（1：物品栏快照/手持槽/权威同步、方块编辑与序列校验）、`SurvivalIntegrationTest`（1：生存默认值/更新/护甲/死亡/重生/疲劳/溺水/再生）、`ContainerIntegrationTest`（1：箱子与熔炉点击/查看者/拒绝/重同步）、`EntitySyncIntegrationTest`（1：实体生成/更新/移除/可见性）、`PersistenceIntegrationTest`（1：玩家 sidecar 持久化/恢复/损坏快速失败）与 `DedicatedServerMainTest`（1：CLI/环境变量优先级、启动、状态 ping 与优雅停止）。
 - 协议与编解码测试：`PrimitiveCodecTest`（1）、`PacketRoundTripTest`（1）、`MalformedFrameAndChunkCodecTest`（1）、`MalformedGameplayPacketsTest`（1）、`ContentFingerprintTest`（1）与 `InventoryCodecTest`（1）。
+- 默认配置资源测试：`ServerDefaultsTest`（1：`modvoxel:network/server-defaults.json` 的加载/缓存、与 `ServerConfig` 默认值一致性、缺失/尾随/重复键/未知字段/类型/范围错误快速失败）。
 
 ## 13. 限制与剩余缺口
 

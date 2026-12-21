@@ -35,6 +35,21 @@
 
 `UiTheme.minimumTextContrast()` 计算核心文本与语义颜色对之间的最低 WCAG 对比度（不含禁用文本）。测试断言每个内置主题至少达到 4.5:1，高对比度主题至少达到 7:1。界面通过语义化的 `UiTone` 值（`DEFAULT`, `MUTED`, `ACCENT`, `SUCCESS`, `WARNING`, `DANGER`, `FOCUS`, ...）表达颜色，避免直接使用字面颜色值。
 
+## 资源驱动配置与严格加载
+
+UI 的主题、默认值、布局、语言、字体、字形与图标颜色全部来自 `modvoxel:ui/...` 核心资源：
+
+- `modvoxel:ui/themes/{dark,light,high-contrast}.json`：完整独立的内置主题；`UiThemeLoader` 支持 `extends` 合并与目录热加载，并在加载时拒绝未知字段、缺失字段、非法颜色与类型错误。JSON 主题 schema 为 `modvoxel-ui-theme/1`。
+- `modvoxel:ui/defaults.json`：`UiSettingsDefaults` 的默认用户设置值与数值边界（渲染距离、FOV、UI 缩放范围与预设、分辨率、音量、鼠标灵敏度、粒子等级等）。
+- `modvoxel:ui/layout.json`：`UiLayoutData` 的视口最小画布、断点、缩放上限、目标画布与设置面板/搜索布局尺寸。
+- `modvoxel:ui/strings/languages.tsv` 与 `modvoxel:ui/strings/{en_us,zh_cn}.tsv`：语言清单与框架本地化表；`UiStringCatalog`/`UiTsvTable` 严格读取 UTF-8、列数、非空键与唯一键。
+- `modvoxel:ui/names/{zh_whole,zh_tokens}.tsv`：简体中文全名与组件令牌表。
+- `modvoxel:ui/fonts/{desktop-families.txt,android-families.txt}` 与 `modvoxel:ui/fonts/bitmap5x7.tsv`：平台字体家族优先顺序与 5x7 ASCII 位图字形表。
+- `modvoxel:ui/glyphs.json`（8,373 B）：`UiGlyphCatalog` 的 43 个字形与 158 条声明式命令（`rect`、`outline`、`circle`、`ring`、`line`、`polygon`），按枚举序缓存并校验坐标、参数数量与几何范围。
+- `modvoxel:ui/icon/palettes.json`（19,444 B）与 `modvoxel:ui/icon/{block,food,item,object,plant,shared,tool,treasure}-colors.json`（8 个文件共 20,081 B，1,035 个十六进制颜色字面量）：图标共享调色板、分类规则与绘制颜色表；共享引用在加载时解析。
+
+`UiJson` 是主题、默认值、布局与字形共用的严格 RFC 8259 解析器：拒绝重复对象键、尾随内容、非法转义、未转义控制字符、非标准数字（前导加号、前导零、缺失整数位、NaN/Infinity）与非法字面量；解析错误携带资源标识与 `$` 字段路径。图标、视觉与液体配置通过 `StrictJson` 执行同样的严格校验，缺失资源、非法 UTF-8 与字段/值域错误在加载时快速失败，错误携带资源位置与字段路径；解析结果缓存为不可变快照，绘制与布局算法保留在代码中。
+
 ## 视口、DPI 与响应式布局（`UiViewport`）
 
 - 布局坐标使用虚拟单位；帧缓冲像素 = 虚拟单位 * `scale`。
@@ -94,7 +109,7 @@
 - **设置**（`SettingsScreen`）：七个选项卡 — 视频（渲染距离、FOV、包括自动在内的 UI 缩放、带能力感知禁用原因的无边框全屏/全屏窗口模式、窗口化分辨率预设及显示器原生尺寸、主题、垂直同步、后端显示、只读粒子、禁用并附带原因的平滑光照）、控制（鼠标灵敏度、反转 Y 轴、滚轮方向约定显示、触摸控制、带捕获/重新绑定/重置的按键绑定列表，以及带行内错误的按键冲突拒绝）、音频（主音量、音乐、音效和环境音量滑块及静音；实时应用到音频引擎并持久化）、语言（English / 简体中文实时切换）、无障碍（UI 缩放、高对比度、减少动态效果、禁用并附带原因的字幕）、模组（已加载模组的 id、名称、版本、描述；只读并附带说明）、关于（客户端版本、JDK、后端、GPU/渲染器、已加载模组数量、许可证文本）。页眉提供对当前选项卡设置项的实时搜索过滤，页脚提供恢复默认值（设置 + 按键绑定）和完成。更改会立即应用到实时宿主，并在受支持时应用到运行时/窗口（渲染距离会重建 `ChunkRenderer`、垂直同步、FOV、鼠标视角、主题/语言/缩放/减少动态效果、实时窗口模式和分辨率）。不支持的窗口能力会移除相应选项并附带平台原因。
 - **物品栏**（`InventoryScreenView`，基于现有 `InventoryScreen` 模型）：选项卡包括物品栏（27 个存储槽 + 9 个快捷栏，滚动区域外有固定的搜索/排序/过滤工具栏）、合成（3x3 网格、输出、配方提示、真实合成预览/合成，以及带搜索、分类过滤、当前可合成过滤、分页和单击填充/双击全部合成的配方书；缺少材料的配方行会禁用并显示明确的本地化原因）、装备（头盔/胸甲/护腿/靴子/副手，带真实已装备图标的人偶预览）。配方书通过 `RegistryAccess` 枚举真实配方注册表，使用本地化物品名称，并基于真实物品元数据对条目分类；按配方名称搜索也会匹配材料名称。左/右键单击、拆分、Shift/双击快速移动以及关闭时归还光标物品都会路由到 `InventoryScreen`；tooltip 显示本地化名称、数量、耐久度、可放置方块以及配方/背景描述，绝不显示原始 `namespace:path` 标识符。拖放（移动堆叠、右键拖拽分发）、右键拆分/放置一个、Shift/双击快速移动、槽位搜索和排序/过滤下拉均通过 `UiSlotDrag`/`InventoryScreen` 接入，缓存后的语义图标来自 `UiItemIcons`/`UiIconRegistry`（图集支持的方块剪影和物品家族精灵，按图集与命名空间物品 id 缓存；模组注册仍可覆盖）。在常规宽度下，合成页采用两栏布局：左栏放置合成卡片以及 27 个存储槽和 9 个快捷栏槽位，右栏为配方书；配方书在常规高度下每页显示六行，在紧凑/浅高度布局下每页显示四行。装备页使用紧凑的顶部行（较小的角色预览、五个装备槽磁贴和一个两列统计卡片），下方是居中的存储/快捷栏槽位。在 960x540、1280x720 和 1568x1056 下，两个选项卡均可无需滚动完整显示（槽位目标 >=44 单位）；窄/高布局（例如 589x1237）会堆叠面板并仅在确实必要时滚动，极短的 640x360 布局会滚动，同时保持所有内容可到达。配方书翻页保留当前滚动位置，分页栏保持在滚动视口内可见；到达首页或末页时，禁用的翻页按钮会把焦点移交给另一页按钮。
 - **图标系统与图鉴**（`UiItemIcons` + `IconArt` + `IconGalleryScreen`）：图标生成被拆分为薄分发器 `IconBlockArt`/`IconItemArt` 后面的 `ui.icon.block`（样式、分类器、调色板、材质/物体纹理、结构形状、植物、物体）和 `ui.icon.item`（分类器、工具/盔甲、材料、食物/消耗品、物体、珍宝）。每个已注册方块和物品都有基于真实程序化图集与物品元数据生成的确定性 16x16 语义图标。方块使用等距立方体及家族剪影（台阶、楼梯、墙、栅栏、门、活板门、板条、火把、灯笼、蜡烛、告示牌、旗帜、床、地毯、按钮、压力板、铁轨、植物、作物、珊瑚、箱子、潜影盒、铁砧、炼药锅、营火、钟、漏斗、酿造台、潮涌核心、锁链、格栅、灯泡、杆、簇、玻璃、盆栽、雕像和铜氧化阶段）。物品使用专用绘制器处理工具/武器、盔甲与坐骑盔甲、锭/粒/矿石/宝石/粉尘、食物、鱼、桶、瓶、种子、染料、唱片、蛋和刷怪蛋（确定性颜色/斑点变化）、弓和弩、箭、盾牌、纸/书/地图、船/筏、矿车、旗帜与图案、锻造模板、陶片、收纳袋、坐垫、挽具、角、烟花、不死图腾、鞘翅和钥匙，并为模组新增内容提供图集感知回退。图标按图集和命名空间物品 id 缓存；内容 id 通过跨拆分包命名空间的真实物品/方块注册表解析（绝不硬编码到单一命名空间）。`--screen icons` 打开分页图鉴（每页 56 个图标，可用左右方向键或翻页键），覆盖完整注册表并使用本地化标签；精选图鉴种子使用 `ContentIds.locateItem`，因此拆分模组内容绝不会被遗漏。
-- **本地化覆盖**：`UiNames` 会去除命名空间并本地化每个内置内容 id（物品、方块、实体/刷怪蛋、生物群系、效果、附魔、粒子、菜单和声音事件），支持英语与简体中文；中文词汇表结合 `ui/names/zh_whole.tsv` 中的全名覆盖与 `ui/names/zh_tokens.tsv` 令牌表，并确保未知的未来令牌不残留 ASCII。`ui/strings/en_us.tsv` 和 `ui/strings/zh_cn.tsv` 保存框架字符串。测试验证内置物品和方块具有自然的 `zh_cn` 名称，不含原始 id 或英文残留。
+- **本地化覆盖**：`UiNames` 会去除命名空间并本地化每个内置内容 id（物品、方块、实体/刷怪蛋、生物群系、效果、附魔、粒子、菜单和声音事件），支持英语与简体中文；中文词汇表结合 `modvoxel:ui/names/zh_whole.tsv` 中的全名覆盖与 `modvoxel:ui/names/zh_tokens.tsv` 令牌表，并确保未知的未来令牌不残留 ASCII。`modvoxel:ui/strings/en_us.tsv` 和 `modvoxel:ui/strings/zh_cn.tsv` 保存框架字符串。测试验证内置物品和方块具有自然的 `zh_cn` 名称，不含原始 id 或英文残留。
 - **容器**（`ContainerScreen` + `ContainerModel`）：真实箱子（27 槽）、熔炉（3 个输入/燃料/输出槽，带来自 `FurnaceBlockEntity` 和配方烹饪刻的实时燃烧/烹饪进度）以及通用方块实体物品栏，支持 Shift 移动、拆分、光标归还和输出放置限制。没有物品栏的方块实体显示只读不可用外壳，附带原因和关闭操作。在捕获游戏输入时右键箱子/熔炉/通用方块实体可打开其界面。`--screen container` / `--screen furnace` 会在世界中放置真实方块及带有真实物品的实体，用于确定性截图。
 - **聊天**（`ChatScreen` + `ChatModel`）：滚动历史（系统/玩家/错误色调、固定到底部）、Unicode 文本框（仅在框架文本字段获得焦点时路由 IME 预编辑/提交）、发送、Enter 提交、Tab 补全、输入以 `/` 开头时显示带描述的命令建议标签、Up/Down 召回已发送历史，以及命令桥接。客户端不内置任何命令；平台可通过 `ChatModel.registerCommand` 注册名称/描述。`/help` 列出已注册命令（含描述），或报告“未注册命令”；其他斜杠命令报告未知（引擎尚无可执行命令的 API）。普通消息为本地聊天历史（无网络）。
 - **死亡**（`DeathScreen`）：红色调遮罩、标题、可选原因详情、游戏时长以及“重生”/“返回标题”。`PlayerBody` 已提供生命/氧气与自动重生；桌面不会自动推入死亡界面，平台/测试可推入该界面（`--screen death` 用于展示）。
@@ -194,8 +209,13 @@ UiTheme midnight = ui.registerTheme("samplemod:midnight", UiTheme.DARK.withId("s
 
 每个阶段打印一行 `RESIZE stage=...`（包含 `requested`、实际 `framebuffer`、虚拟画布尺寸、缩放和操作系统内容缩放），写入 `title-resize-{1..5}m{height}.png`，并以 `RESIZE-TEST OK stages=5 screenshots=5` 结束。
 
-无头 UI 测试套件（**34 项**；`BitmapFontTest`、`TextRendererTest` 与 `SignEditorRendererTest` 见 [`text-input.md`](text-input.md)）：
+无头 UI 测试覆盖以下套件（`BitmapFontTest`、`TextRendererTest` 与 `SignEditorRendererTest` 见 [`text-input.md`](text-input.md)；各模块总计见 [`testing.md`](testing.md)）：
 
+- `UiResourceCatalogTest`（10 项）— 内置主题完整资源与快照、独立主题不依赖代码默认值、主题缺失/未知/畸形字段失败、`defaults.json` 默认值与边界、`layout.json` 视口/面板尺寸、语言表与匹配消息表、字体家族资源、JSON 错误资源标识与字段路径、TSV BOM/空白/重复键、位图字形表加载与失败。
+- `UiJsonTest`（5 项）— 严格 JSON 值/顺序、未转义控制字符、非标准数字、重复键/尾随内容/非 JSON 空白、语义辅助错误路径。
+- `UiGlyphsTest`（4 项）— 43 个字形/158 条命令的加载与绘制、无效绘制无操作、未知/缺失/非法命令与几何错误、显式资源加载与缺失失败。
+- `IconPaletteDataTest`（4 项）— 调色板值、方块规则与分类、全部绘制颜色资源与共享引用解析、缺失/畸形/未知字段快速失败。
+- `UiTsvTableTest`（2 项）— BOM/注释/空行/行结束符解析，畸形行、空键与重复键的行号诊断。
 - `UiVirtualListTest` — 虚拟化列表控件的仅绘制视口内行、滚动绑定、指针/右键选择以及键盘导航/显露。
 - `UiFrameworkTest` — 视口缩放/DPI/吸附/安全区域/断点、弹性增长/收缩、主题对比度与运行时切换、黄金布局几何、焦点遍历、控件（按钮/复选框/滑块/下拉/单选/文本字段）、模态栈/焦点陷阱/调暗并替换下层（无幽灵卡片或文本渗漏）、滚动限制/滚轮/拖拽、动画时钟与减少动态效果绕过、toast 计时、tooltip/禁用原因/无障碍树、IME 文本路由与插入符矩形、声音钩子和手柄 `UiAction` 路由。
 - `UiExtrasTest` — JSON 主题深度合并/校验/热重载、复数化、按键绑定冲突检测、设置搜索/重置/按键冲突拒绝、聊天历史与命令描述、世界重命名/复制提示流程、调试粒子历史、断开连接重试、死亡原因，以及新设置/配方/toast 键和显示名称的英/中本地化。

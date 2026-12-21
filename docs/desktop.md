@@ -45,6 +45,10 @@
 - `StartupActivation` 使用有限状态策略：窗口先隐藏创建，初始化完成后调用 `activate()` 执行一次 `show` 与 `focus`；首帧呈现后调用 `confirmPresented()`，若窗口仍未聚焦，再执行一次 `show`、`focus` 与 `requestAttention`。后续帧不重复请求焦点，用户主动切换窗口不会被覆盖。
 - `WindowPlacement` 以主显示器工作区为基准（工作区查询不可用时回退到完整视频模式，无显示器时返回零工作区）：启动时在工作区内居中，超出工作区的窗口固定在原点以保证标题栏可见；恢复的离屏窗口位置钳制到工作区内，零尺寸工作区保持原位置。
 
+## 默认配置资源
+
+`ClientDefaults` 从核心资源 `modvoxel:config/client-defaults.tsv` 严格加载唯一的默认值与取值范围表（通过 `ClientResources` 读取，缺失、UTF-8 损坏或内容非法时快速失败）。表头为 `key	type	default	min	max	allowed	auto` 七列；键按前缀分为 `setting.`（属性设置）、`cli.`（命令行默认值）与 `window.`（窗口初始参数），分别对应 22、21、2 个规范条目。`setting.uiScale` 声明范围 `1.0..3.0` 与 `auto = 0.0`（对应 `UiSettings.UI_SCALE_AUTO`）；`setting.theme`/`setting.language`/`cli.backend`/`windowMode`/`screen` 的可选值、数值上下限与默认值均由该资源驱动。解析拒绝未知表头、未知/缺失/重复键、未知类型、越界默认值、无效枚举与非法 `auto` 声明，错误信息包含资源标识与行号。
+
 ## CLI 参数
 
 `ClientOptions.parse(String[])` 是桌面参数的统一构造入口，解析并校验 `--mods`、`--backend opengl|gles|vulkan`、`--width/--height`、`--frames`、`--screenshot`、`--seed`、`--fly`、`--time-of-day`、`--demo`、`--screen`（none、inventory、inventory-crafting、inventory-equipment、pause、pause-confirm、debug、sign、title、worlds、settings + tabs、chat、death、loading、hud、container、furnace、icons）、`--theme`、`--ui-scale`、`--language`、`--benchmark`、`--vsync/--no-vsync`、`--underwater`、`--water-view`、`--ime-debug`、`--resize-test`、`--no-config`、`--no-audio`、`--audio-test`、`--audio-device`、`--audio-export`。`--help` 打印用法。
@@ -54,7 +58,7 @@
 ## 边界与验证
 
 - `client-core` 保持平台无关；仅桌面使用的辅助类（来自 `mods:kit` 的 `ContentIds.locateItem`）只用于桌面图标库解析内置内容 id 的场合。如果其他前端需要相同的查找能力，应将其提升为共享 API 辅助方法，避免重复实现。
-- 测试：`./gradlew :desktop:test` 当前通过 **20 项测试**：`ClientOptionsTest` 3、`ClientSettingsStoreTest` 1、`SignEditorInputTest` 3、`ImeFocusControllerTest` 1、`InputStateTextTest` 1、`PreeditCursorTrackerTest` 1、`ScrollConventionTest` 1、`StartupActivationTest` 1、`WindowPlacementTest` 1、`ShaderResourcesTest` 1、`WaterShaderResourcesTest` 1、`AwtGlyphSourceTest` 1、`UiInputMappingTest` 1、`VulkanSwapchainSupportTest` 1、`DesktopAudioIntegrationTest` 2。覆盖参数、设置持久化、输入/IME 策略、告示牌编辑器路由、UI 按键映射、着色器资源加载、Java Sound 集成、启动前台激活与窗口位置工作区限制。GPU/实时检查按 `docs/ui.md`、`docs/renderer.md` 与 `docs/text-input.md` 中所述使用 `--frames`、`--screenshot`、`--resize-test`、`--benchmark`、`--screen <name>` 与 `--ime-debug`。
+- 测试：`./gradlew :desktop:test` 当前通过 **22 项测试**：`ClientOptionsTest` 3、`ClientSettingsStoreTest` 1、`ClientDefaultsTest` 2、`SignEditorInputTest` 3、`ImeFocusControllerTest` 1、`InputStateTextTest` 1、`PreeditCursorTrackerTest` 1、`ScrollConventionTest` 1、`StartupActivationTest` 1、`WindowPlacementTest` 1、`ShaderResourcesTest` 1、`WaterShaderResourcesTest` 1、`AwtGlyphSourceTest` 1、`UiInputMappingTest` 1、`VulkanSwapchainSupportTest` 1、`DesktopAudioIntegrationTest` 2。覆盖参数、资源化默认配置/`auto`/UI 缩放默认值、设置持久化、输入/IME 策略、告示牌编辑器路由、UI 按键映射、着色器资源加载、Java Sound 集成、启动前台激活与窗口位置工作区限制。GPU/实时检查按 `docs/ui.md`、`docs/renderer.md` 与 `docs/text-input.md` 中所述使用 `--frames`、`--screenshot`、`--resize-test`、`--benchmark`、`--screen <name>` 与 `--ime-debug`。
 
 ## 运行与控制
 

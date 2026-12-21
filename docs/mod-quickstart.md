@@ -85,6 +85,14 @@ public final class ExampleMod implements ModInitializer {
 
 指南：
 
+- 模组随包资源放在 JAR 或解包目录根部的 `<modId>/<path>`，逻辑位置为 `<modId>:<path>`。在
+  `onInitialize` 中通过 `context.resources()` 读取，例如 `context.resources().readUtf8("example:data/messages.tsv")`；
+  `ResourceManager` 提供 `readUtf8`、`readBytes`、`open` 与 `exists`，并在每个加载会话中缓存资源。
+  缺失资源、读取失败或非法 UTF-8 抛出携带资源位置与来源的 `ResourceException`；资源默认值与
+  路径均来自随包文件，缺失时快速失败。`ModLoadResult.resources()` 与 `GameRuntime.resources()`
+  提供同一会话的共享管理器；核心资源使用 `modvoxel:<path>`，模组资源使用自身命名空间，加载器
+  按核心来源在前、模组依赖初始化顺序在后聚合来源，靠后的来源覆盖靠前来源。详细清单、严格格式
+  校验与当前目录约定见 [`resources.md`](resources.md)。
 - 在 `onInitialize` 期间注册所有内容。启动后，`RegistryAccess.register` 与标签绑定会抛出
   `RegistryFrozenException`；重复 ID 会抛出 `DuplicateRegistrationException`。
 - 使用 `RegistryKey` 值进行类型安全的交叉引用（例如指向其

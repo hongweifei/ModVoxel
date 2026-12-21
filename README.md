@@ -21,6 +21,7 @@ ModVoxel 是一个用 Java 25 独立开发、模组优先的体素游戏与运�
 - **原创联机协议 v1**：`network` 提供专用服务端与客户端，使用协议 `modvoxel:main` 版本 1，包含内容指纹登录、权威背包/装备/生存状态、容器交互、实体同步、区块/玩家/聊天/保活流程与 `.players` 侧车持久化；当前支持协议 v1，与 Mojang 协议互不兼容。
 - **共享 UI、输入法、音频与液体管线**：平台无关的 `client-core` 提供共享 `UiHost` 屏幕栈、主题/布局/本地化、Unicode 文本与输入法所有权、程序化声音合成与混音、通用液体材质/动画/渲染契约，桌面与 Android 共同使用。
 - **8 个内置内容模组**：`mods:base`、`mods:deepfreeze`、`mods:worldgen`、`mods:color`、`mods:copper`、`mods:wood`、`mods:stone`、`mods:tools` 通过公共 API 提供内置内容；`mods:kit` 是共享内容编写工具包，以共享库形式供内容模组复用。
+- **统一资源系统**：核心与模组资源统一通过 `ResourceManager`/`ClientResources`/`ModContext.resources()` 读取，严格 JSON/TSV 解析与 `./gradlew validateResources` 校验覆盖 19 个模块。当前主资源为 121 个文件（448,537 B：53 TSV、42 JSON、8 vert、8 frag、8 SPV、2 TXT），包含音频配置、UI 主题/布局/字体/43 字形/图标调色板与 1,035 个颜色字面量、视觉/液体/粒子参数、着色器、联机默认配置与八个内置模组的资源表；Android 生成 `assets/modvoxel/bundled-mods.json` 汇总八个模组描述符。详细约定与清单见 [`docs/resources.md`](docs/resources.md)。
 
 ## 截图画廊
 
@@ -59,10 +60,13 @@ ModVoxel 是一个用 Java 25 独立开发、模组优先的体素游戏与运�
 ### 构建与测试
 
 ```bash
-# 完整 JVM 构建与测试（Java 25 工具链）
-./gradlew build
+ # 完整构建、版本元数据与资源校验（Java 25 工具链；最终验证 232 个可执行任务、323 项测试）
+./gradlew clean build verifyVersionMetadata validateResources
 
-# 聚焦客户端、桌面端与联机测试
+# 单独校验各模块资源（JSON/TSV/PNG/SVG/SPIR-V；19 个模块）
+./gradlew validateResources
+
+ # 聚焦客户端、桌面端与联机测试
 ./gradlew :client-core:test :desktop:test
 ./gradlew :network:test
 
@@ -72,11 +76,13 @@ ModVoxel 是一个用 Java 25 独立开发、模组优先的体素游戏与运�
 # Android 单元测试与调试 APK（需要 Android SDK 37 和 ANDROID_HOME）
 ./gradlew :app:test :android:testDebugUnitTest :android:assembleDebug
 
-# Wrapper 分发不可用时回退到系统 Gradle
+# 使用系统 Gradle 执行构建
 gradle build
 ```
 
 测试工作区和启动准备目录位于被 Git 忽略的根 `.work/` 目录，构建输出写入各模块的 `build/` 目录。测试矩阵、证据位置与基准测试说明见 [`docs/testing.md`](docs/testing.md)；内置模组的测试由各自模块维护，`mods:base` 通过共享 `testFixtures` 测试夹具提供跨模组集成与性能测试。
+
+最终干净构建（JDK 25）通过：232 个可执行任务（221 executed、11 up-to-date）、323 项测试（0 失败/错误/跳过）、19 个模块资源校验通过、Android lint 0 错误 / 9 警告；Android 调试 APK 与未签名发布 APK 的数据、资源条目与校验和见 [`docs/android.md`](docs/android.md)，构建证据位于 `.work/resources-final-verify3/`。
 
 ### 运行桌面客户端
 
@@ -123,7 +129,7 @@ Android 端的构建、包结构、GLES 渲染、操作方式、模组加载与�
 
 | Gradle 项目 | 路径 | 角色 |
 | --- | --- | --- |
-| `build-logic` | `build-logic/` | 共享 Gradle 约定：Java 25 工具链、测试配置与工作目录、内置模组暂存、Android GLES 着色器同步任务 |
+| `build-logic` | `build-logic/` | 共享 Gradle 约定：Java 25 工具链、测试配置与工作目录、`ValidateResourcesTask` 资源校验、内置模组暂存、版本资源生成与 Android GLES 着色器同步任务 |
 | `api` | `modules/api` | 公共模组 API：资源位置、语义版本与约束、类型化注册表/标签、事件总线、模组描述符/上下文、内容与声音契约 |
 | `loader` | `modules/loader` | 模组发现、`modvoxel.mod.json` 解析、依赖解析、类加载器隔离/共享、初始化顺序与日志接线 |
 | `engine` | `modules/engine` | 确定性模拟内核：区块与世界生成流水线、物理/碰撞、实体/AI/战斗、方块实体、流体、合成/战利品与 MVXW v1 存储 |
@@ -149,6 +155,7 @@ Android 端的构建、包结构、GLES 渲染、操作方式、模组加载与�
 | 文档 | 内容 |
 | --- | --- |
 | [`docs/architecture.md`](docs/architecture.md) | 跨模块架构：模块边界、依赖策略、模组/内容流水线、客户端/渲染/UI/音频适配、联机与构建资源约定 |
+| [`docs/resources.md`](docs/resources.md) | 资源目录约定、`ResourceManager`/`ClientResources` 契约、来源顺序、严格格式校验、当前资源清单与代码边界 |
 | [`docs/desktop.md`](docs/desktop.md) | 桌面端包布局、会话拆分、线程与生命周期、CLI 参数、操作方式与边界 |
 | [`docs/gameplay.md`](docs/gameplay.md) | 引擎/玩法运行时、内容模组、世界生成、流体、碰撞/物理、存档格式、测试与缺口 |
 | [`docs/renderer.md`](docs/renderer.md) | 共享渲染器架构、着色器资源、液体、渲染后端、窗口缩放与基准测试 |
@@ -158,7 +165,7 @@ Android 端的构建、包结构、GLES 渲染、操作方式、模组加载与�
 | [`docs/android.md`](docs/android.md) | Android 构建、包布局、GLES 渲染、UI/液体、操作方式、模组加载与证据 |
 | [`docs/network.md`](docs/network.md) | `modvoxel:main` v1 协议、服务端/客户端行为、持久化、安全限制与测试 |
 | [`docs/testing.md`](docs/testing.md) | 构建/测试命令、测试套件与基准测试矩阵、证据位置 |
-| [`docs/mod-quickstart.md`](docs/mod-quickstart.md) | 模组描述符、初始化器 API、加载器/日志行为与世界生成钩子 |
+| [`docs/mod-quickstart.md`](docs/mod-quickstart.md) | 模组描述符、初始化器 API、`ModContext.resources()`、加载器/日志行为与世界生成钩子 |
 | [`docs/gaps.md`](docs/gaps.md) | 已知功能与平台缺口汇总 |
 | [`docs/content-parity-26.4.1.md`](docs/content-parity-26.4.1.md) | **当前内容计数权威来源**、路径匹配覆盖率、家族表与对齐验收标准 |
 | [`docs/vanilla-26.4.1.md`](docs/vanilla-26.4.1.md) | Java Edition 26.4.1 目标清单、验证来源、Deep Freeze 规范与原创边界 |

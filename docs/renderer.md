@@ -50,6 +50,14 @@ Android GLES 客户端直接在 GLES 上实现 `ClientRenderDevice` 并从触摸
 - `dev.modvoxel.client.ui`：通过 `TextRenderer` 渲染带纹理的 Unicode UI 文本，并在 `UiCanvas`/`UiMesh` 中渲染纯色 UI 面板；告示牌编辑器、选择/插入符/预编辑装饰以及无分配的空白 UI 帧（`UiCanvas.EMPTY`）。文本渲染和 IME 行为记录在 `docs/text-input.md` 中。
 - **渲染 API 新增内容**：`MeshData.owned(...)`、`MeshData.vertexDataUnsafe()/indexDataUnsafe()` 和 `MeshBuffer.updateRaw(...)` 允许单次复制/所有权转移以及无分配动态上传，同时公共构造函数/getter 保留现有的构造时复制语义。`RenderDevice.updateTexture(...)` 为动态 Unicode 字形图集新增 R8/RGBA8 区域上传。
 
+### 视觉、液体与粒子资源
+
+- `modvoxel:visual/environment.json`（`EnvironmentConfig`）：昼夜时间、天空/雾/太阳/月亮颜色、光照曲线、水下基础雾与天空 HUD 星星/天体几何参数；代码保留确定性插值与绘制算法。
+- `modvoxel:visual/particles.json`（`ParticleConfig`）：粒子发射器颜色、数量、速度、寿命、尺寸、重力、阻力、旋转、碰撞与发射位置参数；`ParticleSystem` 保留模拟算法、RNG 顺序与固定容量。
+- `modvoxel:world/liquid/{water,lava,custom,rules}.json`（`LiquidConfig`）：水/熔岩/自定义液体调色板、透明度、发光、雾、类别令牌、流体元数据投影与材质效果参数。
+- `modvoxel:world/palettes/semantic.json`（`SemanticPaletteData`）：语义图集材质族、分类规则、颜色表与谓词；`ProceduralAtlas`/`Semantic*` 保留图案绘制、哈希与图集布局算法。
+- 这些资源通过 `ClientResources` 以 `StrictJson` 严格解析（重复键、尾随内容、非法数字/转义和未知字段均拒绝），加载时校验枚举族、谓词、颜色、尺寸与值域，缺失、非法 UTF-8 或字段错误抛出带资源标识与字段路径的 `ResourceException`；解析结果按需加载一次并缓存为不可变快照。`./gradlew validateResources` 同时验证所有 JSON/GLSL/SPIR-V 资源的语法与结构。
+
 ## 运行桌面客户端
 
 ```bash
@@ -103,7 +111,7 @@ export JAVA_HOME=<path-to-jdk-25>
 - **液体/水下**：通用连续体积，带内部面剔除和双面半透明可见性；通过各材质的 `flowScale`/`flowSpeed` 在世界空间采样环面有机动态条带（水、带暗色壳脉的自发光岩浆、自定义模组液体），使纹理跨方块边界连续流动，避免重复单个方块图块。采样在周期图块内进行局部双线性过滤（四个 LOD 0 纹素中心与图块内模环绕），使用静态 `flowUv` 的屏幕空间足迹在近距离细节与远端图块平均色之间平滑过渡，并在相邻帧之间交叉淡入；时间相位来自连续 `uTime * animationFps`。材质描述符驱动不透明度/发光、全亮脉动、带距离衰减的细微微光、焦散调制以及 UV 域热浪闪烁，另有逐流体水下雾/清屏色/密度、环境光/昏暗染色、热染色、HUD 染色/暗角并隐藏太阳/月亮/星星。引擎放置的交互方块（stone/obsidian/cobblestone）通过普通方块管线渲染；现有发光方块发射器提供熔岩火焰/热粒子以及入水/气泡粒子。`LiquidViewState`/`UnderwaterState` 对 Android 保持平台无关/增量式。
 - **粒子**：SoA 2048 粒子模拟，带类型化纹理精灵、方块精灵碎片、旋转/自旋、淡入/淡出、重力/阻力，以及通过廉价碰撞器实现的地面/方块反弹/停止。所有存活粒子在一个朝向相机、带深度测试和 alpha 混合的批次中通过半透明地形管线渲染；没有无纹理方块路径。发射器：真实破坏/放置/脚步/落地/拾取/入水/水下气泡、发光方块火焰/烟雾（来自 `lightEmission`，不硬编码 id），以及寒冷生物群系中的环境雪。
 - **实体/UI/环境**：确定性实体盒体、裂纹叠加层、选择轮廓、位图 UI/物品栏/暂停/调试/提示消息、太阳/月亮/星星；所有较小分配使用可复用暂存缓冲区和自有网格数组。太阳/月亮天空天体和方块选择轮廓/裂纹叠加层使用校正后的深度排序与深度测试状态，因此天空和目标几何体不会与地形和 UI 层错误裁剪或遮挡。
-- **着色器**：GLSL 330 core（`modules/desktop/shaders/gl`）、GLSL ES 300（`client-core` 资源，也与 Android 共享）、Vulkan GLSL 450 SPIR-V（`modules/desktop/shaders/vulkan`，由 `modules/desktop/tools/compile-shaders.sh` 重新生成）。地形顶点着色器传递世界位置/法线；片元着色器解码贪心 UV，从 frame-0 UV 推导每个片元的液体组，在周期图块内进行局部双线性采样（四个 LOD 0 纹素中心与图块内模环绕），以静态 `flowUv` 的屏幕空间导数估算足迹，在近距离细节与基于 `averageLod` 的远端图块平均色（16 px 图块对应 LOD 4）之间平滑过渡，并交叉淡入相邻帧；时间相位由连续 `uTime * animationFps` 计算，相邻帧采样共用同一相位。液体材质参数从 `uLiquidA/B/C[32]`（GL/GLES）或 Vulkan 统一缓冲区绑定 2（`LiquidMaterials`）按组索引采样，应用材质特性标志以启用脉动/微光/焦散/UV 热浪闪烁（带距离衰减），并应用逐流体水下雾/热染色。Vulkan push constants 为 32 个 float（128 字节：视图-投影、相机/时间、雾/水原点、环境、水/帧/水下）；描述符集绑定 2 保存 1552 字节的液体材质表。
+- **着色器**：GLSL 330 core（`modules/desktop/src/main/resources/modvoxel/shaders/gl`）、GLSL ES 300（`modules/client-core/src/main/resources/modvoxel/shaders/gles`，也与 Android 共享）、Vulkan GLSL 450 SPIR-V（源码位于 `modules/desktop/shaders/vulkan`，由 `modules/desktop/tools/compile-shaders.sh` 生成到 `modules/desktop/src/main/resources/modvoxel/shaders/vulkan`）。地形顶点着色器传递世界位置/法线；片元着色器解码贪心 UV，从 frame-0 UV 推导每个片元的液体组，在周期图块内进行局部双线性采样（四个 LOD 0 纹素中心与图块内模环绕），以静态 `flowUv` 的屏幕空间导数估算足迹，在近距离细节与基于 `averageLod` 的远端图块平均色（16 px 图块对应 LOD 4）之间平滑过渡，并交叉淡入相邻帧；时间相位由连续 `uTime * animationFps` 计算，相邻帧采样共用同一相位。液体材质参数从 `uLiquidA/B/C[32]`（GL/GLES）或 Vulkan 统一缓冲区绑定 2（`LiquidMaterials`）按组索引采样，应用材质特性标志以启用脉动/微光/焦散/UV 热浪闪烁（带距离衰减），并应用逐流体水下雾/热染色。Vulkan push constants 为 32 个 float（128 字节：视图-投影、相机/时间、雾/水原点、环境、水/帧/水下）；描述符集绑定 2 保存 1552 字节的液体材质表。
 
 ## 后端（桌面）
 
@@ -123,7 +131,7 @@ export JAVA_HOME=<path-to-jdk-25>
 
 ### 着色器编译
 
-提交的 SPIR-V 资源位于 `modules/desktop/src/main/resources/shaders/vulkan/*.spv`；源码位于 `modules/desktop/shaders/vulkan/`。使用以下命令重新生成：
+提交的 SPIR-V 资源位于 `modules/desktop/src/main/resources/modvoxel/shaders/vulkan/*.spv`；源码位于 `modules/desktop/shaders/vulkan/`。使用以下命令重新生成：
 
 ```bash
 modules/desktop/tools/compile-shaders.sh
@@ -139,8 +147,9 @@ modules/desktop/tools/compile-shaders.sh
 - `client-core`：
   - `ProceduralAtlasTest`、`SemanticAtlasExpansionTest`、`ChunkMesherTest` - 确定性图集字节/前缀/水帧/粒子精灵，语义家族，裂纹/水帧连续性，参考与快速网格生成器的等价性，贪心缩减+表面积，液体 level/falling 高度，内部面剔除，熔岩池剔除/全亮发光，多流体边界，双面管线标志，水下状态/雾。
   - `LiquidAtlasTest` - 泛化的水/熔岩/自定义液体组位于一条连续条带中，帧 UV 边界，不同调色板/alpha，无缝环面帧边缘以及液体/熔岩访问器。
-  - `LiquidAppearanceTest`、`LiquidFluidPropertyNamesTest` - 逐流体雾/染色/不透明度/发光，活动液体/平滑视图检测，逐流体水下/HUD 状态，以及通过形状、视觉表和眼睛检测识别流体声明的 level/falling 属性名。
+  - `LiquidAppearanceTest`、`LiquidFluidPropertyNamesTest`、`LiquidConfigTest` - 逐流体雾/染色/不透明度/发光，活动液体/平滑视图检测，逐流体水下/HUD 状态，以及通过形状、视觉表和眼睛检测识别流体声明的 level/falling 属性名；`LiquidConfigTest` 覆盖液体资源加载与非法配置失败。
   - `LiquidMaterialTest` - 来自 `FluidSettings` 的数据驱动流动/特性标志，打包的 GL/Vulkan 材质表布局与 32 组限制，确定性动画时钟，以及无需渲染器编辑即可渲染自定义半透明/自发光流体。
+  - `ParticleConfigTest`、`EnvironmentConfigTest`、`SemanticPaletteResourceTest` - 粒子/环境/语义调色板资源的严格加载、确定性与非法配置快速失败。
   - `WaterAnimationStabilityTest`、`LavaAnimationStabilityTest` - 静态时间位稳定性，随时间平滑交叉淡入淡出，以及水与熔岩的 frame-7->0 连续环绕。
   - `ChunkRendererWaterOrderTest` - 确定性的从远到近半透明区块排序，以及带深度测试/无深度写入的 alpha 管线。
   - `WaterShaderContractTest` - GLES 泛化液体条带分组、图块局部双线性采样、静态 `flowUv` 足迹 LOD、远端图块平均色、连续时间相位、交叉淡入淡出、贪心保护、辉光脉动与热染色。
@@ -161,10 +170,11 @@ Android 源码编译与单元测试包含在最终干净构建验证中；完整
 
 ## 当前验证
 
-最终干净构建与冒烟日志位于 `.work/final-gate-verify/`；完整构建与测试计数见 [`testing.md`](testing.md)。
+最终干净构建与冒烟日志位于 `.work/resources-final-verify3/`；完整构建与测试计数见 [`testing.md`](testing.md)。
 
 - OpenGL 3.3：`opengl-smoke.log` / `opengl-smoke.png` — 640x360、种子 42 下 3 帧捕获通过。
 - Vulkan：`vulkan-smoke.log` / `vulkan-smoke.png` — 640x360、种子 42 下 3 帧捕获通过。
+- 设置界面：`settings-smoke.log` / `opengl-settings.png` — 960x540、5 帧捕获通过。
 - 着色器契约：`WaterShaderContractTest` 与 `WaterShaderResourcesTest` 验证 GL/GLES/Vulkan 地形片元着色器的图块局部双线性采样、静态 `flowUv` 足迹 LOD、远端图块平均色与连续时间相位。
 
 ## 液体材质扩展指南（面向未来）

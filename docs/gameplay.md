@@ -384,6 +384,23 @@ step、流体转换和方块实体 tick 事件，状态变更分发使用池化�
 `starter` 维度 id 保留在 `modvoxel.base` 中。`mods:kit` 提供通过 `ModClassLoader`
 暴露的共享形状/目录辅助设施，模组之间不直接引用类。
 
+内置内容的数据表位于各模组自身的资源命名空间 `modvoxel.<id>/data/` 下，通过
+`ModContext.resources()` 与 `ResourceTsv`（或各模组的表加载器）在初始化阶段严格读取并缓存为
+不可变记录；读取要求严格 UTF-8、固定列数、非空字段、无首尾空白与唯一首列，缺失或格式错误
+立即抛出携带资源位置与行号的 `ResourceException`。各模组的表分布如下：
+
+- `modvoxel.base:data/expanded/*.tsv` 与 `data/parity/*.tsv`：扩展内容与官方路径家族的方块、物品、
+  食物、工具、盔甲、生物群系、方块实体、效果、附魔、实体、菜单、粒子与声音配置模板。
+- `modvoxel.deepfreeze:data/*.tsv`：生物群系、实体、唱片机曲目、配方模板、切石、硫磺立方体原型。
+- `modvoxel.color:data/*.tsv`：颜色方块模板、颜色键值、标签名称。
+- `modvoxel.copper:data/*.tsv`：铜阶段方块模板、氧化阶段、蜡化前后缀。
+- `modvoxel.stone:data/*.tsv`：黑石、深板岩、花岗岩、砂岩与石质家族成员模板。
+- `modvoxel.tools:data/*.tsv`：装甲套装、工具套装、物品、花卉与烹饪表。
+- `modvoxel.wood:data/*.tsv`：木材家族与杨木树叶表。
+- `modvoxel.worldgen:data/*.tsv`：生物群系、方块行为集与矿石矿脉表。
+- `modvoxel.kit:data/shapes.tsv`：`ShapeTable` 使用的 20 个声明式命名形状（9 列，按形状分组连续
+  盒体并校验序号与坐标范围），供 `BaseBlockShapes` 的命名形状查询。
+
 当前合并注册计数、路径匹配覆盖率和按家族统计表维护在
 [`content-parity-26.4.1.md`](content-parity-26.4.1.md) 中。`ParityContent`
 在 `modvoxel.base` 中注册剩余的官方路径标识符，带有家族形状设置、
@@ -472,14 +489,15 @@ step、流体转换和方块实体 tick 事件，状态变更分发使用池化�
   八个内置内容模组，并断言合并注册表总数与关键配方。
   行为测试按模块归属：
   `mods:base` 包含 `ParityContentTest`、`ExpandedContentTest`、`OverworldContentTest`、
-  `BaseCollisionShapeTest`、`FluidSystemTest`（3 项）、`WaterFluidTest`（3 项）、`EnginePerformanceTest`、
-  `ChunkGenerationPerformanceTest` 和 `RandomTickPerformanceTest`（共 13 项）；`mods:deepfreeze`
-  包含 `DeepFreezeContentTest`（2 项）、`FrostbiteGameplayTest`（2 项）和 `JukeboxPlaylistTest`（1 项），
-  共 5 项；`mods:worldgen` 包含 `FrozenFeaturesTest`（2 项）、`OverworldBehaviorTest`（2 项）、
+  `BaseCollisionShapeTest`、`ResourceTableTest`（2 项）、`FluidSystemTest`（3 项）、
+  `WaterFluidTest`（3 项）、`EnginePerformanceTest`、`ChunkGenerationPerformanceTest` 和
+  `RandomTickPerformanceTest`（共 15 项）；`mods:deepfreeze` 包含 `DeepFreezeContentTest`（2 项）、
+  `DeepFreezeTablesTest`（2 项）、`FrostbiteGameplayTest`（2 项）和 `JukeboxPlaylistTest`（1 项），
+  共 7 项；`mods:worldgen` 包含 `FrozenFeaturesTest`（2 项）、`OverworldBehaviorTest`（2 项）、
   `OverworldBiomeTest`（1 项）和 `ExpandedWorldgenTest`（1 项），共 6 项；`mods:kit` 包含
-  `BaseBlockShapeTest`（2 项）。它们共同
-  覆盖形状/标签/战利品一致性、存档往返、生物群系选择、洞穴、矿石矿脉、树木/行为
-  钩子以及可复现的 tick/实体/AI/碰撞/流体/配方/战利品/查询/区块基准；
+  `BaseBlockShapeTest`（2 项）、`ResourceTsvTest`（3 项）与 `ShapeTableTest`（2 项），共 7 项。
+  这些测试共同覆盖形状/标签/战利品一致性、资源表解析与失败诊断、存档往返、生物群系选择、洞穴、
+  矿石矿脉、树木/行为钩子以及可复现的 tick/实体/AI/碰撞/流体/配方/战利品/查询/区块基准；
   `tools` 中的 `StartupPerformanceTest` 测量加载全部八个随附
   内容模组 jar 时的冷/热加载器启动。加载器测试还验证 `ModClassLoader` 共享 `dev.modvoxel.mods.kit.*`
   同时隔离模组类。

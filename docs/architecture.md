@@ -107,13 +107,33 @@
 
 - 共享 Gradle 行为位于 `build-logic/modvoxel-conventions`；模块构建脚本应用
   约定插件，避免重复编写工具链、测试日志或内置模组暂存逻辑。
-- 客户端用户界面本地化表当前位于
-  `modules/client-core/src/main/resources/ui/names`（`zh_tokens.tsv`、`zh_whole.tsv`）和
-  `modules/client-core/src/main/resources/ui/strings`（`en_us.tsv`、`zh_cn.tsv`），与
+- 客户端、桌面与 Android 的共享运行时资源统一位于各模块的
+  `src/main/resources/modvoxel/<path>`，通过逻辑命名空间键 `modvoxel:<path>` 读取；
+  模组资源位于自身 JAR 或分解目录的 `<modId>/<path>`。只读访问统一经由
+  `ResourceManager`/`ClasspathResourceManager`，核心入口为 `ClientResources`、
+  模组入口为 `ModContext.resources()` 与 `ModLoadResult.resources()`；完整契约、
+  来源覆盖顺序、校验规则与当前资源清单见 [`resources.md`](resources.md)。资源来源按
+  核心类路径在前、模组依赖初始化顺序在后聚合，同一位置由靠后的来源覆盖；缺失、读取失败或
+  非法 UTF-8 抛出携带 `namespace:path` 与来源的 `ResourceException`。
+- Android 构建以 `generateBundledModsResource` 将八个内置模组的根描述符汇总为
+  `assets/modvoxel/bundled-mods.json`，由 `BundledMods` 作为唯一的预加载描述符来源；
+  `generateVersionResource` 生成 `modvoxel/version.properties`，由 `RuntimeVersion` 通过统一
+  `ClasspathResourceManager` 严格读取。
+- 客户端用户界面本地化表位于
+  `modules/client-core/src/main/resources/modvoxel/ui/names`（`zh_tokens.tsv`、`zh_whole.tsv`）和
+  `modules/client-core/src/main/resources/modvoxel/ui/strings`（`en_us.tsv`、`zh_cn.tsv`），与
   `UiNameCatalog`/`UiStringCatalog` 匹配。
-- 着色器资源使用类路径/资源键 `shaders/{gl,gles,vulkan}/...`：共享 GLES 3.0
-  源文件打包在 `client-core` 中，并由 `SyncGlesShadersTask` 复制到 Android 资源；
-  桌面 GL/Vulkan 资源由 `desktop` 打包。参见 [`renderer.md`](renderer.md) 和
-  [`android.md`](android.md)。
+- 着色器资源使用类路径/资源键 `modvoxel:shaders/{gl,gles,vulkan}/...`：共享 GLES 3.0
+  源文件位于 `modules/client-core/src/main/resources/modvoxel/shaders/gles`，并由
+  `SyncGlesShadersTask` 复制到 Android 的 `assets/modvoxel/shaders/gles`；桌面 GL 与 Vulkan
+  资源位于 `modules/desktop/src/main/resources/modvoxel/shaders/{gl,vulkan}`。Vulkan 源文件位于
+  `modules/desktop/shaders/vulkan`，由编译脚本生成提交的 SPIR-V 资源。参见
+  [`renderer.md`](renderer.md) 和 [`android.md`](android.md)。
+- 验证任务 `./gradlew validateResources` 检查 19 个模块的 `src/main/resources`、`src/test/resources`
+  与 `src/testFixtures/resources` 下的可直接验证格式：JSON 严格语法、重复对象键与尾随内容、
+  TSV 严格 UTF-8/列数/键唯一/空白与 BOM、PNG 签名、SVG 根元素与 XML 解析、SPIR-V 魔数与
+  长度对齐；错误信息包含文件路径，并接入 `check` 与 `build`。UI、音频、桌面、网络、视觉与
+  图标资源均在运行时继续执行自身的严格 JSON/TSV schema 与值域校验。规则细节、资源清单与
+  测试命令见 [`resources.md`](resources.md)。
 - 构建输出与启动/测试工作区位于各模块的 `build/` 以及被忽略的根目录
   `.work/` 下；模块本地 `.work/` 目录不属于该布局。
