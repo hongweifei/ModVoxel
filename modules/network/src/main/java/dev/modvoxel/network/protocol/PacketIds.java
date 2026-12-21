@@ -48,6 +48,22 @@ public final class PacketIds {
     public static final int USE_BLOCK_REQUEST = 0x28;
     public static final int USE_BLOCK_RESULT = 0x29;
     public static final int RESPAWN_POINT_UPDATE = 0x2A;
+    public static final int CONTAINER_DRAG = 0x2B;
+    public static final int CONTAINER_DROP = 0x2C;
+    public static final int CONTAINER_SELECT = 0x2D;
+    public static final int CONTAINER_SWAP_HOTBAR = 0x2E;
+    public static final int COMMAND_CATALOG = 0x2F;
+    public static final int COMMAND_FEEDBACK = 0x30;
+    public static final int COMMAND_SUGGEST_REQUEST = 0x31;
+    public static final int COMMAND_SUGGEST_RESPONSE = 0x32;
+    public static final int GAME_RULE_UPDATE = 0x33;
+    public static final int WORLD_TIME_UPDATE = 0x34;
+    public static final int ADVANCEMENT_UPDATE = 0x35;
+    public static final int ADVANCEMENT_SNAPSHOT = 0x36;
+    public static final int PLAYER_EXPERIENCE_UPDATE = 0x37;
+    public static final int PLAYER_EFFECTS_UPDATE = 0x38;
+    public static final int CONTAINER_ENCHANT = 0x39;
+    public static final int CONTAINER_ENCHANT_OFFERS = 0x3A;
 
     private PacketIds() {
     }

@@ -23,7 +23,9 @@ final class ServerCommands {
     sealed interface ClientCommand extends ServerCommand permits HelloCommand, MoveCommand,
             ChunkRequestCommand, ChatCommand, KeepaliveResponseCommand, HeldSlotCommand, BlockEditCommand,
             RespawnCommand, EquipCommand, ContainerOpenCommand, ContainerClickCommand, ContainerCloseCommand,
-            UseItemCommand, UseBlockCommand {
+            ContainerDragCommand, ContainerDropCommand, ContainerSelectCommand,
+            ContainerSwapHotbarCommand, ContainerEnchantCommand, UseItemCommand, UseBlockCommand,
+            CommandSuggestCommand {
         ClientSession session();
     }
 
@@ -69,11 +71,35 @@ final class ServerCommands {
             implements ClientCommand {
     }
 
+    record ContainerDragCommand(ClientSession session, Packet.ContainerDrag drag)
+            implements ClientCommand {
+    }
+
+    record ContainerDropCommand(ClientSession session, Packet.ContainerDrop drop)
+            implements ClientCommand {
+    }
+
+    record ContainerSelectCommand(ClientSession session, Packet.ContainerSelect select)
+            implements ClientCommand {
+    }
+
+    record ContainerSwapHotbarCommand(ClientSession session, Packet.ContainerSwapHotbar swap)
+            implements ClientCommand {
+    }
+
+    record ContainerEnchantCommand(ClientSession session, Packet.ContainerEnchant enchant)
+            implements ClientCommand {
+    }
+
     record UseItemCommand(ClientSession session, Packet.UseItemRequest request)
             implements ClientCommand {
     }
 
     record UseBlockCommand(ClientSession session, Packet.UseBlockRequest request)
+            implements ClientCommand {
+    }
+
+    record CommandSuggestCommand(ClientSession session, Packet.CommandSuggestRequest request)
             implements ClientCommand {
     }
 

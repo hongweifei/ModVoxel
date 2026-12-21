@@ -32,7 +32,18 @@ final class PlayerPersistence {
         }
         try {
             savedPlayers.clear();
-            savedPlayers.putAll(PlayerDataStore.load(playerFile, opened.world()));
+            Map<String, SavedPlayer> loaded = PlayerDataStore.load(playerFile, opened.world());
+            for (Map.Entry<String, SavedPlayer> entry : loaded.entrySet()) {
+                try {
+                    dev.modvoxel.engine.advancement.PlayerProgress probe =
+                            new dev.modvoxel.engine.advancement.PlayerProgress();
+                    server.advancements.restore(probe, entry.getValue().advancements());
+                } catch (IllegalArgumentException invalid) {
+                    throw new IOException("Invalid advancement progress for '" + entry.getKey()
+                            + "': " + invalid.getMessage(), invalid);
+                }
+            }
+            savedPlayers.putAll(loaded);
         } catch (IOException failure) {
             throw new IOException(
                     "Failed to load player data from " + playerFile + ": " + failure.getMessage(), failure);
@@ -74,7 +85,8 @@ final class PlayerPersistence {
         return new SavedPlayer(
                 session.x, session.y, session.z, session.yaw, session.pitch, session.heldSlot,
                 session.inventory.snapshot(), Map.copyOf(session.equipment), session.currentSurvival(),
-                session.currentRespawnPoint());
+                session.currentRespawnPoint(), session.advancements.snapshot(),
+                session.experience, Map.copyOf(session.effects));
     }
 
     private void writeFile() {

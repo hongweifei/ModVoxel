@@ -2,6 +2,9 @@ package dev.modvoxel.engine.entity;
 
 import dev.modvoxel.api.ResourceLocation;
 import dev.modvoxel.api.content.EntityType;
+import dev.modvoxel.api.gameplay.DamageKind;
+import dev.modvoxel.api.gameplay.DamageSource;
+import dev.modvoxel.engine.combat.Combat;
 import dev.modvoxel.api.content.EquipmentSlot;
 import dev.modvoxel.api.content.ItemStack;
 import dev.modvoxel.api.content.MobEffect;
@@ -9,12 +12,17 @@ import dev.modvoxel.api.math.Aabb;
 import dev.modvoxel.api.math.Vec3;
 import dev.modvoxel.engine.ai.AiContext;
 import dev.modvoxel.engine.ai.GoalScheduler;
+import dev.modvoxel.engine.block.DataTag;
 import dev.modvoxel.engine.fluid.FluidContact;
 import dev.modvoxel.engine.fluid.FluidPhysics;
 import dev.modvoxel.engine.fluid.FluidState;
+import dev.modvoxel.engine.experience.Experience;
+import dev.modvoxel.engine.survival.FallDamage;
 import dev.modvoxel.engine.survival.Survival;
 import dev.modvoxel.engine.world.World;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -35,6 +43,12 @@ public class Entity {
     public static final float MAX_SATURATION = 20.0f;
     public static final float DEFAULT_SATURATION = 5.0f;
     public static final int MAX_AIR_SUPPLY = 300;
+    public static final int MAX_DATA_ENTRIES = 1024;
+
+    /** 实体累计经验点数（持久数据键）。 */
+    public static final String EXPERIENCE_TOTAL_KEY = "experience_total";
+    /** 实体击杀/死亡时授予的经验奖励（持久数据键）。 */
+    public static final String EXPERIENCE_REWARD_KEY = "experience_reward";
 
     private final int id;
     private final EntityType type;
@@ -43,11 +57,14 @@ public class Entity {
     private final EntityEffectStore effects = new EntityEffectStore();
     private final EntityVisualFlags visualFlags = new EntityVisualFlags();
     private final GoalScheduler goals = new GoalScheduler();
+    private final Map<String, DataTag> data = new LinkedHashMap<>();
+    private final FallDamage.Tracker fallTracker = new FallDamage.Tracker();
     private Vec3 position;
     private Vec3 velocity = Vec3.ZERO;
     private float yaw;
     private float pitch;
     private boolean onGround;
+    private int portalCooldownTicks;
     private FluidState activeFluidState;
     private int targetEntityId = -1;
     int lastStepX;
@@ -131,6 +148,16 @@ public class Entity {
         return Aabb.ofEntity(position, type.settings().width(), type.settings().height());
     }
 
+    /** 尚未衰减的传送冷却刻数；运行时状态，不写入单世界存档格式。 */
+    public int portalCooldownTicks() {
+        return portalCooldownTicks;
+    }
+
+    /** 设置传送冷却刻数；负数视为零。 */
+    public void setPortalCooldownTicks(int ticks) {
+        this.portalCooldownTicks = Math.max(0, ticks);
+    }
+
     // ---------------------------------------------------------------- 健康与战斗
 
     public double maxHealth() {
@@ -178,6 +205,7 @@ public class Entity {
         effects.clear();
         this.targetEntityId = -1;
         this.activeFluidState = null;
+        fallTracker.reset();
     }
 
     //  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  设备
@@ -257,6 +285,73 @@ public class Entity {
         setVelocity(velocity.add(delta));
     }
 
+    // ---------------------------------------------------------------- 经验
+
+    /** 累计经验点数，持久化在实体数据键中。 */
+    public long experienceTotal() {
+        long total = getLong(EXPERIENCE_TOTAL_KEY, 0L);
+        return Math.max(0L, Math.min(Experience.MAX_TOTAL, total));
+    }
+
+    public void setExperienceTotal(long total) {
+        if (total < 0 || total > Experience.MAX_TOTAL) {
+            throw new IllegalArgumentException(
+                    "Experience total must be in [0, " + Experience.MAX_TOTAL + "], got " + total);
+        }
+        putLong(EXPERIENCE_TOTAL_KEY, total);
+    }
+
+    public int experienceLevel() {
+        return Experience.levelForTotal(experienceTotal());
+    }
+
+    public int experienceProgress() {
+        return Experience.progressForTotal(experienceTotal());
+    }
+
+    public int experienceToNextLevel() {
+        return Experience.nextLevelCostForTotal(experienceTotal());
+    }
+
+    public float experienceFraction() {
+        return Experience.fractionForTotal(experienceTotal());
+    }
+
+    /** 增加经验点数并返回新的累计点数。 */
+    public long addExperience(int amount) {
+        if (amount < 0) {
+            throw new IllegalArgumentException("Experience amount must not be negative");
+        }
+        long next = Experience.add(experienceTotal(), amount);
+        setExperienceTotal(next);
+        return next;
+    }
+
+    /** 尝试扣除整等级；不足时返回 false 且不改变累计点数。 */
+    public boolean spendExperienceLevels(int levels) {
+        if (levels < 0) {
+            throw new IllegalArgumentException("Experience levels must not be negative");
+        }
+        long total = experienceTotal();
+        if (!Experience.canSpendLevels(total, levels)) {
+            return false;
+        }
+        setExperienceTotal(Experience.spendLevels(total, levels));
+        return true;
+    }
+
+    /** 死亡掉落经验奖励；未设置时为 0。 */
+    public int experienceReward() {
+        return Math.max(0, getInt(EXPERIENCE_REWARD_KEY, 0));
+    }
+
+    public void setExperienceReward(int reward) {
+        if (reward < 0 || reward > 32_767) {
+            throw new IllegalArgumentException("Experience reward must be in [0, 32767], got " + reward);
+        }
+        putInt(EXPERIENCE_REWARD_KEY, reward);
+    }
+
     // ---------------------------------------------------------------- 状态效果
 
     /** 按应用程序顺序返回活动效果实例的不可变快照。 */
@@ -322,11 +417,19 @@ public class Entity {
 
     /** 设定攻击目标；null 清除它。 */
     public void setTarget(Entity target) {
-        this.targetEntityId = target == null ? -1 : target.id();
+        setTargetEntityId(target == null ? -1 : target.id());
     }
 
     public void clearTarget() {
         this.targetEntityId = -1;
+    }
+
+    /** 直接设置攻击目标 id，用于从存档恢复尚未解析的目标。 */
+    public void setTargetEntityId(int targetEntityId) {
+        if (targetEntityId < -1) {
+            throw new IllegalArgumentException("Target entity id must be -1 or non-negative");
+        }
+        this.targetEntityId = targetEntityId;
     }
 
     public int targetEntityId() {
@@ -348,6 +451,116 @@ public class Entity {
         return target != null && target.isAlive() ? target : null;
     }
 
+    // ---------------------------------------------------------------- 模组持久化数据
+
+    /** 存储键入值，替换同一键下的任何先前值。 */
+    public void putData(String key, DataTag value) {
+        validateDataKey(key);
+        Objects.requireNonNull(value, "value");
+        if (!data.containsKey(key) && data.size() >= MAX_DATA_ENTRIES) {
+            throw new IllegalStateException(
+                    "Entity " + id + " cannot hold more than " + MAX_DATA_ENTRIES + " data entries");
+        }
+        data.put(key, value);
+    }
+
+    public Optional<DataTag> data(String key) {
+        validateDataKey(key);
+        return Optional.ofNullable(data.get(key));
+    }
+
+    public DataTag getDataOrDefault(String key, DataTag fallback) {
+        validateDataKey(key);
+        Objects.requireNonNull(fallback, "fallback");
+        return data.getOrDefault(key, fallback);
+    }
+
+    public Optional<DataTag> removeData(String key) {
+        validateDataKey(key);
+        return Optional.ofNullable(data.remove(key));
+    }
+
+    public void clearData() {
+        data.clear();
+    }
+
+    /** 插入顺序中所有数据条目的不可变快照。 */
+    public Map<String, DataTag> dataSnapshot() {
+        return Collections.unmodifiableMap(new LinkedHashMap<>(data));
+    }
+
+    public Set<String> dataKeys() {
+        return Collections.unmodifiableSet(new java.util.LinkedHashSet<>(data.keySet()));
+    }
+
+    public void putInt(String key, int value) {
+        putData(key, DataTag.ofInt(value));
+    }
+
+    public int getInt(String key, int fallback) {
+        DataTag tag = data.get(validateDataKey(key));
+        return tag instanceof DataTag.IntTag intTag ? intTag.value() : fallback;
+    }
+
+    public void putLong(String key, long value) {
+        putData(key, DataTag.ofLong(value));
+    }
+
+    public long getLong(String key, long fallback) {
+        DataTag tag = data.get(validateDataKey(key));
+        return tag instanceof DataTag.LongTag longTag ? longTag.value() : fallback;
+    }
+
+    public void putBoolean(String key, boolean value) {
+        putData(key, DataTag.ofBoolean(value));
+    }
+
+    public boolean getBoolean(String key, boolean fallback) {
+        DataTag tag = data.get(validateDataKey(key));
+        return tag instanceof DataTag.BooleanTag booleanTag ? booleanTag.value() : fallback;
+    }
+
+    public void putString(String key, String value) {
+        putData(key, DataTag.ofString(value));
+    }
+
+    public String getString(String key, String fallback) {
+        DataTag tag = data.get(validateDataKey(key));
+        return tag instanceof DataTag.StringTag stringTag ? stringTag.value() : fallback;
+    }
+
+    public void putDouble(String key, double value) {
+        putData(key, DataTag.ofDouble(value));
+    }
+
+    public double getDouble(String key, double fallback) {
+        DataTag tag = data.get(validateDataKey(key));
+        return tag instanceof DataTag.DoubleTag doubleTag ? doubleTag.value() : fallback;
+    }
+
+    public static String validateDataKey(String key) {
+        if (key == null) {
+            throw new IllegalArgumentException("Entity data key must not be null");
+        }
+        int length = key.length();
+        if (length < 1 || length > 128) {
+            throw new IllegalArgumentException(
+                    "Entity data key '" + key + "' must be 1..128 characters of [a-zA-Z0-9_.-]");
+        }
+        for (int index = 0; index < length; index++) {
+            char character = key.charAt(index);
+            boolean valid = (character >= 'a' && character <= 'z')
+                    || (character >= 'A' && character <= 'Z')
+                    || (character >= '0' && character <= '9')
+                    || character == '_' || character == '.' || character == '-';
+            if (!valid) {
+                throw new IllegalArgumentException(
+                        "Entity data key '" + key + "' must be 1..128 characters of [a-zA-Z0-9_.-]");
+            }
+        }
+        return key;
+    }
+
     // ---------------------------------------------------------------- 刻作响
 
     /**
@@ -359,12 +572,29 @@ public class Entity {
             return;
         }
         vitals.decrementInvulnerability();
+        if (portalCooldownTicks > 0) {
+            portalCooldownTicks--;
+        }
         EffectRuntime.tickEntity(world, this, currentTick);
         if (isDead()) {
             return;
         }
         FluidContact contact = EntityPhysics.liquidContact(world, this);
         if (ticksSurvival()) {
+            int fireTicks = getInt("fire_ticks", 0);
+            if (fireTicks > 0) {
+                if (contact.isFluid()) {
+                    putInt("fire_ticks", 0);
+                } else {
+                    if (fireTicks % 20 == 0) {
+                        Combat.damage(world, this, DamageSource.of(DamageKind.FIRE), 1.0, Vec3.ZERO);
+                        if (isDead()) {
+                            return;
+                        }
+                    }
+                    putInt("fire_ticks", fireTicks - 1);
+                }
+            }
             Survival.tick(world, this, currentTick, contact);
             if (isDead()) {
                 return;
@@ -375,6 +605,17 @@ public class Entity {
             return;
         }
         tickBehavior(world, currentTick);
+        if (!isDead() && ticksSurvival()) {
+            tickFall(world, contact);
+        }
+    }
+
+    private void tickFall(World world, FluidContact contact) {
+        boolean fallImmune = contact.touching() || getBoolean("no_fall", false);
+        double landedDistance = fallTracker.observe(position.y(), isOnGround(), fallImmune);
+        if (landedDistance > 0.0) {
+            FallDamage.apply(world, this, landedDistance);
+        }
     }
 
     /** 这个实体是否参与食物、再生、饥饿和空气规则。 */

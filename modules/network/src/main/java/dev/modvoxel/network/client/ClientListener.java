@@ -67,4 +67,14 @@ public interface ClientListener {
     /** 在权威重生点变化后触发；没有重生点时 {@code respawnPoint} 为 null。 */
     default void onRespawnPointChanged(long playerId, RespawnPoint respawnPoint, long revision) {
     }
+
+    /** 玩家经验值/等级/进度同步后触发。 */
+    default void onExperienceChanged(
+            long playerId, long total, int level, int progress, int requiredForNext) {
+    }
+
+    /** 玩家活动状态效果快照同步后触发。 */
+    default void onEffectsChanged(
+            long playerId, List<ClientState.EffectState> effects, long revision) {
+    }
 }

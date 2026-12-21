@@ -7,6 +7,7 @@ import dev.modvoxel.api.content.ItemStack;
 import dev.modvoxel.api.math.BlockPos;
 import dev.modvoxel.engine.world.ChunkColumn;
 import dev.modvoxel.engine.world.ChunkPos;
+import dev.modvoxel.network.protocol.Packet;
 import dev.modvoxel.network.protocol.Protocol;
 
 import java.time.Duration;
@@ -70,6 +71,24 @@ final class ClientStateStore {
     RespawnPoint respawnPoint;
     long respawnRevision;
     BlockUseOutcome lastBlockUse;
+    List<Packet.CommandCatalog.CommandInfo> commands = List.of();
+    Map<String, String> gameRules = Map.of();
+    long gameRulesRevision;
+    long timeOfDay;
+    String weather = "CLEAR";
+    int weatherTicksRemaining;
+    List<ResourceLocation> completedAdvancements = List.of();
+    long advancementRevision;
+    String lastCommandFeedback = "";
+    boolean lastCommandSuccess;
+    long nextSuggestionSequenceId = 1L;
+    long experienceRevision;
+    long experienceTotal;
+    int experienceLevel;
+    int experienceProgress;
+    int experienceRequiredForNext = 7;
+    long effectsRevision;
+    List<ClientState.EffectState> effects = List.of();
 
     ClientState snapshot() {
         synchronized (lock) {
@@ -171,7 +190,24 @@ final class ClientStateStore {
                 itemUse,
                 respawnPoint,
                 respawnRevision,
-                lastBlockUse);
+                lastBlockUse,
+                List.copyOf(commands),
+                Map.copyOf(gameRules),
+                gameRulesRevision,
+                timeOfDay,
+                weather,
+                weatherTicksRemaining,
+                List.copyOf(completedAdvancements),
+                advancementRevision,
+                lastCommandFeedback,
+                lastCommandSuccess,
+                experienceRevision,
+                experienceTotal,
+                experienceLevel,
+                experienceProgress,
+                experienceRequiredForNext,
+                effectsRevision,
+                List.copyOf(effects));
     }
 
     static Map<EquipmentSlot, ItemStack> emptyEquipment() {

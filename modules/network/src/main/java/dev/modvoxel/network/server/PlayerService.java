@@ -6,6 +6,11 @@ import dev.modvoxel.api.content.ItemStack;
 import dev.modvoxel.api.math.BlockPos;
 import dev.modvoxel.api.registry.Registries;
 import dev.modvoxel.app.GameRuntime;
+import dev.modvoxel.api.ResourceLocation;
+import dev.modvoxel.api.content.Biome;
+import dev.modvoxel.api.gameplay.Advancement;
+import dev.modvoxel.engine.advancement.PlayerProgress;
+import dev.modvoxel.engine.entity.ItemDrops;
 import dev.modvoxel.engine.survival.FallDamage;
 import dev.modvoxel.engine.world.ChunkPos;
 import dev.modvoxel.engine.world.World;
@@ -55,6 +60,14 @@ final class PlayerService {
         }
         if (!PlayerNames.isValid(hello.username())) {
             rejectLogin(session, "Invalid username: must be 1..16 printable characters without whitespace");
+            return;
+        }
+        if (server.isBanned(hello.username())) {
+            rejectLogin(session, "You are banned from this server");
+            return;
+        }
+        if (server.whitelistEnabled() && !server.isWhitelisted(hello.username())) {
+            rejectLogin(session, "You are not whitelisted on this server");
             return;
         }
         if (server.serverContentFingerprint == null
@@ -109,6 +122,10 @@ final class PlayerService {
             session.inventoryRevision = 0;
             session.survivalRevision = 0;
             session.equipmentRevision = 0;
+            session.experience = 0L;
+            session.experienceRevision = 0;
+            session.effects.clear();
+            session.effectsRevision = 0;
             session.fallTracker.reset(session.y);
         }
         if (saved != null) {
@@ -139,6 +156,7 @@ final class PlayerService {
         server.survival.sendEquipmentUpdate(session);
         server.survival.sendSurvivalUpdate(session);
         server.survival.sendRespawnPointUpdate(session);
+        sendStateSync(session);
         for (ClientSession existing : new ArrayList<>(server.players.values())) {
             if (existing == session) {
                 continue;
@@ -159,6 +177,170 @@ final class PlayerService {
         server.chunks.queueAround(session);
         server.chunks.drainPending(session, ServerConstants.CHUNKS_PER_TICK);
         server.entities.syncVisibleEntities(session);
+        triggerVisitedLocation(session);
+    }
+
+    void sendStateSync(ClientSession session) {
+        GameRuntime current = server.runtime;
+        if (current == null) {
+            return;
+        }
+        session.sendPacket(new Packet.CommandCatalog(
+                server.commandCatalogRevision, server.commandService.catalog()));
+        session.sendPacket(new Packet.GameRuleUpdate(
+                server.gameRuleRevision, current.world().gameRules().snapshot()));
+        sendWorldTime(session);
+        sendAdvancementSnapshot(session);
+        server.experience.sendExperienceUpdate(session);
+        server.potions.sendEffectsSnapshot(session);
+    }
+
+    void sendWorldTime(ClientSession session) {
+        GameRuntime current = server.runtime;
+        if (current == null) {
+            return;
+        }
+        dev.modvoxel.engine.world.World world = current.world();
+        session.sendPacket(new Packet.WorldTimeUpdate(
+                world.timeOfDay(), world.weather().name(), world.weatherTicksRemaining()));
+    }
+
+    void broadcastWorldTime() {
+        GameRuntime current = server.runtime;
+        if (current == null) {
+            return;
+        }
+        dev.modvoxel.engine.world.World world = current.world();
+        broadcast(new Packet.WorldTimeUpdate(
+                world.timeOfDay(), world.weather().name(), world.weatherTicksRemaining()), null);
+    }
+
+    void broadcastGameRules() {
+        GameRuntime current = server.runtime;
+        if (current == null) {
+            return;
+        }
+        broadcast(new Packet.GameRuleUpdate(
+                server.gameRuleRevision, current.world().gameRules().snapshot()), null);
+    }
+
+    void sendAdvancementSnapshot(ClientSession session) {
+        session.sendPacket(new Packet.AdvancementSnapshot(
+                session.advancementRevision, List.copyOf(session.advancements.completed())));
+    }
+
+    /** 触发条件并把新解锁的进度同步/奖励给会话。 */
+    List<Advancement> triggerAdvancements(
+            ClientSession session,
+            Advancement.Trigger trigger,
+            ResourceLocation target,
+            int amount) {
+        if (server.advancements == null || session.advancements.isEmpty() && amount <= 0) {
+            return List.of();
+        }
+        List<Advancement> unlocked = server.advancements.trigger(
+                session.advancements, trigger, target, amount);
+        applyAdvancementUnlocks(session, unlocked);
+        return unlocked;
+    }
+
+    void applyAdvancementUnlocks(ClientSession session, List<Advancement> unlocked) {
+        if (unlocked.isEmpty()) {
+            return;
+        }
+        GameRuntime current = server.runtime;
+        if (current == null) {
+            return;
+        }
+        boolean inventoryChanged = false;
+        for (Advancement advancement : unlocked) {
+            session.advancementRevision++;
+            session.sendPacket(new Packet.AdvancementUpdate(
+                    session.advancementRevision, advancement.id(), true));
+            session.sendPacket(new Packet.CommandFeedback(
+                    true, "Unlocked advancement [" + advancement.title() + "]"));
+            broadcast(new Packet.ChatMessage(
+                    "Advancements",
+                    session.username + " has made the advancement [" + trimChat(advancement.title()) + "]"),
+                    null);
+            List<ItemStack> rewards;
+            try {
+                rewards = server.advancements.rewardStacks(advancement, current.registries());
+            } catch (RuntimeException failure) {
+                rewards = List.of();
+            }
+            for (ItemStack reward : rewards) {
+                ItemStack remainder = session.inventory.insert(reward);
+                if (!remainder.isEmpty()) {
+                    var itemType = current.registries().registry(Registries.ENTITY_TYPE)
+                            .get(ResourceLocation.of("modvoxel.base", "item")).orElse(null);
+                    if (itemType != null) {
+                        ItemDrops.spawn(current.world(), itemType,
+                                new dev.modvoxel.api.math.Vec3(session.x, session.y + 1.0, session.z),
+                                remainder, 10);
+                    }
+                }
+                inventoryChanged = true;
+            }
+            if (advancement.experience() > 0) {
+                server.experience.grantExperience(session, current.world(), advancement.experience());
+                session.sendPacket(new Packet.CommandFeedback(
+                        true, "Received " + advancement.experience() + " experience"));
+            }
+        }
+        if (inventoryChanged) {
+            session.inventoryRevision++;
+            sendInventorySnapshot(session);
+        }
+    }
+
+    private static String trimChat(String text) {
+        if (text.length() <= 200) {
+            return text;
+        }
+        return text.substring(0, 197) + "...";
+    }
+
+    void triggerInventoryAdvancements(ClientSession session) {
+        if (session.advancementInventoryGuard || server.advancements == null
+                || server.runtime == null) {
+            return;
+        }
+        session.advancementInventoryGuard = true;
+        try {
+            List<Advancement> all = new ArrayList<>();
+            var items = server.runtime.registries().registry(Registries.ITEM);
+            for (ItemStack stack : session.inventory.snapshot()) {
+                if (stack.isEmpty()) {
+                    continue;
+                }
+                ResourceLocation itemId = items.keyOf(stack.item()).map(key -> key.location()).orElse(null);
+                if (itemId == null) {
+                    continue;
+                }
+                all.addAll(server.advancements.trigger(
+                        session.advancements, Advancement.Trigger.INVENTORY_CHANGED, itemId, stack.count()));
+            }
+            applyAdvancementUnlocks(session, all);
+        } finally {
+            session.advancementInventoryGuard = false;
+        }
+    }
+
+    void triggerVisitedLocation(ClientSession session) {
+        GameRuntime current = server.runtime;
+        if (current == null || server.advancements == null) {
+            return;
+        }
+        dev.modvoxel.engine.world.World world = current.world();
+        ResourceLocation dimensionId = world.settings().dimensionId();
+        triggerAdvancements(session, Advancement.Trigger.ENTERED_DIMENSION, dimensionId, 1);
+        Biome biome = world.biomeAt((int) Math.floor(session.x), (int) Math.floor(session.z));
+        ResourceLocation biomeId = current.registries().registry(Registries.BIOME)
+                .keyOf(biome).map(key -> key.location()).orElse(null);
+        if (biomeId != null) {
+            triggerAdvancements(session, Advancement.Trigger.VISITED_BIOME, biomeId, 1);
+        }
     }
 
     private void applySavedPlayer(ClientSession session, SavedPlayer saved) {
@@ -184,6 +366,9 @@ final class PlayerService {
         session.deathHandled = survival.dead();
         session.flying = false;
         session.onGround = true;
+        session.advancements.clear();
+        session.advancementRevision = 0;
+        server.advancements.restore(session.advancements, saved.advancements());
         PlayerRespawnPoint respawnPoint = saved.respawnPoint();
         session.hasRespawnPoint = respawnPoint != null;
         session.respawnDimension = respawnPoint == null ? null : respawnPoint.dimensionId();
@@ -194,6 +379,11 @@ final class PlayerService {
         session.inventoryRevision = 0;
         session.survivalRevision = 0;
         session.equipmentRevision = 0;
+        session.experience = saved.experience();
+        session.experienceRevision = 0;
+        session.effects.clear();
+        session.effects.putAll(saved.effects());
+        session.effectsRevision = 0;
     }
 
     private void rejectLogin(ClientSession session, String reason) {
@@ -254,6 +444,7 @@ final class PlayerService {
         if (!chunk.equals(session.lastChunk)) {
             session.lastChunk = chunk;
             server.chunks.queueAround(session);
+            server.playerService.triggerVisitedLocation(session);
         }
     }
 
@@ -263,6 +454,10 @@ final class PlayerService {
         }
         if (chat.message().isBlank()) {
             protocolViolation(session, "Empty chat message");
+            return;
+        }
+        if (chat.message().startsWith("/")) {
+            server.commandService.handle(session, chat.message());
             return;
         }
         broadcast(new Packet.ChatMessage(session.username, chat.message()), null);
@@ -331,6 +526,7 @@ final class PlayerService {
         }
         session.inventoryRevision++;
         sendInventorySnapshot(session);
+        triggerInventoryAdvancements(session);
     }
 
     void handleHeldSlot(ClientSession session, Packet.HeldSlot held) {
@@ -387,6 +583,7 @@ final class PlayerService {
     void removeSession(ClientSession session, String reason, boolean notifyClient) {
         if (session.loggedIn) {
             server.survival.clearItemUse(session);
+            server.potions.clearEffects(session, false);
             server.containers.detachSilently(session);
             server.persistence.record(session);
             session.visibleEntities.clear();

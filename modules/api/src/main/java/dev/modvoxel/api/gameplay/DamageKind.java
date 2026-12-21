@@ -19,5 +19,11 @@ public enum DamageKind {
     /** 食物水平为零时的饥饿伤害。 */
     STARVE,
     /** 空气供应耗尽时会造成窒息伤害。 */
-    DROWNING
+    DROWNING,
+    /** 火焰、岩浆或火焰附加造成的伤害。 */
+    FIRE,
+    /** 爆炸造成的伤害。 */
+    EXPLOSION,
+    /** 药水、附魔或其他魔法来源造成的伤害。 */
+    MAGIC
 }

@@ -3,10 +3,18 @@ package dev.modvoxel.app;
 import dev.modvoxel.api.event.EventBus;
 import dev.modvoxel.api.log.ModLogFactory;
 import dev.modvoxel.api.mod.ModDescriptor;
+import dev.modvoxel.api.ResourceLocation;
+import dev.modvoxel.api.content.EntityType;
+import dev.modvoxel.api.gameplay.Advancement;
+import dev.modvoxel.api.registry.Registries;
 import dev.modvoxel.api.registry.RegistryAccess;
 import dev.modvoxel.api.resource.ResourceManager;
 import dev.modvoxel.api.sound.SoundRegistry;
+import dev.modvoxel.engine.advancement.AdvancementManager;
+import dev.modvoxel.engine.advancement.PlayerProgress;
 import dev.modvoxel.engine.crafting.RecipeManager;
+import dev.modvoxel.engine.entity.EntityDeathEvent;
+import dev.modvoxel.engine.entity.ItemPickedUpEvent;
 import dev.modvoxel.engine.simulation.Simulation;
 import dev.modvoxel.engine.world.World;
 import dev.modvoxel.engine.worldgen.DefaultWorldPipeline;
@@ -36,6 +44,9 @@ public final class GameRuntime implements AutoCloseable {
     private final RecipeManager recipes;
     private final Simulation simulation;
     private final SoundRegistry sounds;
+    private volatile AdvancementManager advancements;
+    private final PlayerProgress localProgress = new PlayerProgress();
+    private volatile java.util.function.Consumer<Advancement> advancementListener = ignored -> { };
     private final AtomicBoolean closed = new AtomicBoolean();
 
     private GameRuntime(
@@ -54,6 +65,86 @@ public final class GameRuntime implements AutoCloseable {
         this.recipes = recipes;
         this.simulation = simulation;
         this.sounds = loaded.sounds();
+        this.advancements = loadAdvancements(loaded.registry(), loaded.mods().resources());
+        subscribeAdvancementTriggers();
+    }
+
+    private static AdvancementManager loadAdvancements(
+            RegistryAccess registry, ResourceManager resources) {
+        ResourceLocation location = ResourceLocation.parse("modvoxel.base:data/advancements.tsv");
+        if (resources.exists(location)) {
+            return AdvancementManager.loadAvailableFromResource(resources, registry, location);
+        }
+        return new AdvancementManager(registry, java.util.List.of());
+    }
+
+    private void subscribeAdvancementTriggers() {
+        events.subscribe(ItemPickedUpEvent.class, event -> {
+            if (event.world() != world) {
+                return;
+            }
+            ResourceLocation itemId = registry.registry(Registries.ITEM)
+                    .keyOf(event.stack().item())
+                    .map(key -> key.location())
+                    .orElse(null);
+            if (itemId == null) {
+                return;
+            }
+            for (Advancement unlocked : advancements.trigger(
+                    localProgress, Advancement.Trigger.INVENTORY_CHANGED, itemId, event.stack().count())) {
+                advancementListener.accept(unlocked);
+            }
+        });
+        events.subscribe(EntityDeathEvent.class, event -> {
+            if (event.world() != world || event.source().causingEntityId() < 0) {
+                return;
+            }
+            EntityType type = event.entity().type();
+            ResourceLocation typeId = registry.registry(Registries.ENTITY_TYPE)
+                    .keyOf(type)
+                    .map(key -> key.location())
+                    .orElse(null);
+            if (typeId == null) {
+                return;
+            }
+            for (Advancement unlocked : advancements.trigger(
+                    localProgress, Advancement.Trigger.KILLED_ENTITY, typeId, 1)) {
+                advancementListener.accept(unlocked);
+            }
+        });
+    }
+
+    /** 本运行时加载的进度定义。 */
+    public AdvancementManager advancements() {
+        return advancements;
+    }
+
+    /** 从资源重新加载并严格验证进度定义；当前本地进度不符合新定义时保持旧定义并抛出异常。 */
+    public synchronized void reloadAdvancements() {
+        requireOpen();
+        AdvancementManager reloaded = loadAdvancements(registry, mods.resources());
+        reloaded.restore(localProgress, localProgress.snapshot());
+        this.advancements = reloaded;
+    }
+
+    /** 本地单人玩家的进度状态（桌面/Android 共用）。 */
+    public PlayerProgress localProgress() {
+        return localProgress;
+    }
+
+    public void setAdvancementListener(java.util.function.Consumer<Advancement> listener) {
+        this.advancementListener = java.util.Objects.requireNonNull(listener, "listener");
+    }
+
+    /** 在本地进度上触发条件并通知监听器；返回新解锁的进度。 */
+    public List<Advancement> triggerLocal(
+            Advancement.Trigger trigger, ResourceLocation target, int amount) {
+        requireOpen();
+        List<Advancement> unlocked = advancements.trigger(localProgress, trigger, target, amount);
+        for (Advancement advancement : unlocked) {
+            advancementListener.accept(advancement);
+        }
+        return unlocked;
     }
 
     /**

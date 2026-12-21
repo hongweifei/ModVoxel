@@ -1,6 +1,9 @@
 package dev.modvoxel.network.server;
 
 import dev.modvoxel.api.ResourceLocation;
+import dev.modvoxel.api.content.DataComponentCodec;
+import dev.modvoxel.api.content.DataComponentMap;
+import dev.modvoxel.api.content.DataComponents;
 import dev.modvoxel.api.content.EquipmentSlot;
 import dev.modvoxel.api.content.Item;
 import dev.modvoxel.api.content.ItemStack;
@@ -8,7 +11,9 @@ import dev.modvoxel.api.registry.Registries;
 import dev.modvoxel.api.registry.Registry;
 import dev.modvoxel.api.registry.RegistryAccess;
 import dev.modvoxel.api.registry.RegistryKey;
+import dev.modvoxel.engine.advancement.PlayerProgress;
 import dev.modvoxel.engine.entity.Equipment;
+import dev.modvoxel.engine.experience.Experience;
 import dev.modvoxel.engine.world.World;
 import dev.modvoxel.network.protocol.Protocol;
 
@@ -24,8 +29,11 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 /**
@@ -113,9 +121,15 @@ final class PlayerDataCodec {
             equipment.put(slot, stack);
         }
         PlayerRespawnPoint respawnPoint = readRespawnPoint(input, world, context);
+        PlayerProgress.Snapshot advancements = readAdvancements(input, context);
+        long experience = input.readLong();
+        if (experience < 0L || experience > Experience.MAX_TOTAL) {
+            throw new IOException(context + " experience out of range: " + experience);
+        }
+        Map<ResourceLocation, ClientSession.SessionEffect> effects = readEffects(input, world, context);
         return new SavedPlayer(
                 x, y, z, yaw, pitch, heldSlot, List.copyOf(inventory),
-                Map.copyOf(equipment), survival, respawnPoint);
+                Map.copyOf(equipment), survival, respawnPoint, advancements, experience, effects);
     }
 
     private static PlayerRespawnPoint readRespawnPoint(
@@ -212,6 +226,165 @@ final class PlayerDataCodec {
             payload.writeDouble(respawnPoint.y());
             payload.writeDouble(respawnPoint.z());
         }
+        writeAdvancements(payload, player.advancements());
+        if (player.experience() < 0L || player.experience() > Experience.MAX_TOTAL) {
+            throw new IOException("Saved experience out of range: " + player.experience());
+        }
+        payload.writeLong(player.experience());
+        writeEffects(payload, player.effects(), registries);
+    }
+
+    private static Map<ResourceLocation, ClientSession.SessionEffect> readEffects(
+            DataInputStream input, World world, String context) throws IOException {
+        int count = input.readInt();
+        if (count < 0 || count > Protocol.MAX_PLAYER_EFFECTS) {
+            throw new IOException(context + " effect count out of range: " + count);
+        }
+        Registry<dev.modvoxel.api.content.MobEffect> effects =
+                world.registries().registry(Registries.MOB_EFFECT);
+        Map<ResourceLocation, ClientSession.SessionEffect> result = new LinkedHashMap<>();
+        String previous = null;
+        for (int index = 0; index < count; index++) {
+            String rawId = readString(input, Protocol.MAX_RESOURCE_LOCATION_LENGTH,
+                    context + " effect id");
+            ResourceLocation id;
+            try {
+                id = ResourceLocation.parse(rawId);
+            } catch (IllegalArgumentException invalid) {
+                throw new IOException(context + " invalid effect id '" + rawId + "'", invalid);
+            }
+            if (previous != null && previous.compareTo(rawId) >= 0) {
+                throw new IOException(context + " effects must be unique and sorted by id");
+            }
+            previous = rawId;
+            var effect = effects.get(id).orElseThrow(() ->
+                    new IOException(context + " references unknown effect '" + id + "'"));
+            int duration = input.readInt();
+            int amplifier = input.readInt();
+            if (duration < 1 || duration > Protocol.MAX_EFFECT_DURATION_TICKS) {
+                throw new IOException(context + " effect duration out of range: " + duration);
+            }
+            if (amplifier < 0 || amplifier > effect.settings().maxAmplifier()) {
+                throw new IOException(context + " effect amplifier out of range: " + amplifier);
+            }
+            result.put(id, new ClientSession.SessionEffect(amplifier, duration));
+        }
+        return Map.copyOf(result);
+    }
+
+    private static void writeEffects(
+            DataOutputStream output,
+            Map<ResourceLocation, ClientSession.SessionEffect> effects,
+            RegistryAccess registries) throws IOException {
+        Map<ResourceLocation, ClientSession.SessionEffect> sorted = new TreeMap<>();
+        if (effects != null) {
+            for (Map.Entry<ResourceLocation, ClientSession.SessionEffect> entry : effects.entrySet()) {
+                if (entry.getKey() != null && entry.getValue() != null) {
+                    sorted.put(entry.getKey(), entry.getValue());
+                }
+            }
+        }
+        if (sorted.size() > Protocol.MAX_PLAYER_EFFECTS) {
+            throw new IOException("Too many saved effects: " + sorted.size());
+        }
+        output.writeInt(sorted.size());
+        Registry<dev.modvoxel.api.content.MobEffect> registered =
+                registries.registry(Registries.MOB_EFFECT);
+        for (Map.Entry<ResourceLocation, ClientSession.SessionEffect> entry
+                : new java.util.TreeMap<>(sorted).entrySet()) {
+            ResourceLocation id = entry.getKey();
+            var effect = registered.get(id).orElseThrow(() ->
+                    new IOException("Saved effect references unknown effect '" + id + "'"));
+            ClientSession.SessionEffect state = entry.getValue();
+            if (state.remainingTicks() < 1
+                    || state.remainingTicks() > Protocol.MAX_EFFECT_DURATION_TICKS) {
+                throw new IOException("Saved effect duration out of range: " + state.remainingTicks());
+            }
+            if (state.amplifier() < 0 || state.amplifier() > effect.settings().maxAmplifier()) {
+                throw new IOException("Saved effect amplifier out of range: " + state.amplifier());
+            }
+            writeString(output, id.toString(), Protocol.MAX_RESOURCE_LOCATION_LENGTH);
+            output.writeInt(state.remainingTicks());
+            output.writeInt(state.amplifier());
+        }
+    }
+
+    private static final int MAX_ADVANCEMENT_ENTRIES = 4096;
+    private static final int MAX_CRITERIA_PER_ADVANCEMENT = 64;
+    private static final int MAX_CRITERION_COUNT = 1_000_000;
+
+    private static PlayerProgress.Snapshot readAdvancements(DataInputStream input, String context)
+            throws IOException {
+        int advancementCount = input.readInt();
+        if (advancementCount < 0 || advancementCount > MAX_ADVANCEMENT_ENTRIES) {
+            throw new IOException(context + " advancement progress count out of range: " + advancementCount);
+        }
+        Map<ResourceLocation, Map<String, Integer>> criteria = new LinkedHashMap<>();
+        for (int entry = 0; entry < advancementCount; entry++) {
+            ResourceLocation advancementId = readLocation(
+                    input, context + " advancement progress id");
+            if (criteria.containsKey(advancementId)) {
+                throw new IOException(context + " duplicate advancement progress id '" + advancementId + "'");
+            }
+            int criterionCount = input.readInt();
+            if (criterionCount < 0 || criterionCount > MAX_CRITERIA_PER_ADVANCEMENT) {
+                throw new IOException(context + " advancement criterion count out of range: " + criterionCount);
+            }
+            Map<String, Integer> values = new LinkedHashMap<>();
+            for (int index = 0; index < criterionCount; index++) {
+                String name = readString(input, 64, context + " advancement criterion name");
+                if (name.isBlank()) {
+                    throw new IOException(context + " advancement criterion name must not be blank");
+                }
+                int value = input.readInt();
+                if (value < 0 || value > MAX_CRITERION_COUNT) {
+                    throw new IOException(context + " advancement criterion count out of range: " + value);
+                }
+                if (values.put(name, value) != null) {
+                    throw new IOException(context + " duplicate advancement criterion '" + name + "'");
+                }
+            }
+            criteria.put(advancementId, values);
+        }
+        int completedCount = input.readInt();
+        if (completedCount < 0 || completedCount > MAX_ADVANCEMENT_ENTRIES) {
+            throw new IOException(context + " completed advancement count out of range: " + completedCount);
+        }
+        Set<ResourceLocation> completed = new LinkedHashSet<>();
+        for (int index = 0; index < completedCount; index++) {
+            ResourceLocation id = readLocation(input, context + " completed advancement id");
+            if (!completed.add(id)) {
+                throw new IOException(context + " duplicate completed advancement id '" + id + "'");
+            }
+        }
+        return new PlayerProgress.Snapshot(completed, criteria);
+    }
+
+    private static ResourceLocation readLocation(DataInputStream input, String context) throws IOException {
+        String raw = readString(input, Protocol.MAX_RESOURCE_LOCATION_LENGTH, context);
+        try {
+            return ResourceLocation.parse(raw);
+        } catch (IllegalArgumentException invalid) {
+            throw new IOException(context + " invalid resource location '" + raw + "'", invalid);
+        }
+    }
+
+    private static void writeAdvancements(DataOutputStream payload, PlayerProgress.Snapshot snapshot)
+            throws IOException {
+        Map<ResourceLocation, Map<String, Integer>> criteria = snapshot.criteria();
+        payload.writeInt(criteria.size());
+        for (Map.Entry<ResourceLocation, Map<String, Integer>> entry : criteria.entrySet()) {
+            writeString(payload, entry.getKey().toString(), Protocol.MAX_RESOURCE_LOCATION_LENGTH);
+            payload.writeInt(entry.getValue().size());
+            for (Map.Entry<String, Integer> criterion : entry.getValue().entrySet()) {
+                writeString(payload, criterion.getKey(), 64);
+                payload.writeInt(criterion.getValue());
+            }
+        }
+        payload.writeInt(snapshot.completed().size());
+        for (ResourceLocation id : snapshot.completed()) {
+            writeString(payload, id.toString(), Protocol.MAX_RESOURCE_LOCATION_LENGTH);
+        }
     }
 
     private static void validatePosition(
@@ -248,12 +421,25 @@ final class PlayerDataCodec {
             throw new IOException(context + " invalid item id '" + itemId + "'", invalid);
         }
         int count = input.readInt();
-        int damage = input.readInt();
+        int componentLength = input.readInt();
+        if (componentLength < 0 || componentLength > DataComponents.MAX_ENCODED_BYTES) {
+            throw new IOException(context + " data component length " + componentLength + " outside [0, "
+                    + DataComponents.MAX_ENCODED_BYTES + "]");
+        }
+        byte[] encoded = new byte[componentLength];
+        input.readFully(encoded);
         Registry<Item> items = world.registries().registry(Registries.ITEM);
         Item item = items.get(location).orElseThrow(
                 () -> new IOException(context + " references unknown item '" + location + "'"));
+        DataComponentMap components;
         try {
-            return ItemStack.of(item, count, damage);
+            components = DataComponentCodec.decode(encoded);
+        } catch (IllegalArgumentException invalid) {
+            throw new IOException(
+                    context + " invalid data components for '" + location + "': " + invalid.getMessage(), invalid);
+        }
+        try {
+            return ItemStack.of(item, count, components);
         } catch (IllegalArgumentException invalid) {
             throw new IOException(
                     context + " invalid stack for '" + location + "': " + invalid.getMessage(), invalid);
@@ -275,7 +461,15 @@ final class PlayerDataCodec {
         output.writeByte(1);
         writeString(output, key.location().toString(), Protocol.MAX_RESOURCE_LOCATION_LENGTH);
         output.writeInt(stack.count());
-        output.writeInt(stack.damage());
+        byte[] components;
+        try {
+            components = DataComponentCodec.encode(stack.components());
+        } catch (IllegalArgumentException invalid) {
+            throw new IOException(
+                    "Cannot save " + context + " data components: " + invalid.getMessage(), invalid);
+        }
+        output.writeInt(components.length);
+        output.write(components);
     }
 
     private static void writeString(DataOutputStream output, String value, int maxChars) throws IOException {

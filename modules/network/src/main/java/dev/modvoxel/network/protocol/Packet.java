@@ -3,9 +3,14 @@ package dev.modvoxel.network.protocol;
 import dev.modvoxel.api.ResourceLocation;
 import dev.modvoxel.api.content.EquipmentSlot;
 import dev.modvoxel.api.math.BlockPos;
+import dev.modvoxel.engine.experience.Experience;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * 数据包 {@code modvoxel:main} 协议版本 1 的集合。
@@ -22,9 +27,14 @@ public sealed interface Packet
         Packet.RespawnRequest, Packet.EquipRequest, Packet.EquipmentUpdate,
         Packet.ContainerOpenRequest, Packet.ContainerOpen, Packet.ContainerOpenRejected,
         Packet.ContainerSlotUpdate, Packet.ContainerCursorUpdate, Packet.ContainerClick,
-        Packet.ContainerReject, Packet.ContainerClose, Packet.EntitySpawn, Packet.EntityUpdate,
+        Packet.ContainerReject, Packet.ContainerClose, Packet.ContainerDrag, Packet.ContainerDrop,
+        Packet.ContainerSelect, Packet.ContainerSwapHotbar, Packet.EntitySpawn, Packet.EntityUpdate,
         Packet.EntityRemove, Packet.UseItemRequest, Packet.UseItemResult, Packet.UseBlockRequest,
-        Packet.UseBlockResult, Packet.RespawnPointUpdate {
+        Packet.UseBlockResult, Packet.RespawnPointUpdate, Packet.CommandCatalog,
+        Packet.CommandFeedback, Packet.CommandSuggestRequest, Packet.CommandSuggestResponse,
+        Packet.GameRuleUpdate, Packet.WorldTimeUpdate, Packet.AdvancementUpdate,
+        Packet.AdvancementSnapshot, Packet.PlayerExperienceUpdate, Packet.PlayerEffectsUpdate,
+        Packet.ContainerEnchant, Packet.ContainerEnchantOffers {
 
     int id();
 
@@ -482,6 +492,87 @@ public sealed interface Packet
         }
     }
 
+    /** {@code S->C} 玩家经验值、等级与进度同步。 */
+    record PlayerExperienceUpdate(
+            long playerId,
+            long revision,
+            long total,
+            int level,
+            int progress,
+            int requiredForNext) implements Packet {
+        public PlayerExperienceUpdate {
+            if (playerId < 0) {
+                throw new IllegalArgumentException("playerId must not be negative: " + playerId);
+            }
+            requireRevision(revision);
+            if (total < 0 || total > Experience.MAX_TOTAL) {
+                throw new IllegalArgumentException("experience total out of range: " + total);
+            }
+            if (level != Experience.levelForTotal(total)
+                    || progress != Experience.progressForTotal(total)
+                    || requiredForNext != Experience.nextLevelCostForTotal(total)) {
+                throw new IllegalArgumentException(
+                        "experience level/progress does not match total " + total);
+            }
+        }
+
+        @Override
+        public int id() {
+            return PacketIds.PLAYER_EXPERIENCE_UPDATE;
+        }
+    }
+
+    /** {@code S->C} 玩家当前活动状态效果的有序完整快照。 */
+    record PlayerEffectsUpdate(long playerId, long revision, List<EffectEntry> effects) implements Packet {
+        /** 单个活动状态效果条目。 */
+        public record EffectEntry(
+                ResourceLocation effectId,
+                int durationTicks,
+                int amplifier,
+                boolean ambient,
+                boolean showParticles) {
+            public EffectEntry {
+                Objects.requireNonNull(effectId, "effectId");
+                if (durationTicks < 1 || durationTicks > Protocol.MAX_EFFECT_DURATION_TICKS) {
+                    throw new IllegalArgumentException(
+                            "effect duration out of range: " + durationTicks);
+                }
+                if (amplifier < 0 || amplifier > Protocol.MAX_EFFECT_AMPLIFIER) {
+                    throw new IllegalArgumentException("effect amplifier out of range: " + amplifier);
+                }
+            }
+        }
+
+        public PlayerEffectsUpdate {
+            if (playerId < 0) {
+                throw new IllegalArgumentException("playerId must not be negative: " + playerId);
+            }
+            requireRevision(revision);
+            Objects.requireNonNull(effects, "effects");
+            if (effects.size() > Protocol.MAX_PLAYER_EFFECTS) {
+                throw new IllegalArgumentException(
+                        "effects count " + effects.size() + " exceeds "
+                                + Protocol.MAX_PLAYER_EFFECTS);
+            }
+            List<EffectEntry> copy = new ArrayList<>(effects.size());
+            java.util.HashSet<ResourceLocation> seen = new java.util.HashSet<>();
+            for (EffectEntry entry : effects) {
+                Objects.requireNonNull(entry, "effect entry");
+                if (!seen.add(entry.effectId())) {
+                    throw new IllegalArgumentException(
+                            "effects must not contain duplicate effect ids");
+                }
+                copy.add(entry);
+            }
+            effects = List.copyOf(copy);
+        }
+
+        @Override
+        public int id() {
+            return PacketIds.PLAYER_EFFECTS_UPDATE;
+        }
+    }
+
     /** 死亡后 {@code C->S} 请求在世界生成重生。 */
     record RespawnRequest() implements Packet {
         @Override
@@ -805,6 +896,101 @@ public sealed interface Packet
         }
     }
 
+    /** {@code C->S} 一次拖拽手势分配光标物品到有序槽位集合。 */
+    record ContainerDrag(long containerId, long revision, int button, List<Integer> slots)
+            implements Packet {
+        public ContainerDrag {
+            requireContainerId(containerId);
+            requireRevision(revision);
+            if (button < 0 || button > 1) {
+                throw new IllegalArgumentException("button must be 0 or 1, got " + button);
+            }
+            Objects.requireNonNull(slots, "slots");
+            if (slots.isEmpty() || slots.size() > Protocol.MAX_CONTAINER_DRAG_SLOTS) {
+                throw new IllegalArgumentException(
+                        "slots size must be in [1, " + Protocol.MAX_CONTAINER_DRAG_SLOTS
+                                + "], got " + slots.size());
+            }
+            Set<Integer> seen = new HashSet<>();
+            for (Integer slot : slots) {
+                if (slot == null || slot < 0 || slot >= Protocol.MAX_CONTAINER_CLICK_SLOT_WIRE) {
+                    throw new IllegalArgumentException(
+                            "drag slot " + slot + " outside [0, "
+                                    + (Protocol.MAX_CONTAINER_CLICK_SLOT_WIRE - 1) + "]");
+                }
+                if (!seen.add(slot)) {
+                    throw new IllegalArgumentException("Duplicate drag slot " + slot);
+                }
+            }
+            slots = List.copyOf(slots);
+        }
+
+        @Override
+        public int id() {
+            return PacketIds.CONTAINER_DRAG;
+        }
+    }
+
+    /** {@code C->S} 丢弃光标或某个槽位中的一件/整组物品。 */
+    record ContainerDrop(long containerId, long revision, int slotIndex, boolean all)
+            implements Packet {
+        public ContainerDrop {
+            requireContainerId(containerId);
+            requireRevision(revision);
+            if (slotIndex < -1 || slotIndex >= Protocol.MAX_CONTAINER_CLICK_SLOT_WIRE) {
+                throw new IllegalArgumentException(
+                        "slotIndex must be -1 or in [0, "
+                                + (Protocol.MAX_CONTAINER_CLICK_SLOT_WIRE - 1)
+                                + "], got " + slotIndex);
+            }
+        }
+
+        @Override
+        public int id() {
+            return PacketIds.CONTAINER_DROP;
+        }
+    }
+
+    /** {@code C->S} 选择切石机结果物品。 */
+    record ContainerSelect(long containerId, long revision, ResourceLocation resultItem)
+            implements Packet {
+        public ContainerSelect {
+            requireContainerId(containerId);
+            requireRevision(revision);
+            Objects.requireNonNull(resultItem, "resultItem");
+        }
+
+        @Override
+        public int id() {
+            return PacketIds.CONTAINER_SELECT;
+        }
+    }
+
+    /** {@code C->S} 数字键快捷栏交换：把悬停槽位与玩家快捷栏槽位交换。 */
+    record ContainerSwapHotbar(long containerId, long revision, int slotIndex, int hotbarSlot)
+            implements Packet {
+        public ContainerSwapHotbar {
+            requireContainerId(containerId);
+            requireRevision(revision);
+            if (slotIndex < 0 || slotIndex >= Protocol.MAX_CONTAINER_CLICK_SLOT_WIRE) {
+                throw new IllegalArgumentException(
+                        "slotIndex must be in [0, "
+                                + (Protocol.MAX_CONTAINER_CLICK_SLOT_WIRE - 1)
+                                + "], got " + slotIndex);
+            }
+            if (hotbarSlot < 0 || hotbarSlot >= Protocol.HOTBAR_SIZE) {
+                throw new IllegalArgumentException(
+                        "hotbarSlot must be in [0, " + (Protocol.HOTBAR_SIZE - 1)
+                                + "], got " + hotbarSlot);
+            }
+        }
+
+        @Override
+        public int id() {
+            return PacketIds.CONTAINER_SWAP_HOTBAR;
+        }
+    }
+
     /** {@code S->C} 实体对客户端可见。 */
     record EntitySpawn(
             int entityId,
@@ -910,6 +1096,200 @@ public sealed interface Packet
         }
     }
 
+
+    /** {@code S->C} 命令目录（名称、用法、描述、权限等级及别名）。 */
+    record CommandCatalog(long revision, List<CommandInfo> commands) implements Packet {
+        public CommandCatalog {
+            if (revision < 0) {
+                throw new IllegalArgumentException("Command catalog revision must not be negative");
+            }
+            Objects.requireNonNull(commands, "commands");
+            if (commands.size() > Protocol.MAX_COMMAND_ENTRIES) {
+                throw new IllegalArgumentException("Too many command entries: " + commands.size());
+            }
+            commands = List.copyOf(commands);
+        }
+
+        public record CommandInfo(
+                String name,
+                List<String> aliases,
+                String usage,
+                String description,
+                int permissionLevel) {
+            public CommandInfo {
+                Objects.requireNonNull(name, "name");
+                Objects.requireNonNull(aliases, "aliases");
+                Objects.requireNonNull(usage, "usage");
+                Objects.requireNonNull(description, "description");
+                if (name.isBlank() || name.length() > Protocol.MAX_COMMAND_TEXT_LENGTH) {
+                    throw new IllegalArgumentException("Invalid command name");
+                }
+                if (aliases.size() > 16) {
+                    throw new IllegalArgumentException("Too many command aliases");
+                }
+                for (String alias : aliases) {
+                    if (alias == null || alias.isBlank() || alias.length() > Protocol.MAX_COMMAND_TEXT_LENGTH) {
+                        throw new IllegalArgumentException("Invalid command alias");
+                    }
+                }
+                aliases = List.copyOf(aliases);
+                if (usage.length() > Protocol.MAX_COMMAND_TEXT_LENGTH
+                        || description.length() > Protocol.MAX_COMMAND_TEXT_LENGTH) {
+                    throw new IllegalArgumentException("Command usage or description too long");
+                }
+                if (permissionLevel < 0 || permissionLevel > 4) {
+                    throw new IllegalArgumentException("Command permission level out of range: " + permissionLevel);
+                }
+            }
+
+        }
+
+        @Override
+        public int id() {
+            return PacketIds.COMMAND_CATALOG;
+        }
+    }
+
+    /** {@code S->C} 一条命令执行反馈。 */
+    record CommandFeedback(boolean success, String message) implements Packet {
+        public CommandFeedback {
+            Objects.requireNonNull(message, "message");
+            if (message.length() > Protocol.MAX_CHAT_LENGTH) {
+                throw new IllegalArgumentException("Command feedback too long");
+            }
+        }
+
+        @Override
+        public int id() {
+            return PacketIds.COMMAND_FEEDBACK;
+        }
+    }
+
+    /** {@code C->S} 命令补全请求。 */
+    record CommandSuggestRequest(long sequenceId, String input) implements Packet {
+        public CommandSuggestRequest {
+            Objects.requireNonNull(input, "input");
+            if (input.length() > Protocol.MAX_CHAT_LENGTH) {
+                throw new IllegalArgumentException("Command input too long");
+            }
+        }
+
+        @Override
+        public int id() {
+            return PacketIds.COMMAND_SUGGEST_REQUEST;
+        }
+    }
+
+    /** {@code S->C} 命令补全响应。 */
+    record CommandSuggestResponse(long sequenceId, String prefix, List<String> suggestions) implements Packet {
+        public CommandSuggestResponse {
+            Objects.requireNonNull(prefix, "prefix");
+            Objects.requireNonNull(suggestions, "suggestions");
+            if (prefix.length() > Protocol.MAX_CHAT_LENGTH) {
+                throw new IllegalArgumentException("Command suggestion prefix too long");
+            }
+            if (suggestions.size() > Protocol.MAX_COMMAND_SUGGESTIONS) {
+                throw new IllegalArgumentException("Too many command suggestions");
+            }
+            for (String suggestion : suggestions) {
+                if (suggestion == null || suggestion.length() > Protocol.MAX_COMMAND_TEXT_LENGTH) {
+                    throw new IllegalArgumentException("Invalid command suggestion");
+                }
+            }
+            suggestions = List.copyOf(suggestions);
+        }
+
+        @Override
+        public int id() {
+            return PacketIds.COMMAND_SUGGEST_RESPONSE;
+        }
+    }
+
+    /** {@code S->C} 完整游戏规则值快照。 */
+    record GameRuleUpdate(long revision, Map<String, String> values) implements Packet {
+        public GameRuleUpdate {
+            if (revision < 0) {
+                throw new IllegalArgumentException("Game rule revision must not be negative");
+            }
+            Objects.requireNonNull(values, "values");
+            if (values.size() > Protocol.MAX_GAME_RULES) {
+                throw new IllegalArgumentException("Too many game rules: " + values.size());
+            }
+            for (Map.Entry<String, String> entry : values.entrySet()) {
+                if (entry.getKey() == null || entry.getKey().isBlank()
+                        || entry.getKey().length() > 64
+                        || entry.getValue() == null || entry.getValue().length() > 64) {
+                    throw new IllegalArgumentException("Invalid game rule entry");
+                }
+            }
+            values = Map.copyOf(values);
+        }
+
+        @Override
+        public int id() {
+            return PacketIds.GAME_RULE_UPDATE;
+        }
+    }
+
+    /** {@code S->C} 世界昼夜时间与天气同步。 */
+    record WorldTimeUpdate(long timeOfDay, String weather, int weatherTicksRemaining) implements Packet {
+        public WorldTimeUpdate {
+            Objects.requireNonNull(weather, "weather");
+            if (timeOfDay < 0 || timeOfDay >= 24_000L) {
+                throw new IllegalArgumentException("timeOfDay must be in [0, 24000), got " + timeOfDay);
+            }
+            if (weatherTicksRemaining < 0 || weatherTicksRemaining > 1_000_000) {
+                throw new IllegalArgumentException(
+                        "weatherTicksRemaining must be in [0, 1000000], got " + weatherTicksRemaining);
+            }
+            if (weather.length() > 32) {
+                throw new IllegalArgumentException("Weather name too long");
+            }
+        }
+
+        @Override
+        public int id() {
+            return PacketIds.WORLD_TIME_UPDATE;
+        }
+    }
+
+    /** {@code S->C} 单个进度解锁/撤销更新。 */
+    record AdvancementUpdate(long revision, ResourceLocation advancementId, boolean completed) implements Packet {
+        public AdvancementUpdate {
+            if (revision < 0) {
+                throw new IllegalArgumentException("Advancement revision must not be negative");
+            }
+            Objects.requireNonNull(advancementId, "advancementId");
+        }
+
+        @Override
+        public int id() {
+            return PacketIds.ADVANCEMENT_UPDATE;
+        }
+    }
+
+    /** {@code S->C} 当前玩家已完成进度快照。 */
+    record AdvancementSnapshot(long revision, List<ResourceLocation> completed) implements Packet {
+        public AdvancementSnapshot {
+            if (revision < 0) {
+                throw new IllegalArgumentException("Advancement revision must not be negative");
+            }
+            Objects.requireNonNull(completed, "completed");
+            if (completed.size() > Protocol.MAX_ADVANCEMENT_ENTRIES) {
+                throw new IllegalArgumentException("Too many completed advancements");
+            }
+            for (ResourceLocation id : completed) {
+                Objects.requireNonNull(id, "completed advancement id");
+            }
+            completed = List.copyOf(completed);
+        }
+
+        @Override
+        public int id() {
+            return PacketIds.ADVANCEMENT_SNAPSHOT;
+        }
+    }
+
     private static void requireContainerId(long containerId) {
         if (containerId <= 0) {
             throw new IllegalArgumentException("containerId must be positive: " + containerId);
@@ -931,6 +1311,62 @@ public sealed interface Packet
     private static void requireRevision(long revision) {
         if (revision < 0) {
             throw new IllegalArgumentException("Inventory revision must not be negative: " + revision);
+        }
+    }
+
+    /** {@code S->C} 附魔台当前候选附魔与选中项的有序快照。 */
+    record ContainerEnchantOffers(
+            long containerId,
+            long revision,
+            List<OfferEntry> offers,
+            int selectedIndex) implements Packet {
+        public record OfferEntry(ResourceLocation enchantment, int level, int cost) {
+            public OfferEntry {
+                Objects.requireNonNull(enchantment, "enchantment");
+                if (level < 1 || level > 255) {
+                    throw new IllegalArgumentException("enchant offer level out of range: " + level);
+                }
+                if (cost < 1 || cost > 255) {
+                    throw new IllegalArgumentException("enchant offer cost out of range: " + cost);
+                }
+            }
+        }
+
+        public ContainerEnchantOffers {
+            requireContainerId(containerId);
+            requireRevision(revision);
+            Objects.requireNonNull(offers, "offers");
+            if (offers.size() > Protocol.MAX_ENCHANT_OFFERS) {
+                throw new IllegalArgumentException(
+                        "offers count " + offers.size() + " exceeds " + Protocol.MAX_ENCHANT_OFFERS);
+            }
+            if (selectedIndex < -1 || selectedIndex >= offers.size()) {
+                throw new IllegalArgumentException("selectedIndex out of range: " + selectedIndex);
+            }
+            offers = List.copyOf(offers);
+        }
+
+        @Override
+        public int id() {
+            return PacketIds.CONTAINER_ENCHANT_OFFERS;
+        }
+    }
+
+    /** {@code C->S} 在附魔台菜单选择一个候选附魔。 */
+    record ContainerEnchant(long containerId, long revision, int offerIndex) implements Packet {
+        public ContainerEnchant {
+            requireContainerId(containerId);
+            requireRevision(revision);
+            if (offerIndex < 0 || offerIndex >= Protocol.MAX_ENCHANT_OFFERS) {
+                throw new IllegalArgumentException(
+                        "offerIndex must be in [0, " + (Protocol.MAX_ENCHANT_OFFERS - 1)
+                                + "], got " + offerIndex);
+            }
+        }
+
+        @Override
+        public int id() {
+            return PacketIds.CONTAINER_ENCHANT;
         }
     }
 

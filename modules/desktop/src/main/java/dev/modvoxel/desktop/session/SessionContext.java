@@ -3,6 +3,7 @@ package dev.modvoxel.desktop.session;
 import dev.modvoxel.api.version.RuntimeVersion;
 import dev.modvoxel.app.GameRuntime;
 import dev.modvoxel.client.effect.ParticleSystem;
+import dev.modvoxel.client.command.LocalCommandService;
 import dev.modvoxel.client.ui.ChatModel;
 import dev.modvoxel.client.ui.DebugHistory;
 import dev.modvoxel.client.ui.InventoryScreen;
@@ -34,6 +35,7 @@ public final class SessionContext {
     public final UiRegistry uiRegistry = new UiRegistry();
     public final DebugHistory debugHistory = new DebugHistory();
     public final ChatModel chatModel = new ChatModel();
+    public LocalCommandService commands;
 
     public GameRuntime runtime;
     public ClientWindow window;

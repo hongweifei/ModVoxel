@@ -35,6 +35,7 @@ public final class ContentFingerprint {
     public static final String CANONICAL_HEADER = "modvoxel-content-v1";
 
     private static final List<RegistryType<?>> CANONICAL_REGISTRIES = List.of(
+            Registries.ADVANCEMENT,
             Registries.BIOME,
             Registries.BLOCK,
             Registries.BLOCK_ENTITY_TYPE,

@@ -1,5 +1,6 @@
 package dev.modvoxel.network.client;
 
+import dev.modvoxel.api.ResourceLocation;
 import dev.modvoxel.api.content.BlockState;
 import dev.modvoxel.api.content.EquipmentSlot;
 import dev.modvoxel.api.content.ItemStack;
@@ -23,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -121,6 +123,7 @@ public final class NetworkClient implements AutoCloseable {
     private final AtomicBoolean disconnectNotified = new AtomicBoolean();
     private volatile String closeReason;
     private volatile Thread readerThread;
+    private final Map<Long, CompletableFuture<List<String>>> pendingSuggestions = new ConcurrentHashMap<>();
 
     private NetworkClient(
             ClientTransport transport,
@@ -371,6 +374,25 @@ public final class NetworkClient implements AutoCloseable {
         return startUsingItem(hotbarSlot);
     }
 
+    /** 投掷快捷栏槽位中的喷溅/滞留药水或药箭；返回请求序列 id。 */
+    public long throwItem(int hotbarSlot) throws IOException {
+        if (hotbarSlot < 0 || hotbarSlot >= Protocol.HOTBAR_SIZE) {
+            throw new IllegalArgumentException(
+                    "hotbarSlot must be in [0, " + (Protocol.HOTBAR_SIZE - 1) + "], got "
+                            + hotbarSlot);
+        }
+        requireConnected();
+        long sequence;
+        synchronized (store.lock) {
+            sequence = store.nextUseSequenceId;
+            store.nextUseSequenceId = sequence == Long.MAX_VALUE ? Long.MIN_VALUE : sequence + 1L;
+            store.lastRequestedUseSequenceId = sequence;
+            store.lastRequestedUseSlot = hotbarSlot;
+        }
+        sendPacket(new Packet.UseItemRequest(sequence, UseItemAction.THROW, hotbarSlot));
+        return sequence;
+    }
+
     /** 释放指定序列 id 的消耗品使用。 */
     public void stopUsingItem(long sequenceId, int hotbarSlot) throws IOException {
         if (hotbarSlot < 0 || hotbarSlot >= Protocol.HOTBAR_SIZE) {
@@ -401,6 +423,45 @@ public final class NetworkClient implements AutoCloseable {
         Objects.requireNonNull(message, "message");
         requireConnected();
         sendPacket(new Packet.ChatSend(message));
+    }
+
+    /** 执行一条命令（自动补前导斜杠）。 */
+    public void sendCommand(String command) throws IOException {
+        Objects.requireNonNull(command, "command");
+        String text = command.strip();
+        if (!text.startsWith("/")) {
+            text = "/" + text;
+        }
+        sendChat(text);
+    }
+
+    /** 请求服务端命令补全；结果通过 future 返回建议片段。 */
+    public CompletableFuture<List<String>> suggestCommand(String input) throws IOException {
+        Objects.requireNonNull(input, "input");
+        requireConnected();
+        long sequenceId;
+        synchronized (store.lock) {
+            sequenceId = store.nextSuggestionSequenceId++;
+            if (store.nextSuggestionSequenceId <= 0) {
+                store.nextSuggestionSequenceId = 1L;
+            }
+        }
+        CompletableFuture<List<String>> future = new CompletableFuture<>();
+        pendingSuggestions.put(sequenceId, future);
+        try {
+            sendPacket(new Packet.CommandSuggestRequest(sequenceId, input));
+        } catch (IOException | RuntimeException failure) {
+            pendingSuggestions.remove(sequenceId);
+            throw failure;
+        }
+        return future;
+    }
+
+    void completeCommandSuggestion(Packet.CommandSuggestResponse response) {
+        CompletableFuture<List<String>> future = pendingSuggestions.remove(response.sequenceId());
+        if (future != null) {
+            future.complete(response.suggestions());
+        }
     }
 
     /** 请求在世界生成重生；仅在死亡时有效。 */
@@ -444,6 +505,83 @@ public final class NetworkClient implements AutoCloseable {
             revision = store.openContainer.revision();
         }
         sendPacket(new Packet.ContainerClick(containerId, revision, slotIndex, button, mode));
+    }
+
+    /** 发送一次拖拽分配：{@code button} 0 为左键均分，1 为右键逐个放置。 */
+    public void dragContainer(int button, List<Integer> slots) throws IOException {
+        Objects.requireNonNull(slots, "slots");
+        requireConnected();
+        long containerId;
+        long revision;
+        synchronized (store.lock) {
+            if (store.openContainer == null) {
+                throw new IOException("No open container");
+            }
+            containerId = store.openContainer.containerId();
+            revision = store.openContainer.revision();
+        }
+        sendPacket(new Packet.ContainerDrag(containerId, revision, button, slots));
+    }
+
+    /** 丢弃光标（{@code slotIndex == -1}）或某个槽位中的物品。 */
+    public void dropContainer(int slotIndex, boolean all) throws IOException {
+        requireConnected();
+        long containerId;
+        long revision;
+        synchronized (store.lock) {
+            if (store.openContainer == null) {
+                throw new IOException("No open container");
+            }
+            containerId = store.openContainer.containerId();
+            revision = store.openContainer.revision();
+        }
+        sendPacket(new Packet.ContainerDrop(containerId, revision, slotIndex, all));
+    }
+
+    /** 选择切石机结果物品。 */
+    public void selectContainerResult(ResourceLocation resultItem) throws IOException {
+        Objects.requireNonNull(resultItem, "resultItem");
+        requireConnected();
+        long containerId;
+        long revision;
+        synchronized (store.lock) {
+            if (store.openContainer == null) {
+                throw new IOException("No open container");
+            }
+            containerId = store.openContainer.containerId();
+            revision = store.openContainer.revision();
+        }
+        sendPacket(new Packet.ContainerSelect(containerId, revision, resultItem));
+    }
+
+    /** 在附魔台菜单中选择一个候选附魔。 */
+    public void selectContainerEnchant(int offerIndex) throws IOException {
+        requireConnected();
+        long containerId;
+        long revision;
+        synchronized (store.lock) {
+            if (store.openContainer == null) {
+                throw new IOException("No open container");
+            }
+            containerId = store.openContainer.containerId();
+            revision = store.openContainer.revision();
+        }
+        sendPacket(new Packet.ContainerEnchant(containerId, revision, offerIndex));
+    }
+
+    /** 将当前菜单悬停槽位与玩家快捷栏槽位交换。 */
+    public void swapContainerHotbar(int slotIndex, int hotbarSlot) throws IOException {
+        requireConnected();
+        long containerId;
+        long revision;
+        synchronized (store.lock) {
+            if (store.openContainer == null) {
+                throw new IOException("No open container");
+            }
+            containerId = store.openContainer.containerId();
+            revision = store.openContainer.revision();
+        }
+        sendPacket(new Packet.ContainerSwapHotbar(containerId, revision, slotIndex, hotbarSlot));
     }
 
     /** 请求关闭当前打开的容器；当服务端确认时，状态清零。 */
@@ -641,6 +779,13 @@ public final class NetworkClient implements AutoCloseable {
             }
             if (!loginFuture.isDone()) {
                 loginFuture.completeExceptionally(new IOException("Connection closed: " + reason));
+            }
+            IOException closed = new IOException("Connection closed: " + reason);
+            for (Map.Entry<Long, CompletableFuture<List<String>>> entry : pendingSuggestions.entrySet()) {
+                java.util.concurrent.CompletableFuture<List<String>> future = pendingSuggestions.remove(entry.getKey());
+                if (future != null) {
+                    future.completeExceptionally(closed);
+                }
             }
         }
     }

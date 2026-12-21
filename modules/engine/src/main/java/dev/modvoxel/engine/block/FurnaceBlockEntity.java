@@ -6,8 +6,14 @@ import dev.modvoxel.api.content.Item;
 import dev.modvoxel.api.content.ItemStack;
 import dev.modvoxel.api.math.BlockPos;
 import dev.modvoxel.engine.crafting.CookingResult;
+import dev.modvoxel.engine.experience.ExperienceOrbs;
 import dev.modvoxel.engine.inventory.Inventory;
 import dev.modvoxel.engine.world.World;
+
+import java.util.Collections;
+import java.util.Map;
+import java.util.Objects;
+import java.util.WeakHashMap;
 
 /**
  * 三槽位炉子方块实体具有持续燃烧时间、总燃烧时间和烹饪进度。
@@ -31,9 +37,18 @@ public class FurnaceBlockEntity extends BlockEntity {
     public static final String KEY_BURN_TOTAL = "burn_total";
     public static final String KEY_COOK_PROGRESS = "cook_progress";
 
+    private static final Map<BlockEntityType, CookingMethod> CONFIGURED_METHODS =
+            Collections.synchronizedMap(new WeakHashMap<>());
+
+    private CookingMethod cookingMethod;
     private Item cachedRecipeItem;
     private int cachedRecipeDamage = -1;
     private CookingResult cachedRecipe;
+
+    /** 为指定方块实体类型配置默认烹饪方法，供高炉/烟熏炉工厂在构造时使用。 */
+    public static void registerCookingMethod(BlockEntityType type, CookingMethod method) {
+        CONFIGURED_METHODS.put(Objects.requireNonNull(type, "type"), Objects.requireNonNull(method, "method"));
+    }
 
     public FurnaceBlockEntity(BlockEntityType type, BlockPos position) {
         super(type, position);
@@ -41,6 +56,21 @@ public class FurnaceBlockEntity extends BlockEntity {
             throw new IllegalArgumentException(
                     "FurnaceBlockEntity requires a block entity type with exactly " + SLOTS
                             + " inventory slots, got " + type.settings().inventorySlots());
+        }
+        this.cookingMethod = CONFIGURED_METHODS.getOrDefault(type, CookingMethod.SMELTING);
+    }
+
+    public CookingMethod cookingMethod() {
+        return cookingMethod;
+    }
+
+    public void configureCookingMethod(CookingMethod method) {
+        Objects.requireNonNull(method, "method");
+        if (cookingMethod != method) {
+            cookingMethod = method;
+            cachedRecipeItem = null;
+            cachedRecipeDamage = -1;
+            cachedRecipe = null;
         }
     }
 
@@ -63,6 +93,14 @@ public class FurnaceBlockEntity extends BlockEntity {
 
     public boolean isBurning() {
         return burnTimeRemaining() > 0;
+    }
+
+    /** 当前输入匹配配方的烹饪总刻数；没有输入或没有配方时返回 0。 */
+    public int cookTicks(World world) {
+        Objects.requireNonNull(world, "world");
+        ItemStack input = inventoryOrThrow().getStack(SLOT_INPUT);
+        CookingResult match = resolveRecipe(world, input);
+        return match == null ? 0 : match.cookTicks();
     }
 
     @Override
@@ -107,6 +145,10 @@ public class FurnaceBlockEntity extends BlockEntity {
                     } else {
                         inventory.setStack(SLOT_OUTPUT, output.grow(match.result().count()));
                     }
+                    int experience = ExperienceOrbs.smeltingExperience(world, match.result());
+                    if (experience > 0) {
+                        ExperienceOrbs.spawn(world, position().center(), experience);
+                    }
                 }
             }
         }
@@ -126,7 +168,7 @@ public class FurnaceBlockEntity extends BlockEntity {
         if (cachedRecipeItem != input.item() || cachedRecipeDamage != input.damage()) {
             cachedRecipeItem = input.item();
             cachedRecipeDamage = input.damage();
-            cachedRecipe = world.recipes().findCooking(input, CookingMethod.SMELTING).orElse(null);
+            cachedRecipe = world.recipes().findCooking(input, cookingMethod).orElse(null);
         }
         return cachedRecipe;
     }

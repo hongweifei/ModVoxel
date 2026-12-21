@@ -4,13 +4,18 @@ import dev.modvoxel.api.ResourceLocation;
 import dev.modvoxel.api.content.BlockState;
 import dev.modvoxel.api.content.EquipmentSlot;
 import dev.modvoxel.api.content.EntityType;
+import dev.modvoxel.api.content.Item;
 import dev.modvoxel.api.content.ItemStack;
 import dev.modvoxel.api.math.BlockPos;
 import dev.modvoxel.api.math.Vec3;
 import dev.modvoxel.api.registry.Registries;
 import dev.modvoxel.api.registry.Registry;
 import dev.modvoxel.app.GameRuntime;
+import dev.modvoxel.api.gameplay.DamageKind;
+import dev.modvoxel.api.gameplay.DamageSource;
 import dev.modvoxel.engine.action.BlockActions;
+import dev.modvoxel.engine.alchemy.PotionRuntime;
+import dev.modvoxel.engine.enchant.EnchantmentRuntime;
 import dev.modvoxel.engine.entity.Equipment;
 import dev.modvoxel.engine.entity.ItemDrops;
 import dev.modvoxel.engine.survival.Consumables;
@@ -43,11 +48,24 @@ final class SurvivalService {
         private final long sequenceId;
         private final int hotbarSlot;
         private final Consumables.ConsumableUse use;
+        private final boolean potion;
+        private final Item potionItem;
+        private int potionTicksUsed;
 
         ActiveItemUse(long sequenceId, int hotbarSlot, Consumables.ConsumableUse use) {
             this.sequenceId = sequenceId;
             this.hotbarSlot = hotbarSlot;
             this.use = use;
+            this.potion = false;
+            this.potionItem = null;
+        }
+
+        ActiveItemUse(long sequenceId, int hotbarSlot, Item potionItem) {
+            this.sequenceId = sequenceId;
+            this.hotbarSlot = hotbarSlot;
+            this.use = null;
+            this.potion = true;
+            this.potionItem = potionItem;
         }
 
         long sequenceId() {
@@ -60,6 +78,32 @@ final class SurvivalService {
 
         Consumables.ConsumableUse use() {
             return use;
+        }
+
+        boolean potion() {
+            return potion;
+        }
+
+        Item potionItem() {
+            return potionItem;
+        }
+
+        int ticksUsed() {
+            return potion ? potionTicksUsed : use.ticksUsed();
+        }
+
+        int requiredTicks() {
+            return potion ? PotionRuntime.DRINK_TICKS : use.requiredTicks();
+        }
+
+        void advancePotion() {
+            potionTicksUsed++;
+        }
+
+        void cancel() {
+            if (use != null) {
+                use.cancel();
+            }
         }
     }
 
@@ -165,6 +209,11 @@ final class SurvivalService {
             server.log("Failed to encode equipment update: " + failure.getMessage());
             return false;
         }
+    }
+
+    void broadcastEquipmentChanged(ClientSession subject) {
+        subject.equipmentRevision++;
+        broadcastEquipment(subject, false);
     }
 
     void broadcastEquipment(ClientSession subject, boolean excludeSubject) {
@@ -289,7 +338,13 @@ final class SurvivalService {
     }
 
     void applyFallDamage(ClientSession session, World world, double amount) {
-        applyDamage(session, world, amount, "fall", true);
+        if (!world.gameRules().getBoolean("fallDamage")) {
+            return;
+        }
+        int featherFalling = EnchantmentRuntime.level(world,
+                session.equipment.getOrDefault(EquipmentSlot.FEET, ItemStack.EMPTY), "feather_falling");
+        double reduced = amount * Math.max(0.0, 1.0 - featherFalling * 0.12);
+        applyDamage(session, world, reduced, "fall", true);
     }
 
     void applyDamage(
@@ -301,7 +356,22 @@ final class SurvivalService {
         if (incoming == 0.0 || session.dead) {
             return;
         }
-        double finalDamage = bypassArmor ? incoming : applyArmor(session, world, incoming);
+        double finalDamage = incoming;
+        if (!bypassArmor) {
+            finalDamage = applyArmor(session, world, incoming);
+            String effectReason = reason == null ? "" : reason.toLowerCase(java.util.Locale.ROOT);
+            DamageKind kind = effectReason.contains("fire") || effectReason.contains("lava")
+                    ? DamageKind.FIRE : DamageKind.GENERIC;
+            finalDamage *= 1.0 - EnchantmentRuntime.protectionReduction(
+                    world, session.equipment.values(), DamageSource.of(kind));
+            int resistance = effectAmplifier(session, "resistance");
+            if (resistance > 0) {
+                finalDamage *= Math.max(0.2, 1.0 - 0.2 * resistance);
+            }
+            if (kind == DamageKind.FIRE && effectAmplifier(session, "fire_resistance") > 0) {
+                finalDamage *= 0.2;
+            }
+        }
         session.health = Math.max(0.0, session.health - finalDamage);
         if (session.health <= 0.0) {
             session.health = 0.0;
@@ -311,20 +381,34 @@ final class SurvivalService {
         server.log("Player " + session.username + " (" + session.playerId + ") took "
                 + finalDamage + " damage (" + reason + "), health=" + session.health);
         updateSurvivalBroadcast(session);
+        if (session.dead && world.gameRules().getBoolean("doImmediateRespawn")) {
+            respawnSession(world, session);
+        }
+    }
+
+    private static int effectAmplifier(ClientSession session, String path) {
+        int best = 0;
+        for (var entry : session.effects.entrySet()) {
+            if (entry.getKey().path().equals(path)) {
+                best = Math.max(best, entry.getValue().amplifier() + 1);
+            }
+        }
+        return best;
     }
 
     private void handleDeath(ClientSession session) {
         cancelActiveItemUse(session, "dead", true);
         server.containers.closeForPlayer(session, "Player died");
+        server.potions.clearEffects(session, true);
         if (session.deathHandled) {
             return;
         }
         session.deathHandled = true;
-        if (server.keepInventory()) {
-            return;
-        }
         GameRuntime current = server.runtime;
         World world = current == null ? null : current.world();
+        if (server.keepInventory() || (world != null && world.gameRules().getBoolean("keepInventory"))) {
+            return;
+        }
         if (world == null) {
             return;
         }
@@ -386,12 +470,12 @@ final class SurvivalService {
         if (active == null) {
             return;
         }
-        active.use().cancel();
+        active.cancel();
         session.activeItemUse = null;
         if (sendResult) {
             sendItemResult(session, active.sequenceId(), active.hotbarSlot(),
-                    UseItemStatus.CANCELLED, active.use().ticksUsed(),
-                    active.use().requiredTicks(), reason);
+                    UseItemStatus.CANCELLED, active.ticksUsed(),
+                    active.requiredTicks(), reason);
         }
     }
 
@@ -400,11 +484,51 @@ final class SurvivalService {
         if (!session.loggedIn || current == null) {
             return;
         }
-        if (request.action() == UseItemAction.START) {
-            startItemUse(session, request);
-        } else {
-            stopItemUse(session, request);
+        switch (request.action()) {
+            case START -> startItemUse(session, request);
+            case STOP -> stopItemUse(session, request);
+            case THROW -> throwItemUse(session, request);
         }
+    }
+
+    private void throwItemUse(ClientSession session, Packet.UseItemRequest request) {
+        int slot = request.hotbarSlot();
+        GameRuntime current = server.runtime;
+        if (current == null) {
+            return;
+        }
+        if (session.dead) {
+            sendItemResult(session, request.sequenceId(), slot, UseItemStatus.REJECTED,
+                    0, 0, "Player is dead");
+            return;
+        }
+        if (session.activeItemUse != null) {
+            sendItemResult(session, request.sequenceId(), slot, UseItemStatus.REJECTED,
+                    0, 0, "Another item use is already in progress");
+            return;
+        }
+        ItemStack stack = session.inventory.getStack(slot);
+        World world = current.world();
+        if (stack.isEmpty() || !PotionRuntime.isThrowable(world, stack.item())) {
+            sendItemResult(session, request.sequenceId(), slot, UseItemStatus.REJECTED,
+                    0, 0, "Held item is not throwable");
+            return;
+        }
+        double yaw = Math.toRadians(session.yaw);
+        double pitch = Math.toRadians(session.pitch);
+        Vec3 direction = new Vec3(
+                -Math.sin(yaw) * Math.cos(pitch),
+                -Math.sin(pitch),
+                Math.cos(yaw) * Math.cos(pitch));
+        if (!server.potions.throwPotion(session, world, stack, direction)) {
+            sendItemResult(session, request.sequenceId(), slot, UseItemStatus.REJECTED,
+                    0, 0, "Could not throw item");
+            return;
+        }
+        session.inventory.setStack(slot, stack.shrink(1));
+        session.inventoryRevision++;
+        server.playerService.sendInventorySnapshot(session);
+        sendItemResult(session, request.sequenceId(), slot, UseItemStatus.CONSUMED, 0, 0, "");
     }
 
     private void startItemUse(ClientSession session, Packet.UseItemRequest request) {
@@ -417,11 +541,19 @@ final class SurvivalService {
         if (session.activeItemUse != null) {
             ActiveItemUse active = session.activeItemUse;
             sendItemResult(session, request.sequenceId(), slot, UseItemStatus.REJECTED,
-                    active.use().ticksUsed(), active.use().requiredTicks(),
+                    active.ticksUsed(), active.requiredTicks(),
                     "Another item use is already in progress");
             return;
         }
         ItemStack stack = session.inventory.getStack(slot);
+        GameRuntime current = server.runtime;
+        if (!stack.isEmpty() && current != null
+                && PotionRuntime.isDrinkable(current.world(), stack.item())) {
+            session.activeItemUse = new ActiveItemUse(request.sequenceId(), slot, stack.item());
+            sendItemResult(session, request.sequenceId(), slot, UseItemStatus.STARTED,
+                    0, PotionRuntime.DRINK_TICKS, "");
+            return;
+        }
         if (stack.isEmpty() || !stack.item().settings().isConsumable()) {
             sendItemResult(session, request.sequenceId(), slot, UseItemStatus.REJECTED,
                     0, 0, "Held item is not consumable");
@@ -465,7 +597,12 @@ final class SurvivalService {
             cancelActiveItemUse(session, "dead", true);
             return;
         }
+        if (active.potion()) {
+            tickPotionUse(session, active);
+            return;
+        }
         Consumables.ConsumableUse use = active.use();
+        ItemStack consumedBefore = session.inventory.getStack(active.hotbarSlot());
         Consumables.ConsumeStatus status = use.tick(
                 session.inventory, active.hotbarSlot(), !session.dead, session.food);
         switch (status) {
@@ -481,6 +618,16 @@ final class SurvivalService {
                 sendItemResult(session, active.sequenceId(), active.hotbarSlot(),
                         UseItemStatus.CONSUMED, use.ticksUsed(), use.requiredTicks(), "");
                 updateSurvivalBroadcast(session);
+                if (!consumedBefore.isEmpty() && server.runtime != null) {
+                    var itemId = server.runtime.registries().registry(Registries.ITEM)
+                            .keyOf(consumedBefore.item()).map(key -> key.location()).orElse(null);
+                    if (itemId != null) {
+                        server.playerService.triggerAdvancements(
+                                session, dev.modvoxel.api.gameplay.Advancement.Trigger.CONSUMED_ITEM,
+                                itemId, 1);
+                        server.playerService.triggerInventoryAdvancements(session);
+                    }
+                }
             }
             case FULL -> {
                 session.activeItemUse = null;
@@ -494,6 +641,42 @@ final class SurvivalService {
                         UseItemStatus.CANCELLED, use.ticksUsed(), use.requiredTicks(),
                         "Item use canceled");
             }
+        }
+    }
+
+    private void tickPotionUse(ClientSession session, ActiveItemUse active) {
+        GameRuntime current = server.runtime;
+        if (current == null) {
+            return;
+        }
+        World world = current.world();
+        ItemStack stack = session.inventory.getStack(active.hotbarSlot());
+        if (stack.isEmpty() || stack.item() != active.potionItem()) {
+            session.activeItemUse = null;
+            sendItemResult(session, active.sequenceId(), active.hotbarSlot(),
+                    UseItemStatus.CANCELLED, active.ticksUsed(), active.requiredTicks(),
+                    "Item use canceled");
+            return;
+        }
+        active.advancePotion();
+        if (active.ticksUsed() < active.requiredTicks()) {
+            return;
+        }
+        session.activeItemUse = null;
+        session.inventory.setStack(active.hotbarSlot(), stack.shrink(1));
+        session.inventoryRevision++;
+        server.playerService.sendInventorySnapshot(session);
+        server.potions.applyPotion(session, world, stack, 1, 0);
+        sendItemResult(session, active.sequenceId(), active.hotbarSlot(),
+                UseItemStatus.CONSUMED, active.ticksUsed(), active.requiredTicks(), "");
+        updateSurvivalBroadcast(session);
+        var itemId = current.registries().registry(Registries.ITEM)
+                .keyOf(stack.item()).map(key -> key.location()).orElse(null);
+        if (itemId != null) {
+            server.playerService.triggerAdvancements(
+                    session, dev.modvoxel.api.gameplay.Advancement.Trigger.CONSUMED_ITEM,
+                    itemId, 1);
+            server.playerService.triggerInventoryAdvancements(session);
         }
     }
 
@@ -628,7 +811,8 @@ final class SurvivalService {
                 changed = true;
             }
             if (currentTick > 0 && currentTick % 80 == 0) {
-                if (session.food >= 18 && session.health < Protocol.MAX_HEALTH) {
+                if (world.gameRules().getBoolean("naturalRegeneration")
+                        && session.food >= 18 && session.health < Protocol.MAX_HEALTH) {
                     session.health = Math.min(Protocol.MAX_HEALTH, session.health + 1.0);
                     session.exhaustion = Math.min(
                             ServerConstants.MAX_EXHAUSTION, session.exhaustion + 1.0f);
@@ -644,7 +828,8 @@ final class SurvivalService {
                 if (session.airSupply > 0) {
                     session.airSupply--;
                     changed = true;
-                } else if (currentTick > 0 && currentTick % 20 == 0) {
+                } else if (currentTick > 0 && currentTick % 20 == 0
+                        && world.gameRules().getBoolean("drowningDamage")) {
                     applyDamage(session, world, 2.0, "drowning", true);
                     if (session.dead) {
                         continue;

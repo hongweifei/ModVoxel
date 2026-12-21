@@ -1,0 +1,8 @@
+# id	parent	trigger	target	requiredCount	icon	frame	hidden	rewardItem	rewardCount	experience	title	description
+modvoxel.base:root	-	INVENTORY_CHANGED	modvoxel.base:stick	1	modvoxel.base:stick	task	false	-	0	0	First Steps	Pick up a stick.
+modvoxel.base:stone_age	modvoxel.base:root	INVENTORY_CHANGED	modvoxel.stone:cobblestone	1	modvoxel.stone:cobblestone	task	false	-	0	0	Stone Age	Mine some cobblestone.
+modvoxel.base:crafting_table	modvoxel.base:root	CRAFTED	modvoxel.base:stick_from_planks	1	modvoxel.base:stick	task	false	-	0	0	Benchmarking	Craft a basic wooden item.
+modvoxel.base:monster_hunter	modvoxel.base:root	KILLED_ENTITY	modvoxel.base:drift_cube	1	modvoxel.base:stick	task	false	modvoxel.base:stick	1	5	Monster Hunter	Kill a drift cube.
+modvoxel.base:baked_bread	modvoxel.base:root	CONSUMED_ITEM	modvoxel.farming:bread	1	modvoxel.farming:bread	task	false	-	0	0	Fresh Bread	Eat a piece of bread.
+modvoxel.base:explorer	modvoxel.base:root	VISITED_BIOME	modvoxel.biomes:meadow	1	modvoxel.base:stick	task	false	-	0	0	Explorer	Visit a meadow.
+modvoxel.base:deep_freeze	modvoxel.base:root	ENTERED_DIMENSION	modvoxel.base:starter	1	modvoxel.base:stick	goal	true	-	0	10	Deep Freeze	Enter the starter dimension.

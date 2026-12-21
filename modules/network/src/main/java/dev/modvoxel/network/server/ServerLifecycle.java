@@ -1,5 +1,6 @@
 package dev.modvoxel.network.server;
 
+import dev.modvoxel.api.ResourceLocation;
 import dev.modvoxel.api.content.BlockState;
 import dev.modvoxel.api.event.Event;
 import dev.modvoxel.api.event.EventPriority;
@@ -7,6 +8,7 @@ import dev.modvoxel.api.math.BlockPos;
 import dev.modvoxel.app.GameRuntime;
 import dev.modvoxel.app.RuntimeOptions;
 import dev.modvoxel.engine.block.BlockStateChangedEvent;
+import dev.modvoxel.engine.world.GameRuleChangedEvent;
 import dev.modvoxel.engine.world.World;
 import dev.modvoxel.network.protocol.ContentFingerprint;
 import dev.modvoxel.network.protocol.Packet;
@@ -42,8 +44,9 @@ final class ServerLifecycle {
                 throw new IllegalStateException("Server instance cannot be restarted");
             }
             Path saveFile = server.config().saveFile();
-            RuntimeOptions runtimeOptions =
-                    RuntimeOptions.of(server.config().modsDirectory(), server.config().seed());
+            RuntimeOptions runtimeOptions = RuntimeOptions.of(
+                    server.config().modsDirectory(), server.config().seed())
+                    .withDimension(ResourceLocation.parse("modvoxel.base:starter"));
             GameRuntime opened = saveFile != null && Files.isRegularFile(saveFile)
                     ? GameRuntime.load(runtimeOptions, saveFile, List.of(), null)
                     : GameRuntime.open(runtimeOptions, List.of(), null);
@@ -54,9 +57,15 @@ final class ServerLifecycle {
                 InetAddress address = InetAddress.getByName(server.config().bindHost());
                 socket.bind(new InetSocketAddress(address, server.config().port()));
                 server.runtime = opened;
+                server.advancements = opened.advancements();
                 server.serverSocket = socket;
                 server.serverContentFingerprint = ContentFingerprint.compute(opened.registries());
                 computeSpawn(opened.world());
+                try {
+                    server.accessLists.load(saveFile);
+                } catch (IOException accessFailure) {
+                    throw new IOException("Failed to load access lists: " + accessFailure.getMessage(), accessFailure);
+                }
                 server.persistence.load(opened);
                 subscribeWorldEvents();
                 server.running = true;
@@ -102,6 +111,13 @@ final class ServerLifecycle {
             if (current != null && event.world() == current.world()
                     && !server.blockEdits.isBroadcastSuppressed()) {
                 enqueueBlockEvent(event.position(), event);
+            }
+        });
+        server.runtime.events().subscribe(GameRuleChangedEvent.class, event -> {
+            GameRuntime current = server.runtime;
+            if (current != null && event.world() == current.world()) {
+                server.gameRuleRevision++;
+                server.playerService.broadcastGameRules();
             }
         });
     }

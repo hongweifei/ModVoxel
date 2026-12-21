@@ -19,7 +19,8 @@ final class WorldRandomTicks {
     }
 
     void tick(long tick, WorldEventDispatch dispatch) {
-        if (!dispatch.hasRandomTickListeners() || chunkStore.isEmpty()) {
+        int samples = world.gameRules().getInt("randomTickSpeed");
+        if (samples <= 0 || !dispatch.hasRandomTickListeners() || chunkStore.isEmpty()) {
             return;
         }
         long seed = world.seed();
@@ -39,20 +40,23 @@ final class WorldRandomTicks {
                 if (section.randomTickableCount() == 0) {
                     continue;
                 }
-                long mixed = DeterministicRandom.mix(
-                        chunkMix
-                                ^ tick * 0x9E3779B97F4A7C15L
-                                ^ ((long) sectionIndex * 0xC2B2AE3D27D4EB4FL));
-                int cell = (int) ((mixed >>> 32) & 4095L);
-                int localX = cell & 15;
-                int localZ = (cell >> 4) & 15;
-                int localY = sectionIndex * 16 + ((cell >> 8) & 15);
-                BlockState state = section.getUnchecked(localX, localY & 15, localZ);
-                if (!state.block().settings().randomTickable()) {
-                    continue;
+                for (int sample = 0; sample < samples; sample++) {
+                    long mixed = DeterministicRandom.mix(
+                            chunkMix
+                                    ^ tick * 0x9E3779B97F4A7C15L
+                                    ^ ((long) sectionIndex * 0xC2B2AE3D27D4EB4FL)
+                                    ^ ((long) sample * 0xD6E8FEB86659FD93L));
+                    int cell = (int) ((mixed >>> 32) & 4095L);
+                    int localX = cell & 15;
+                    int localZ = (cell >> 4) & 15;
+                    int localY = sectionIndex * 16 + ((cell >> 8) & 15);
+                    BlockState state = section.getUnchecked(localX, localY & 15, localZ);
+                    if (!state.block().settings().randomTickable()) {
+                        continue;
+                    }
+                    dispatch.postRandomTick(
+                            originX + localX, minYValue + localY, originZ + localZ, state, tick);
                 }
-                dispatch.postRandomTick(
-                        originX + localX, minYValue + localY, originZ + localZ, state, tick);
             }
         }
     }

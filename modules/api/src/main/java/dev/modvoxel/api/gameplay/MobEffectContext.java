@@ -42,6 +42,15 @@ public interface MobEffectContext {
     /** 受影响的实体是否还活着。 */
     boolean isAlive();
 
+    /** 受影响实体的当前生命值；自定义上下文可返回 0 表示未知。 */
+    default double health() {
+        return 0.0;
+    }
+
+    /** 治疗受影响的实体；默认不执行任何操作。 */
+    default void heal(double amount) {
+    }
+
     /**
      * 通过正常战斗管线对受影响的实体造成伤害。伤害源应使用效果自身的 {@link DamageKind}（例如 {@link DamageKind#FREEZE}）。
      */

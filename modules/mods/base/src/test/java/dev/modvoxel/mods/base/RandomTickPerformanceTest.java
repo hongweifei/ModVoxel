@@ -6,6 +6,7 @@ import dev.modvoxel.engine.world.World;
 import org.junit.jupiter.api.Test;
 
 import java.lang.management.ManagementFactory;
+import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -15,12 +16,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 确定性加载 - 区块刻线束测量随机 - 刻热路径。打印 ms/刻和分配的字节/刻到 ThreadMXBean，因此优化回归在 CI 日志中可见。
  *
  * <p>刻优化工作之前的基线（169 区块，所有部分 0 龄小麦，20 次热身+60 次测量刻）：~56.1 毫秒/刻和~55MB/刻，最初为~4056 事件。优化路径保持在 2 ms/刻和 ~0.1 MB/刻左右；生成的地形基线为 ~0.02 ms/刻和 0 B/刻。</p>
+ *
+ * <p>测量前充分热身并在每轮开始前触发 GC；每轮独立读取当前测试线程的 {@code ThreadMXBean#getCurrentThreadAllocatedBytes()}，对多轮每刻耗时与分配字节取中位数，过滤首次 clean 并行构建时的 JIT/类加载/GC 抖动。回归阈值保持不变。</p>
  */
 class RandomTickPerformanceTest {
 
     private static final int CHUNK_RADIUS = 6;
-    private static final int WARMUP_TICKS = 20;
-    private static final int MEASURED_TICKS = 60;
+    private static final int WARMUP_TICKS = 60;
+    private static final int MEASURED_ROUNDS = 5;
+    private static final int MEASURED_TICKS_PER_ROUND = 30;
+    private static final int TOTAL_MEASURED_TICKS = MEASURED_ROUNDS * MEASURED_TICKS_PER_ROUND;
 
     @Test
     void measureLoadedChunkRandomTickAndDenseStressLoops() {
@@ -44,26 +49,21 @@ class RandomTickPerformanceTest {
         for (int i = 0; i < WARMUP_TICKS; i++) {
             world.tick(world.currentTick() + 1);
         }
-        ThreadMXBean bean = (ThreadMXBean) ManagementFactory.getThreadMXBean();
-        long allocatedBefore = bean.getCurrentThreadAllocatedBytes();
-        long start = System.nanoTime();
-        for (int i = 0; i < MEASURED_TICKS; i++) {
-            world.tick(world.currentTick() + 1);
-        }
-        long elapsed = System.nanoTime() - start;
-        long allocated = bean.getCurrentThreadAllocatedBytes() - allocatedBefore;
+        Measurement measurement = measureTicks(world);
         AtomicInteger events = new AtomicInteger();
         var subscription = harness.events.subscribe(BlockRandomTickEvent.class, event -> events.incrementAndGet());
         world.tick(world.currentTick() + 1);
         subscription.unsubscribe();
-        double msPerTick = elapsed / 1_000_000.0 / MEASURED_TICKS;
-        double bytesPerTick = allocated / (double) MEASURED_TICKS;
         System.out.printf(
-                "RANDOM_TICK_STRESS chunks=%d sections=%d measuredTicks=%d avgMsPerTick=%.4f avgBytesPerTick=%.1f eventsPerTick=%d%n",
-                world.loadedChunkCount(), world.sectionCount(), MEASURED_TICKS, msPerTick, bytesPerTick, events.get());
+                "RANDOM_TICK_STRESS chunks=%d sections=%d measuredTicks=%d rounds=%d medianMsPerTick=%.4f medianBytesPerTick=%.1f roundBytesPerTick=%s eventsPerTick=%d%n",
+                world.loadedChunkCount(), world.sectionCount(), TOTAL_MEASURED_TICKS, MEASURED_ROUNDS,
+                measurement.msPerTick(), measurement.bytesPerTick(),
+                Arrays.toString(measurement.roundBytesPerTick()), events.get());
         assertTrue(events.get() > 3000, "stress should dispatch the dense random-tick workload");
-        assertTrue(msPerTick < 30.0, "stress tick loop should stay bounded");
-        assertTrue(bytesPerTick < 500_000.0, "stress tick loop should not allocate per-event wrappers");
+        assertTrue(measurement.msPerTick() < 30.0, "stress tick loop should stay bounded");
+        assertTrue(measurement.bytesPerTick() < 500_000.0,
+                "stress tick loop should not allocate per-event wrappers, median was "
+                        + measurement.bytesPerTick());
     }
 
     private void measureLoaded169ChunkRandomTickLoop(BaseTestHarness harness) {
@@ -81,34 +81,89 @@ class RandomTickPerformanceTest {
             world.tick(world.currentTick() + 1);
         }
 
-        ThreadMXBean bean = (ThreadMXBean) ManagementFactory.getThreadMXBean();
-        long allocatedBefore = bean.getCurrentThreadAllocatedBytes();
-        long start = System.nanoTime();
-        for (int i = 0; i < MEASURED_TICKS; i++) {
-            world.tick(world.currentTick() + 1);
-        }
-        long elapsed = System.nanoTime() - start;
-        long allocated = bean.getCurrentThreadAllocatedBytes() - allocatedBefore;
+        Measurement measurement = measureTicks(world);
 
         AtomicInteger events = new AtomicInteger();
         var subscription = harness.events.subscribe(BlockRandomTickEvent.class, event -> events.incrementAndGet());
         world.tick(world.currentTick() + 1);
         subscription.unsubscribe();
 
-        double msPerTick = elapsed / 1_000_000.0 / MEASURED_TICKS;
-        double bytesPerTick = allocated / (double) MEASURED_TICKS;
         System.out.printf(
-                "RANDOM_TICK_GENERATED chunks=%d sections=%d loadMs=%.2f measuredTicks=%d avgMsPerTick=%.4f avgBytesPerTick=%.1f eventsPerTick=%d%n",
+                "RANDOM_TICK_GENERATED chunks=%d sections=%d loadMs=%.2f measuredTicks=%d rounds=%d medianMsPerTick=%.4f medianBytesPerTick=%.1f roundBytesPerTick=%s eventsPerTick=%d%n",
                 world.loadedChunkCount(),
                 world.sectionCount(),
                 loadNanos / 1_000_000.0,
-                MEASURED_TICKS,
-                msPerTick,
-                bytesPerTick,
+                TOTAL_MEASURED_TICKS,
+                MEASURED_ROUNDS,
+                measurement.msPerTick(),
+                measurement.bytesPerTick(),
+                Arrays.toString(measurement.roundBytesPerTick()),
                 events.get());
-        assertTrue(msPerTick < 5.0, "tick loop should stay well under 5 ms/tick on generated terrain");
-        assertTrue(bytesPerTick < 100_000.0,
-                "empty eligible-section tick loop must not allocate per-section event/terrain structures, was "
-                        + bytesPerTick);
+        assertTrue(measurement.msPerTick() < 5.0,
+                "tick loop should stay well under 5 ms/tick on generated terrain");
+        assertTrue(measurement.bytesPerTick() < 100_000.0,
+                "empty eligible-section tick loop must not allocate per-section event/terrain structures, median was "
+                        + measurement.bytesPerTick());
+    }
+
+    private record Measurement(
+            double msPerTick, double bytesPerTick, double[] roundBytesPerTick) {
+    }
+
+    private static Measurement measureTicks(World world) {
+        ThreadMXBean bean = allocationBean();
+        Thread measuringThread = Thread.currentThread();
+        double[] roundMsPerTick = new double[MEASURED_ROUNDS];
+        double[] roundBytesPerTick = new double[MEASURED_ROUNDS];
+        for (int round = 0; round < MEASURED_ROUNDS; round++) {
+            System.gc();
+            long allocatedBefore = currentThreadAllocatedBytes(bean, measuringThread);
+            long start = System.nanoTime();
+            for (int tick = 0; tick < MEASURED_TICKS_PER_ROUND; tick++) {
+                world.tick(world.currentTick() + 1);
+            }
+            long elapsed = System.nanoTime() - start;
+            long allocated = currentThreadAllocatedBytes(bean, measuringThread) - allocatedBefore;
+            if (allocated < 0L) {
+                throw new AssertionError("Thread allocation counter moved backwards: " + allocated);
+            }
+            roundMsPerTick[round] = elapsed / 1_000_000.0 / MEASURED_TICKS_PER_ROUND;
+            roundBytesPerTick[round] = allocated / (double) MEASURED_TICKS_PER_ROUND;
+        }
+        return new Measurement(
+                median(roundMsPerTick),
+                median(roundBytesPerTick),
+                roundBytesPerTick);
+    }
+
+    private static ThreadMXBean allocationBean() {
+        java.lang.management.ThreadMXBean raw = ManagementFactory.getThreadMXBean();
+        if (!(raw instanceof ThreadMXBean bean)) {
+            throw new AssertionError("com.sun.management.ThreadMXBean is required for allocation measurement");
+        }
+        assertTrue(bean.isThreadAllocatedMemorySupported(),
+                "current-thread allocation accounting must be supported");
+        if (!bean.isThreadAllocatedMemoryEnabled()) {
+            bean.setThreadAllocatedMemoryEnabled(true);
+        }
+        assertTrue(bean.isThreadAllocatedMemoryEnabled(),
+                "current-thread allocation accounting must be enabled");
+        return bean;
+    }
+
+    private static long currentThreadAllocatedBytes(ThreadMXBean bean, Thread measuringThread) {
+        assertEquals(measuringThread, Thread.currentThread(),
+                "allocation measurement must read the thread executing the measured ticks");
+        return bean.getCurrentThreadAllocatedBytes();
+    }
+
+    private static double median(double[] samples) {
+        double[] sorted = samples.clone();
+        Arrays.sort(sorted);
+        int middle = sorted.length / 2;
+        if ((sorted.length & 1) == 1) {
+            return sorted[middle];
+        }
+        return (sorted[middle - 1] + sorted[middle]) / 2.0;
     }
 }

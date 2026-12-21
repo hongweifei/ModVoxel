@@ -7,6 +7,7 @@ import dev.modvoxel.api.content.ItemStack;
 import dev.modvoxel.api.math.BlockPos;
 import dev.modvoxel.engine.world.ChunkColumn;
 import dev.modvoxel.engine.world.ChunkPos;
+import dev.modvoxel.network.protocol.Packet;
 
 import java.util.List;
 import java.util.Map;
@@ -44,7 +45,45 @@ public record ClientState(
         ItemUseState itemUse,
         RespawnPoint respawnPoint,
         long respawnRevision,
-        BlockUseOutcome lastBlockUse) {
+        BlockUseOutcome lastBlockUse,
+        List<Packet.CommandCatalog.CommandInfo> commands,
+        Map<String, String> gameRules,
+        long gameRulesRevision,
+        long timeOfDay,
+        String weather,
+        int weatherTicksRemaining,
+        List<ResourceLocation> completedAdvancements,
+        long advancementRevision,
+        String lastCommandFeedback,
+        boolean lastCommandSuccess,
+        long experienceRevision,
+        long experienceTotal,
+        int experienceLevel,
+        int experienceProgress,
+        int experienceRequiredForNext,
+        long effectsRevision,
+        List<EffectState> effects) {
+
+    public ClientState {
+        Objects.requireNonNull(players, "players");
+        Objects.requireNonNull(blockChanges, "blockChanges");
+        Objects.requireNonNull(chunks, "chunks");
+        Objects.requireNonNull(chatMessages, "chatMessages");
+        Objects.requireNonNull(inventory, "inventory");
+        Objects.requireNonNull(editResults, "editResults");
+        Objects.requireNonNull(playerSurvival, "playerSurvival");
+        Objects.requireNonNull(equipment, "equipment");
+        Objects.requireNonNull(entities, "entities");
+        Objects.requireNonNull(commands, "commands");
+        Objects.requireNonNull(gameRules, "gameRules");
+        Objects.requireNonNull(weather, "weather");
+        Objects.requireNonNull(completedAdvancements, "completedAdvancements");
+        Objects.requireNonNull(effects, "effects");
+        if (respawnRevision < 0) {
+            throw new IllegalArgumentException("respawnRevision must not be negative");
+        }
+        effects = List.copyOf(effects);
+    }
 
     public boolean usingItem() {
         return itemUse != null && itemUse.active();
@@ -62,18 +101,29 @@ public record ClientState(
         return survival == null ? 0 : survival.food();
     }
 
-    public ClientState {
-        Objects.requireNonNull(players, "players");
-        Objects.requireNonNull(blockChanges, "blockChanges");
-        Objects.requireNonNull(chunks, "chunks");
-        Objects.requireNonNull(chatMessages, "chatMessages");
-        Objects.requireNonNull(inventory, "inventory");
-        Objects.requireNonNull(editResults, "editResults");
-        Objects.requireNonNull(playerSurvival, "playerSurvival");
-        Objects.requireNonNull(equipment, "equipment");
-        Objects.requireNonNull(entities, "entities");
-        if (respawnRevision < 0) {
-            throw new IllegalArgumentException("respawnRevision must not be negative");
+    public long experience() {
+        return experienceTotal;
+    }
+
+    public int xpLevel() {
+        return experienceLevel;
+    }
+
+    /** 单个活动状态效果的客户端只读快照。 */
+    public record EffectState(
+            ResourceLocation effectId,
+            int durationTicks,
+            int amplifier,
+            boolean ambient,
+            boolean showParticles) {
+        public EffectState {
+            Objects.requireNonNull(effectId, "effectId");
+            if (durationTicks < 1) {
+                throw new IllegalArgumentException("effect duration must be positive");
+            }
+            if (amplifier < 0) {
+                throw new IllegalArgumentException("effect amplifier must not be negative");
+            }
         }
     }
 }

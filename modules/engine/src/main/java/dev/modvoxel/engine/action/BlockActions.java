@@ -15,9 +15,12 @@ import dev.modvoxel.api.event.EventBus;
 import dev.modvoxel.api.math.BlockPos;
 import dev.modvoxel.api.registry.Registries;
 import dev.modvoxel.api.registry.Registry;
+import dev.modvoxel.engine.block.BlockEntity;
 import dev.modvoxel.engine.block.BlockUseEvent;
 import dev.modvoxel.engine.block.StationInteractions;
+import dev.modvoxel.engine.enchant.EnchantmentRuntime;
 import dev.modvoxel.engine.entity.ItemDrops;
+import dev.modvoxel.engine.experience.ExperienceOrbs;
 import dev.modvoxel.engine.inventory.Container;
 import dev.modvoxel.engine.inventory.Inventory;
 import dev.modvoxel.engine.loot.LootTableRoller;
@@ -203,13 +206,36 @@ public final class BlockActions {
             return BreakResult.notBroken(state);
         }
 
-        // 在改变世界之前解决战利品，这样丢失的内容就会失败而不会留下漏洞。
-        List<ItemStack> rolled = rollDrops(world, position, state, tool);
+        // 在改变世界之前解决战利品与方块实体内容，这样引用损坏不会留下半成品世界。
+        boolean tileDrops = world.gameRules().getBoolean("doTileDrops");
+        List<ItemStack> rolled = tileDrops
+                ? new ArrayList<>(rollDrops(world, position, state, tool))
+                : new ArrayList<>();
+        BlockEntity blockEntity = world.getBlockEntity(position).orElse(null);
+        if (tileDrops && blockEntity != null && blockEntity.hasInventory()) {
+            Inventory stored = blockEntity.inventoryOrThrow();
+            for (int slot = 0; slot < stored.size(); slot++) {
+                ItemStack stack = stored.getStack(slot);
+                if (!stack.isEmpty()) {
+                    rolled.add(stack);
+                }
+            }
+        }
 
         if (toolSlot >= 0 && !tool.isEmpty() && tool.item().isDamageable()) {
-            damageTool(inventory, toolSlot, tool);
+            damageTool(world, position, inventory, toolSlot, tool);
         }
         world.setBlockState(position, world.emptyState());
+        int blockExperience = settings.experience() > 0
+                ? settings.experience()
+                : defaultBlockExperience(world, state.block());
+        if (blockExperience > 0) {
+            boolean toolAllowed = settings.requiredTool().isEmpty()
+                    || toolMatches(tool, settings.requiredTool().get());
+            if (toolAllowed) {
+                ExperienceOrbs.spawn(world, position.center(), blockExperience);
+            }
+        }
 
         List<ItemStack> overflow = new ArrayList<>();
         if (itemEntityType != null) {
@@ -232,7 +258,15 @@ public final class BlockActions {
         return new BreakResult(true, state, rolled, List.copyOf(overflow));
     }
 
-    private static void damageTool(Inventory inventory, int toolSlot, ItemStack tool) {
+    private static void damageTool(World world, BlockPos position, Inventory inventory, int toolSlot, ItemStack tool) {
+        String itemId = world.registries().registry(Registries.ITEM)
+                .keyOf(tool.item())
+                .map(key -> key.location().toString())
+                .orElse("");
+        long roll = rollSeed(world.seed(), position) ^ itemId.hashCode();
+        if (EnchantmentRuntime.durabilitySaved(tool, roll)) {
+            return;
+        }
         int damage = tool.damage() + 1;
         if (damage > tool.item().maxDamage()) {
             inventory.setStack(toolSlot, ItemStack.EMPTY);
@@ -255,7 +289,30 @@ public final class BlockActions {
                 () -> new IllegalStateException(
                         "Block references unregistered loot table '" + lootTableId.get() + "'"));
         RandomSource random = new DeterministicRandom(rollSeed(world.seed(), position));
-        return LootTableRoller.roll(table, world.registries(), random);
+        List<ItemStack> drops = new ArrayList<>(LootTableRoller.roll(table, world.registries(), random));
+        int fortune = EnchantmentRuntime.level(world, tool, "fortune");
+        int silkTouch = EnchantmentRuntime.level(world, tool, "silk_touch");
+        if (fortune > 0 && silkTouch == 0 && !drops.isEmpty()) {
+            RandomSource bonusRandom = new DeterministicRandom(
+                    rollSeed(world.seed(), position) ^ 0xF07A1E123456789L);
+            for (int index = 0; index < drops.size(); index++) {
+                ItemStack drop = drops.get(index);
+                if (drop.isEmpty()) {
+                    continue;
+                }
+                int extra = 1 + bonusRandom.nextInt(fortune);
+                int newCount = Math.min(drop.maxStackSize(), drop.count() + extra);
+                drops.set(index, drop.withCount(newCount));
+            }
+        }
+        return drops;
+    }
+
+    private static int defaultBlockExperience(World world, Block block) {
+        return world.registries().registry(Registries.BLOCK)
+                .keyOf(block)
+                .map(key -> ExperienceOrbs.defaultBlockExperience(key.location().path()))
+                .orElse(0);
     }
 
     private static boolean toolMatches(ItemStack tool, ToolClass requiredTool) {

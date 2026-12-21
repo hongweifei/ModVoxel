@@ -2,13 +2,17 @@ package dev.modvoxel.engine.combat;
 
 import dev.modvoxel.api.content.EquipmentSlot;
 import dev.modvoxel.api.content.ItemStack;
+import dev.modvoxel.api.gameplay.DamageKind;
 import dev.modvoxel.api.gameplay.DamageSource;
 import dev.modvoxel.api.math.Vec3;
+import dev.modvoxel.engine.effect.StatusEffects;
+import dev.modvoxel.engine.enchant.EnchantmentRuntime;
 import dev.modvoxel.engine.entity.ArmorDamageEvent;
 import dev.modvoxel.engine.entity.DamageResult;
 import dev.modvoxel.engine.entity.Entity;
 import dev.modvoxel.engine.entity.EntityDamageEvent;
 import dev.modvoxel.engine.entity.EntityDeathEvent;
+import dev.modvoxel.engine.entity.EntityDropSpawner;
 import dev.modvoxel.engine.world.World;
 
 import java.util.Objects;
@@ -29,6 +33,8 @@ public final class Combat {
     /** 成功施加伤害后授予的无敌窗口，在刻。 */
     public static final int INVULNERABILITY_TICKS = 10;
 
+    private static final ThreadLocal<Integer> THORNS_DEPTH = ThreadLocal.withInitial(() -> 0);
+
     private Combat() {
     }
 
@@ -45,7 +51,7 @@ public final class Combat {
         if (!Double.isFinite(amount) || amount < 0.0) {
             throw new IllegalArgumentException("Damage amount must be finite and non-negative");
         }
-        if (amount == 0.0 || target.isDead()) {
+        if (amount == 0.0 || target.isDead() || !damageAllowed(world, source.kind())) {
             return DamageResult.ignored(target.health());
         }
         if (!source.bypassesInvulnerability() && target.invulnerabilityTicks() > 0) {
@@ -61,8 +67,25 @@ public final class Combat {
         if (effectiveAmount == 0.0) {
             return DamageResult.ignored(target.health());
         }
+        Entity attacker = source.causingEntityId() >= 0
+                ? world.entityOrNull(source.causingEntityId()) : null;
+        if (attacker != null && attacker != target && attacker.isAlive()
+                && !source.bypassesArmor()) {
+            effectiveAmount += EnchantmentRuntime.weaponBonus(
+                    world, attacker.equipment(EquipmentSlot.MAIN_HAND), target, source);
+            effectiveAmount += StatusEffects.attackBonus(world, attacker);
+            effectiveAmount = Math.max(0.0, effectiveAmount);
+        }
         if (!source.bypassesArmor()) {
             effectiveAmount = applyArmor(world, target, effectiveAmount);
+            double enchantReduction = EnchantmentRuntime.protectionReduction(world, target, source);
+            effectiveAmount *= 1.0 - enchantReduction;
+            effectiveAmount *= StatusEffects.resistanceMultiplier(world, target);
+            if (source.kind() == DamageKind.FIRE && StatusEffects.fireResistant(world, target)) {
+                effectiveAmount *= 0.2;
+            }
+        } else if (source.kind() == DamageKind.FALL) {
+            effectiveAmount *= 1.0 - EnchantmentRuntime.protectionReduction(world, target, source);
         }
         if (effectiveAmount < 0.0) {
             effectiveAmount = 0.0;
@@ -73,6 +96,31 @@ public final class Combat {
         target.setInvulnerabilityTicks(INVULNERABILITY_TICKS);
         if (!knockback.equals(Vec3.ZERO)) {
             target.applyKnockback(knockback);
+        }
+        if (attacker != null && attacker != target && attacker.isAlive()) {
+            ItemStack weapon = attacker.equipment(EquipmentSlot.MAIN_HAND);
+            int knockbackLevel = EnchantmentRuntime.knockbackLevel(world, weapon);
+            if (knockbackLevel > 0 && source.kind() == DamageKind.MELEE) {
+                Vec3 delta = target.position().subtract(attacker.position());
+                double length = delta.length();
+                if (length > 1.0e-6) {
+                    target.applyKnockback(delta.normalize().scale(0.4 * knockbackLevel));
+                }
+            }
+            int fireAspect = EnchantmentRuntime.fireAspectLevel(world, weapon);
+            if (fireAspect > 0 && source.kind() == DamageKind.MELEE) {
+                target.putInt("fire_ticks", Math.max(target.getInt("fire_ticks", 0), 80 * fireAspect));
+            }
+            int thorns = EnchantmentRuntime.levelOnEquipment(world, target, "thorns");
+            if (thorns > 0 && source.kind() == DamageKind.MELEE && THORNS_DEPTH.get() == 0) {
+                THORNS_DEPTH.set(1);
+                try {
+                    damage(world, attacker, DamageSource.fromEntity(DamageKind.CONTACT, target.id()),
+                            1.0 + thorns, Vec3.ZERO);
+                } finally {
+                    THORNS_DEPTH.set(0);
+                }
+            }
         }
         if (remaining > 0.0) {
             return new DamageResult(true, effectiveAmount, false, remaining, java.util.List.of());
@@ -87,11 +135,42 @@ public final class Combat {
         }
         target.markDead();
         world.removeEntity(target.id());
-        return new DamageResult(true, effectiveAmount, true, 0.0, deathEvent.drops());
+        java.util.List<ItemStack> drops = world.gameRules().getBoolean("doEntityDrops")
+                ? deathEvent.drops() : java.util.List.of();
+        if (!drops.isEmpty() && source.causingEntityId() >= 0) {
+            Entity killer = world.entityOrNull(source.causingEntityId());
+            int looting = EnchantmentRuntime.lootingLevel(world, killer);
+            if (looting > 0) {
+                java.util.List<ItemStack> boosted = new java.util.ArrayList<>(drops);
+                for (ItemStack drop : drops) {
+                    for (int extra = 0; extra < looting; extra++) {
+                        boosted.add(drop);
+                    }
+                }
+                drops = java.util.List.copyOf(boosted);
+            }
+        }
+        if (!drops.isEmpty()) {
+            dev.modvoxel.api.registry.Registry<EntityDropSpawner> spawners =
+                    world.registries().registry(EntityDropSpawner.REGISTRY_TYPE);
+            if (!spawners.isEmpty()) {
+                spawners.values().iterator().next().spawnDrops(world, target.position(), drops);
+            }
+        }
+        return new DamageResult(true, effectiveAmount, true, 0.0, drops);
     }
 
     public static DamageResult damage(World world, Entity target, DamageSource source, double amount) {
         return damage(world, target, source, amount, Vec3.ZERO);
+    }
+
+    private static boolean damageAllowed(World world, dev.modvoxel.api.gameplay.DamageKind kind) {
+        return switch (kind) {
+            case FALL -> world.gameRules().getBoolean("fallDamage");
+            case DROWNING -> world.gameRules().getBoolean("drowningDamage");
+            case FREEZE -> world.gameRules().getBoolean("freezeDamage");
+            default -> true;
+        };
     }
 
     /**
@@ -140,6 +219,12 @@ public final class Combat {
                     world, target, slot, stack, amount, durabilityDamage);
             world.events().post(armorEvent);
             if (armorEvent.isCanceled() || armorEvent.durabilityDamage() == 0) {
+                continue;
+            }
+            long durabilityRoll = (long) target.id() * 31L
+                    + (long) slot.ordinal() * 131L
+                    + (long) world.currentTick();
+            if (EnchantmentRuntime.durabilitySaved(stack, durabilityRoll)) {
                 continue;
             }
             int newDamage = stack.damage() + armorEvent.durabilityDamage();

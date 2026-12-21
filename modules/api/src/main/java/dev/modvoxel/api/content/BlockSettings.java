@@ -37,6 +37,7 @@ public final class BlockSettings {
     private final boolean sinking;
     private final boolean scaffolding;
     private final boolean sticky;
+    private final int experience;
     private final List<BlockProperty<?>> properties;
 
     private BlockSettings(Builder builder) {
@@ -61,6 +62,7 @@ public final class BlockSettings {
         this.sinking = builder.sinking;
         this.scaffolding = builder.scaffolding;
         this.sticky = builder.sticky;
+        this.experience = builder.experience;
         this.properties = List.copyOf(builder.properties);
     }
 
@@ -176,6 +178,11 @@ public final class BlockSettings {
         return sticky;
     }
 
+    /** 破坏方块时掉落的经验点数（0 表示没有经验掉落）。 */
+    public int experience() {
+        return experience;
+    }
+
     @Override
     public String toString() {
         return "BlockSettings[solid=" + solid + ", fullCube=" + fullCube + ", opaque=" + opaque
@@ -212,6 +219,7 @@ public final class BlockSettings {
         private boolean sinking;
         private boolean scaffolding;
         private boolean sticky;
+        private int experience;
         private final List<BlockProperty<?>> properties = new ArrayList<>();
 
         private Builder() {
@@ -352,6 +360,16 @@ public final class BlockSettings {
         /** 将方块标记为粘性（亲爱的）。 */
         public Builder sticky(boolean sticky) {
             this.sticky = sticky;
+            return this;
+        }
+
+        /** 方块被破坏时掉落的经验点数，范围 {@code [0, 32767]}。 */
+        public Builder experience(int experience) {
+            if (experience < 0 || experience > 32_767) {
+                throw new IllegalArgumentException(
+                        "Block experience must be in [0, 32767], got " + experience);
+            }
+            this.experience = experience;
             return this;
         }
 

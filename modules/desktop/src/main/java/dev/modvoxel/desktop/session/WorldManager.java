@@ -31,6 +31,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
+import dev.modvoxel.client.command.LocalCommandService;
 
 /**
  * 拥有已加载的 {@link GameRuntime} 以及从中派生的所有内容（图集、视觉效果、区块、玩家、粒子、库存界面）、世界保存/加载操作和演示布局。在重建派生的状态之前，替换运行时会关闭之前的区块/scene/运行时。
@@ -72,7 +73,36 @@ final class WorldManager {
         ctx.inventoryScreen = new InventoryScreen(
                 ctx.player.inventory(), ctx.runtime.recipes(), itemRegistry(), ctx.player.body(),
                 ctx.runtime.registries());
+        initializeLocalCommands();
         ctx.ui.syncSelectedSlot();
+    }
+
+    private void initializeLocalCommands() {
+        ctx.commands = new LocalCommandService(
+                ctx.runtime.world(), ctx.player.inventory(), ctx.player.body(),
+                ctx.runtime.advancements(), ctx.runtime.localProgress(),
+                () -> {
+                    saveCurrentWorld();
+                    return true;
+                },
+                () -> {
+                    if (ctx.window != null) {
+                        ctx.window.requestClose();
+                    }
+                },
+                null);
+        ctx.commands.attach(ctx.chatModel);
+        ctx.runtime.setAdvancementListener(advancement -> {
+            ctx.chatModel.addSystem("Advancement unlocked: [" + advancement.title() + "]");
+            for (dev.modvoxel.api.content.ItemStack reward
+                    : ctx.runtime.advancements().rewardStacks(advancement, ctx.runtime.registries())) {
+                ctx.player.inventory().insert(reward);
+            }
+            if (ctx.uiHost != null) {
+                ctx.uiHost.toast("Advancement: " + advancement.title(),
+                        dev.modvoxel.client.ui.UiTheme.Status.SUCCESS);
+            }
+        });
     }
 
     private Registry<Item> itemRegistry() {
@@ -145,6 +175,7 @@ final class WorldManager {
         ctx.player.setLookOptions(ctx.uiSettings.mouseSensitivity(), ctx.uiSettings.invertY());
         ctx.inventoryScreen = new InventoryScreen(ctx.player.inventory(), ctx.runtime.recipes(), items,
                 ctx.player.body(), ctx.runtime.registries());
+        initializeLocalCommands();
         ctx.chunks = new ChunkRenderer(ctx.device, ctx.runtime.world(), ctx.visuals,
                 ctx.uiSettings.renderDistance(), true);
         ctx.sceneRenderer = new dev.modvoxel.client.render.SceneRenderer(
@@ -258,7 +289,9 @@ final class WorldManager {
             try {
                 Files.createDirectories(savesDirectory());
                 next = GameRuntime.open(
-                        RuntimeOptions.of(ctx.options.modsDirectory(), seed), List.of(), null);
+                        RuntimeOptions.of(ctx.options.modsDirectory(), seed)
+                                .withDimension(ResourceLocation.parse("modvoxel.base:starter")),
+                        List.of(), null);
                 next.save(target);
                 replaceRuntime(next);
                 next = null;
@@ -285,8 +318,9 @@ final class WorldManager {
             }
             try {
                 GameRuntime next = GameRuntime.load(
-                        RuntimeOptions.of(ctx.options.modsDirectory(), ctx.runtime.world().seed()), file,
-                        List.of(), null);
+                        RuntimeOptions.of(ctx.options.modsDirectory(), ctx.runtime.world().seed())
+                                .withDimension(ctx.runtime.world().settings().dimensionId()),
+                        file, List.of(), null);
                 replaceRuntime(next);
                 worldName = save.name();
                 return Result.ok();

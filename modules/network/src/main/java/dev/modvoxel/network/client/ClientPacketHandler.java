@@ -1,5 +1,6 @@
 package dev.modvoxel.network.client;
 
+import dev.modvoxel.api.ResourceLocation;
 import dev.modvoxel.api.content.Block;
 import dev.modvoxel.api.content.BlockState;
 import dev.modvoxel.api.content.EquipmentSlot;
@@ -170,6 +171,123 @@ final class ClientPacketHandler {
             }
             return null;
         }
+        if (packet instanceof Packet.PlayerExperienceUpdate update) {
+            if (update.playerId() == store.playerId) {
+                synchronized (store.lock) {
+                    if (update.revision() < store.experienceRevision) {
+                        throw new ProtocolException("Stale experience revision " + update.revision()
+                                + " (current " + store.experienceRevision + ")");
+                    }
+                    store.experienceRevision = update.revision();
+                    store.experienceTotal = update.total();
+                    store.experienceLevel = update.level();
+                    store.experienceProgress = update.progress();
+                    store.experienceRequiredForNext = update.requiredForNext();
+                    store.lock.notifyAll();
+                }
+            }
+            deliver(() -> listener.onExperienceChanged(
+                    update.playerId(), update.total(), update.level(), update.progress(),
+                    update.requiredForNext()));
+            return null;
+        }
+        if (packet instanceof Packet.PlayerEffectsUpdate update) {
+            List<ClientState.EffectState> states = new ArrayList<>(update.effects().size());
+            for (Packet.PlayerEffectsUpdate.EffectEntry entry : update.effects()) {
+                states.add(new ClientState.EffectState(
+                        entry.effectId(), entry.durationTicks(), entry.amplifier(),
+                        entry.ambient(), entry.showParticles()));
+            }
+            List<ClientState.EffectState> immutable = List.copyOf(states);
+            if (update.playerId() == store.playerId) {
+                synchronized (store.lock) {
+                    if (update.revision() < store.effectsRevision) {
+                        throw new ProtocolException("Stale effects revision " + update.revision()
+                                + " (current " + store.effectsRevision + ")");
+                    }
+                    store.effectsRevision = update.revision();
+                    store.effects = immutable;
+                    store.lock.notifyAll();
+                }
+            }
+            deliver(() -> listener.onEffectsChanged(update.playerId(), immutable, update.revision()));
+            return null;
+        }
+        if (packet instanceof Packet.CommandCatalog catalog) {
+            synchronized (store.lock) {
+                store.commands = catalog.commands();
+                store.lock.notifyAll();
+            }
+            return null;
+        }
+        if (packet instanceof Packet.CommandFeedback feedback) {
+            ChatEntry entry = new ChatEntry("Command", feedback.message());
+            synchronized (store.lock) {
+                store.lastCommandFeedback = feedback.message();
+                store.lastCommandSuccess = feedback.success();
+                if (store.chat.size() >= ClientStateStore.MAX_RECENT_CHAT) {
+                    store.chat.removeFirst();
+                }
+                store.chat.addLast(entry);
+                store.lock.notifyAll();
+            }
+            deliver(() -> listener.onChatMessage(entry.sender(), entry.message()));
+            return null;
+        }
+        if (packet instanceof Packet.CommandSuggestResponse response) {
+            client.completeCommandSuggestion(response);
+            return null;
+        }
+        if (packet instanceof Packet.GameRuleUpdate update) {
+            synchronized (store.lock) {
+                if (update.revision() < store.gameRulesRevision) {
+                    throw new ProtocolException("Stale game rule revision " + update.revision());
+                }
+                store.gameRules = update.values();
+                store.gameRulesRevision = update.revision();
+                store.lock.notifyAll();
+            }
+            return null;
+        }
+        if (packet instanceof Packet.WorldTimeUpdate update) {
+            synchronized (store.lock) {
+                store.timeOfDay = update.timeOfDay();
+                store.weather = update.weather();
+                store.weatherTicksRemaining = update.weatherTicksRemaining();
+                store.lock.notifyAll();
+            }
+            return null;
+        }
+        if (packet instanceof Packet.AdvancementSnapshot snapshot) {
+            synchronized (store.lock) {
+                if (snapshot.revision() < store.advancementRevision) {
+                    throw new ProtocolException("Stale advancement revision " + snapshot.revision());
+                }
+                store.completedAdvancements = snapshot.completed();
+                store.advancementRevision = snapshot.revision();
+                store.lock.notifyAll();
+            }
+            return null;
+        }
+        if (packet instanceof Packet.AdvancementUpdate update) {
+            synchronized (store.lock) {
+                if (update.revision() < store.advancementRevision) {
+                    throw new ProtocolException("Stale advancement revision " + update.revision());
+                }
+                List<ResourceLocation> next = new ArrayList<>(store.completedAdvancements);
+                if (update.completed()) {
+                    if (!next.contains(update.advancementId())) {
+                        next.add(update.advancementId());
+                    }
+                } else {
+                    next.remove(update.advancementId());
+                }
+                store.completedAdvancements = List.copyOf(next);
+                store.advancementRevision = update.revision();
+                store.lock.notifyAll();
+            }
+            return null;
+        }
         if (packet instanceof Packet.ChatMessage message) {
             ChatEntry entry = new ChatEntry(message.sender(), message.message());
             synchronized (store.lock) {
@@ -328,7 +446,7 @@ final class ClientPacketHandler {
             ItemStack cursor = InventoryCodec.fromWire(registries, open.cursor());
             OpenContainer next = new OpenContainer(
                     open.containerId(), open.position(), open.blockEntityType(), open.revision(),
-                    slots, cursor);
+                    slots, cursor, List.of(), -1);
             boolean updated;
             synchronized (store.lock) {
                 updated = store.openContainer != null
@@ -368,7 +486,9 @@ final class ClientPacketHandler {
                     next = new OpenContainer(
                             store.openContainer.containerId(), store.openContainer.position(),
                             store.openContainer.blockEntityType(), update.revision(), slots,
-                            store.openContainer.cursor());
+                            store.openContainer.cursor(),
+                            store.openContainer.enchantOffers(),
+                            store.openContainer.selectedEnchantOffer());
                     store.openContainer = next;
                     store.lock.notifyAll();
                 }
@@ -388,7 +508,39 @@ final class ClientPacketHandler {
                     next = new OpenContainer(
                             store.openContainer.containerId(), store.openContainer.position(),
                             store.openContainer.blockEntityType(), store.openContainer.revision(),
-                            store.openContainer.slots(), cursor);
+                            store.openContainer.slots(), cursor,
+                            store.openContainer.enchantOffers(),
+                            store.openContainer.selectedEnchantOffer());
+                    store.openContainer = next;
+                    store.lock.notifyAll();
+                }
+            }
+            if (next != null) {
+                OpenContainer finalNext = next;
+                deliver(() -> listener.onContainerUpdated(finalNext));
+            }
+            return null;
+        }
+        if (packet instanceof Packet.ContainerEnchantOffers offers) {
+            List<OpenContainer.EnchantOffer> mapped = new ArrayList<>(offers.offers().size());
+            for (Packet.ContainerEnchantOffers.OfferEntry offer : offers.offers()) {
+                mapped.add(new OpenContainer.EnchantOffer(
+                        offer.enchantment(), offer.level(), offer.cost()));
+            }
+            OpenContainer next = null;
+            synchronized (store.lock) {
+                if (store.openContainer != null
+                        && store.openContainer.containerId() == offers.containerId()) {
+                    if (offers.revision() < store.openContainer.revision()) {
+                        throw new ProtocolException(
+                                "Stale container offers revision " + offers.revision()
+                                        + " (current " + store.openContainer.revision() + ")");
+                    }
+                    next = new OpenContainer(
+                            store.openContainer.containerId(), store.openContainer.position(),
+                            store.openContainer.blockEntityType(), offers.revision(),
+                            store.openContainer.slots(), store.openContainer.cursor(),
+                            List.copyOf(mapped), offers.selectedIndex());
                     store.openContainer = next;
                     store.lock.notifyAll();
                 }

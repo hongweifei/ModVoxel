@@ -19,7 +19,8 @@ public final class PacketCodec {
             WorldPayloadCodec.INSTANCE,
             PlayerPayloadCodec.INSTANCE,
             ContainerPayloadCodec.INSTANCE,
-            EntityPayloadCodec.INSTANCE);
+            EntityPayloadCodec.INSTANCE,
+            CommandPayloadCodec.INSTANCE);
 
     private PacketCodec() {
     }

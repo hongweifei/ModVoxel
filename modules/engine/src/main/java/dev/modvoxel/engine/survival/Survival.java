@@ -5,6 +5,8 @@ import dev.modvoxel.api.gameplay.DamageSource;
 import dev.modvoxel.api.math.BlockPos;
 import dev.modvoxel.api.math.Vec3;
 import dev.modvoxel.engine.combat.Combat;
+import dev.modvoxel.engine.effect.StatusEffects;
+import dev.modvoxel.engine.enchant.EnchantmentRuntime;
 import dev.modvoxel.engine.entity.Entity;
 import dev.modvoxel.engine.entity.EntityPhysics;
 import dev.modvoxel.engine.fluid.FluidContact;
@@ -71,7 +73,8 @@ public final class Survival {
         }
 
         if (currentTick > 0 && currentTick % REGEN_INTERVAL_TICKS == 0) {
-            if (entity.foodLevel() >= REGEN_FOOD_LEVEL && entity.health() < entity.maxHealth()) {
+            if (world.gameRules().getBoolean("naturalRegeneration")
+                    && entity.foodLevel() >= REGEN_FOOD_LEVEL && entity.health() < entity.maxHealth()) {
                 entity.setHealth(Math.min(entity.maxHealth(), entity.health() + 1.0));
                 entity.addExhaustion(REGEN_EXHAUSTION);
             } else if (entity.foodLevel() == 0) {
@@ -86,11 +89,28 @@ public final class Survival {
             }
         }
 
+        if (entity.getBoolean("aquatic", false)) {
+            if (entity.airSupply() < Entity.MAX_AIR_SUPPLY) {
+                entity.setAirSupply(Entity.MAX_AIR_SUPPLY);
+            }
+            return;
+        }
+        if (StatusEffects.waterBreathing(world, entity)) {
+            entity.setAirSupply(Entity.MAX_AIR_SUPPLY);
+            return;
+        }
         if (isHeadSubmerged(fluidContact)) {
+            int respiration = EnchantmentRuntime.levelOnEquipment(world, entity, "respiration");
             int drain = fluidContact.fluid().map(state -> state.settings().airDrainPerTick()).orElse(1);
-            if (entity.airSupply() > 0) {
+            if (respiration > 0 && Math.floorMod(currentTick + entity.id(), respiration + 1) == 0) {
+                drain = 0;
+            }
+            if (drain <= 0) {
+                // 水下呼吸附魔在此刻免除空气消耗。
+            } else if (entity.airSupply() > 0) {
                 entity.setAirSupply(Math.max(0, entity.airSupply() - drain));
-            } else if (currentTick > 0 && currentTick % DROWN_INTERVAL_TICKS == 0) {
+            } else if (currentTick > 0 && currentTick % DROWN_INTERVAL_TICKS == 0
+                    && world.gameRules().getBoolean("drowningDamage")) {
                 Combat.damage(
                         world,
                         entity,

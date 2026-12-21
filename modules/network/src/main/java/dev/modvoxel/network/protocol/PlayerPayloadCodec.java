@@ -34,7 +34,9 @@ final class PlayerPayloadCodec implements PayloadCodec {
                     PacketIds.USE_ITEM_RESULT,
                     PacketIds.USE_BLOCK_REQUEST,
                     PacketIds.USE_BLOCK_RESULT,
-                    PacketIds.RESPAWN_POINT_UPDATE -> true;
+                    PacketIds.RESPAWN_POINT_UPDATE,
+                    PacketIds.PLAYER_EXPERIENCE_UPDATE,
+                    PacketIds.PLAYER_EFFECTS_UPDATE -> true;
             default -> false;
         };
     }
@@ -101,6 +103,26 @@ final class PlayerPayloadCodec implements PayloadCodec {
                     writer.writeFiniteDouble(update.x(), "x");
                     writer.writeFiniteDouble(update.y(), "y");
                     writer.writeFiniteDouble(update.z(), "z");
+                }
+            }
+            case Packet.PlayerExperienceUpdate experience -> {
+                writer.writeLong(experience.playerId());
+                writer.writeLong(experience.revision());
+                writer.writeLong(experience.total());
+                writer.writeVarInt(experience.level());
+                writer.writeVarInt(experience.progress());
+                writer.writeVarInt(experience.requiredForNext());
+            }
+            case Packet.PlayerEffectsUpdate effects -> {
+                writer.writeLong(effects.playerId());
+                writer.writeLong(effects.revision());
+                writer.writeVarInt(effects.effects().size());
+                for (Packet.PlayerEffectsUpdate.EffectEntry entry : effects.effects()) {
+                    writer.writeResourceLocation(entry.effectId());
+                    writer.writeVarInt(entry.durationTicks());
+                    writer.writeVarInt(entry.amplifier());
+                    writer.writeBoolean(entry.ambient());
+                    writer.writeBoolean(entry.showParticles());
                 }
             }
             case Packet.InventorySnapshot snapshot -> {
@@ -213,6 +235,14 @@ final class PlayerPayloadCodec implements PayloadCodec {
                     reader.readBoolean(),
                     reader.readString(Protocol.MAX_EDIT_REASON_LENGTH));
             case PacketIds.RESPAWN_POINT_UPDATE -> readRespawnPointUpdate(reader);
+            case PacketIds.PLAYER_EXPERIENCE_UPDATE -> new Packet.PlayerExperienceUpdate(
+                    PayloadValidation.readNonNegativeLong(reader, "playerId"),
+                    PayloadValidation.readRevision(reader),
+                    PayloadValidation.readNonNegativeLong(reader, "experience total"),
+                    PayloadValidation.readNonNegativeVarInt(reader, "experience level"),
+                    PayloadValidation.readNonNegativeVarInt(reader, "experience progress"),
+                    PayloadValidation.readNonNegativeVarInt(reader, "experience requiredForNext"));
+            case PacketIds.PLAYER_EFFECTS_UPDATE -> readPlayerEffectsUpdate(reader);
             default -> throw new ProtocolException(
                     "Codec mismatch for player packet id 0x" + Integer.toHexString(id));
         };
@@ -246,6 +276,34 @@ final class PlayerPayloadCodec implements PayloadCodec {
         String reason = reader.readString(Protocol.MAX_EDIT_REASON_LENGTH);
         return new Packet.UseItemResult(
                 playerId, sequenceId, hotbarSlot, status, ticksUsed, requiredTicks, reason);
+    }
+
+    private static Packet.PlayerEffectsUpdate readPlayerEffectsUpdate(PacketReader reader)
+            throws ProtocolException {
+        long playerId = PayloadValidation.readNonNegativeLong(reader, "playerId");
+        long revision = PayloadValidation.readRevision(reader);
+        int count = reader.readVarInt();
+        if (count < 0 || count > Protocol.MAX_PLAYER_EFFECTS) {
+            throw new ProtocolException(
+                    "player effects count " + count + " outside [0, " + Protocol.MAX_PLAYER_EFFECTS + "]");
+        }
+        List<Packet.PlayerEffectsUpdate.EffectEntry> entries = new ArrayList<>(count);
+        for (int index = 0; index < count; index++) {
+            ResourceLocation effectId = reader.readResourceLocation();
+            int duration = PayloadValidation.readNonNegativeVarInt(reader, "effect duration");
+            int amplifier = PayloadValidation.readNonNegativeVarInt(reader, "effect amplifier");
+            if (duration < 1 || duration > Protocol.MAX_EFFECT_DURATION_TICKS) {
+                throw new ProtocolException("effect duration out of range: " + duration);
+            }
+            if (amplifier > Protocol.MAX_EFFECT_AMPLIFIER) {
+                throw new ProtocolException("effect amplifier out of range: " + amplifier);
+            }
+            boolean ambient = reader.readBoolean();
+            boolean showParticles = reader.readBoolean();
+            entries.add(new Packet.PlayerEffectsUpdate.EffectEntry(
+                    effectId, duration, amplifier, ambient, showParticles));
+        }
+        return new Packet.PlayerEffectsUpdate(playerId, revision, entries);
     }
 
     private static Packet.RespawnPointUpdate readRespawnPointUpdate(PacketReader reader)

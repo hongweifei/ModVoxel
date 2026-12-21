@@ -12,6 +12,7 @@ import dev.modvoxel.android.log.AndroidModLogFactory;
 import dev.modvoxel.android.mods.AndroidMods;
 import dev.modvoxel.android.render.AndroidGlesBackend;
 import dev.modvoxel.android.text.AndroidGlyphSource;
+import dev.modvoxel.api.ResourceLocation;
 import dev.modvoxel.api.content.Block;
 import dev.modvoxel.api.content.Fluid;
 import dev.modvoxel.api.content.Item;
@@ -21,7 +22,9 @@ import dev.modvoxel.api.registry.Registries;
 import dev.modvoxel.api.registry.Registry;
 import dev.modvoxel.app.GameRuntime;
 import dev.modvoxel.app.RuntimeOptions;
+import dev.modvoxel.client.command.LocalCommandService;
 import dev.modvoxel.client.scene.SceneCamera;
+import dev.modvoxel.client.ui.ChatModel;
 import dev.modvoxel.client.text.FontCatalog;
 import dev.modvoxel.client.ui.InventoryScreen;
 import dev.modvoxel.client.ui.TextRenderer;
@@ -52,6 +55,8 @@ final class ClientSession {
     DayNightClock environmentClock;
     TextRenderer textRenderer;
     InventoryScreen inventoryScreen;
+    LocalCommandService localCommands;
+    ChatModel commandChat = new ChatModel();
     AndroidDemoShowcase.DemoLayout demoLayout;
     long sessionStartNanos;
 
@@ -100,7 +105,8 @@ final class ClientSession {
         bench.runtimeInitStartedNanos = System.nanoTime();
         RuntimeOptions options = RuntimeOptions.of(
                 renderer.modsDirectory.resolveSibling(".file-mod-scan-disabled"),
-                GameRenderer.DEFAULT_TICK_SEED);
+                GameRenderer.DEFAULT_TICK_SEED)
+                .withDimension(ResourceLocation.parse("modvoxel.base:starter"));
         List<ModSource> sources = AndroidMods.sources(
                 renderer.appContext, GameRenderer.class.getClassLoader());
         ModLogFactory logFactory = new AndroidModLogFactory();
@@ -159,6 +165,16 @@ final class ClientSession {
         bench.playerCtorEndNanos = System.nanoTime();
         inventoryScreen = new InventoryScreen(
                 player.inventory(), runtime.recipes(), items, player.body(), runtime.registries());
+        localCommands = new LocalCommandService(
+                runtime.world(), player.inventory(), player.body(),
+                runtime.advancements(), runtime.localProgress(), null, null, null);
+        localCommands.attach(commandChat);
+        runtime.setAdvancementListener(advancement -> {
+            Log.i(GameRenderer.TAG, "Advancement unlocked: " + advancement.title());
+            for (var reward : runtime.advancements().rewardStacks(advancement, runtime.registries())) {
+                player.inventory().insert(reward);
+            }
+        });
         bench.playerInitEndNanos = System.nanoTime();
         if (textRenderer == null) {
             textRenderer = new TextRenderer(FontCatalog.of(new AndroidGlyphSource()));

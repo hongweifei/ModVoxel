@@ -17,6 +17,9 @@ public final class Protocol {
     /** 一个帧正文的硬最大大小（以字节为单位）（2 MiB）。 */
     public static final int MAX_FRAME_SIZE = 2 * 1024 * 1024;
 
+    /** 单个物品堆栈组件负载的最大字节数（256 KiB）。 */
+    public static final int MAX_SLOT_COMPONENT_BYTES = 256 * 1024;
+
     /** 充气后一个压缩区块节有效负载的硬最大尺寸（4MiB）。 */
     public static final int MAX_CHUNK_UNCOMPRESSED = 4 * 1024 * 1024;
 
@@ -72,11 +75,21 @@ public final class Protocol {
     /** 设备数量槽位（{@code EquipmentSlot.values().length}）。 */
     public static final int EQUIPMENT_SLOT_COUNT = 6;
 
+    /** 命令目录、建议和规则同步的最大条目数。 */
+    public static final int MAX_COMMAND_ENTRIES = 512;
+    public static final int MAX_COMMAND_SUGGESTIONS = 64;
+    public static final int MAX_COMMAND_TEXT_LENGTH = 256;
+    public static final int MAX_GAME_RULES = 256;
+    public static final int MAX_ADVANCEMENT_ENTRIES = 4096;
+
     /** 线上可接受的最大容器库存槽位。 */
     public static final int MAX_CONTAINER_SLOTS = 128;
 
     /** 点击请求中接受的最大原始槽位索引（语义范围由服务端检查）。 */
     public static final int MAX_CONTAINER_CLICK_SLOT_WIRE = 4096;
+
+    /** 拖拽手势一次请求中允许的最大目标槽位数量。 */
+    public static final int MAX_CONTAINER_DRAG_SLOTS = 64;
 
     /** 客户端上最大缓存远程实体。 */
     public static final int MAX_CLIENT_ENTITIES = 4096;
@@ -86,6 +99,18 @@ public final class Protocol {
 
     /** 实体更新中携带的最大物品计数。 */
     public static final int MAX_ENTITY_ITEM_COUNT = 1024;
+
+    /** 同步到客户端的最大活动状态效果数量。 */
+    public static final int MAX_PLAYER_EFFECTS = 64;
+
+    /** 单个状态效果的最大持续刻数。 */
+    public static final int MAX_EFFECT_DURATION_TICKS = 1_000_000;
+
+    /** 状态效果最大放大器。 */
+    public static final int MAX_EFFECT_AMPLIFIER = 255;
+
+    /** 附魔台一次展示的候选附魔数量。 */
+    public static final int MAX_ENCHANT_OFFERS = 3;
 
     private Protocol() {
     }

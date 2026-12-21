@@ -82,6 +82,18 @@ final class EngineMobEffectContext implements MobEffectContext {
     }
 
     @Override
+    public double health() {
+        return entity.health();
+    }
+
+    @Override
+    public void heal(double amount) {
+        if (Double.isFinite(amount) && amount > 0.0 && entity.isAlive()) {
+            entity.setHealth(Math.min(entity.maxHealth(), entity.health() + amount));
+        }
+    }
+
+    @Override
     public void damage(double amount, DamageSource source) {
         Combat.damage(world, entity, source, amount);
     }

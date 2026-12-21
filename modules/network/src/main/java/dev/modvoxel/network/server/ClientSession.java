@@ -3,7 +3,9 @@ package dev.modvoxel.network.server;
 import dev.modvoxel.api.ResourceLocation;
 import dev.modvoxel.api.content.EquipmentSlot;
 import dev.modvoxel.api.content.ItemStack;
+import dev.modvoxel.engine.advancement.PlayerProgress;
 import dev.modvoxel.engine.inventory.Inventory;
+import dev.modvoxel.engine.menu.MenuSession;
 import dev.modvoxel.engine.survival.FallDamage;
 import dev.modvoxel.engine.world.ChunkPos;
 import dev.modvoxel.network.protocol.Packet;
@@ -93,6 +95,15 @@ final class ClientSession {
     PlayerSurvival lastBroadcastSurvival;
     final EnumMap<EquipmentSlot, ItemStack> equipment = new EnumMap<>(EquipmentSlot.class);
     long equipmentRevision;
+    final PlayerProgress advancements = new PlayerProgress();
+    record SessionEffect(int amplifier, int remainingTicks) {
+    }
+    final Map<ResourceLocation, SessionEffect> effects = new java.util.LinkedHashMap<>();
+    long advancementRevision;
+    boolean advancementInventoryGuard;
+    long experience;
+    long experienceRevision;
+    long effectsRevision;
     final FallDamage.Tracker fallTracker = new FallDamage.Tracker();
     SurvivalService.ActiveItemUse activeItemUse;
     boolean hasRespawnPoint;
@@ -104,7 +115,7 @@ final class ClientSession {
 
     // 刻-仅限线程容器状态。
     ContainerHandle openContainer;
-    ItemStack containerCursor = ItemStack.EMPTY;
+    MenuSession menuSession;
 
     // 刻-仅限线程实体可见性状态。
     final Map<Integer, SentEntity> visibleEntities = new HashMap<>();

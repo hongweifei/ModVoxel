@@ -45,6 +45,14 @@ final class PayloadValidation {
         return value;
     }
 
+    static long readNonNegativeVarLong(PacketReader reader, String name) throws ProtocolException {
+        long value = reader.readVarLong();
+        if (value < 0) {
+            throw new ProtocolException(name + " must not be negative: " + value);
+        }
+        return value;
+    }
+
     static long readContainerId(PacketReader reader) throws ProtocolException {
         long containerId = reader.readLong();
         if (containerId <= 0) {

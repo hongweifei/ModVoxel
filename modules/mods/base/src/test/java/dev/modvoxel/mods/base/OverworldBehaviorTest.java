@@ -171,6 +171,7 @@ class OverworldBehaviorTest {
     private void eligibleSectionDispatchesOneFilteredRandomTickPerWorldTick() {
         BaseTestHarness harness = BaseTestHarness.boot();
         World world = harness.newWorld(4242L);
+        world.gameRules().setInt("randomTickSpeed", 1);
         var chunk = world.getOrCreateChunk(0, 0);
         int sectionIndex = chunk.sectionCount() - 2;
         BlockState matureWheat = harness.block("wheat").stateWith(Map.of("age", 7));

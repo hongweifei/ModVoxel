@@ -298,7 +298,7 @@ class BlockHooksTest {
             randomEventInstances.add(event);
         });
         world.tick(3);
-        assertEquals(world.sectionCount(), randomPositions.size());
+        assertEquals(world.sectionCount() * 3, randomPositions.size());
         assertTrue(randomTicks.stream().allMatch(tick -> tick == 3L));
         assertEquals(1, randomEventInstances.size(), "world reuses one random tick event per tick");
         for (int sectionIndex = 0; sectionIndex < world.sectionCount(); sectionIndex++) {
@@ -348,6 +348,19 @@ class BlockHooksTest {
                 output.writeInt(BinaryWorldStorage.FORMAT_VERSION);
                 output.writeUTF(fixture.dimensionId.toString());
                 output.writeLong(31L);
+                output.writeLong(0L);
+                output.writeByte(0);
+                output.writeInt(0);
+                java.util.Map<String, String> defaults = new java.util.TreeMap<>();
+                for (dev.modvoxel.engine.world.GameRules.Definition definition
+                        : dev.modvoxel.engine.world.GameRules.definitions()) {
+                    defaults.put(definition.name(), definition.defaultValue());
+                }
+                output.writeInt(defaults.size());
+                for (java.util.Map.Entry<String, String> entry : defaults.entrySet()) {
+                    output.writeUTF(entry.getKey());
+                    output.writeUTF(entry.getValue());
+                }
                 output.writeInt(1);
                 output.writeInt(0);
                 output.writeInt(0);
@@ -380,6 +393,7 @@ class BlockHooksTest {
                 output.writeInt(BinaryWorldStorage.FORMAT_VERSION);
                 output.writeUTF(fixture.dimensionId.toString());
                 output.writeLong(5L);
+                writeDefaultWorldState(output);
                 output.writeInt(0);
                 output.writeInt(0);
                 output.writeInt(0);
@@ -398,6 +412,7 @@ class BlockHooksTest {
                 output.writeInt(BinaryWorldStorage.FORMAT_VERSION);
                 output.writeUTF(fixture.dimensionId.toString());
                 output.writeLong(5L);
+                writeDefaultWorldState(output);
                 output.writeInt(0);
                 output.writeInt(1);
                 output.writeInt(1);
@@ -434,6 +449,7 @@ class BlockHooksTest {
                 output.writeInt(BinaryWorldStorage.FORMAT_VERSION);
                 output.writeUTF(fixture.dimensionId.toString());
                 output.writeLong(5L);
+                writeDefaultWorldState(output);
                 output.writeInt(0);
                 output.writeInt(2);
                 for (int repeat = 0; repeat < 2; repeat++) {
@@ -457,6 +473,8 @@ class BlockHooksTest {
                     output.writeFloat(0.0f);
                     output.writeInt(300);
                     output.writeInt(0);
+                    output.writeInt(-1);
+                    output.writeInt(0);
                 }
                 output.writeInt(0);
             }
@@ -474,6 +492,7 @@ class BlockHooksTest {
                 output.writeInt(BinaryWorldStorage.FORMAT_VERSION);
                 output.writeUTF(fixture.dimensionId.toString());
                 output.writeLong(5L);
+                writeDefaultWorldState(output);
                 output.writeInt(0);
                 output.writeInt(0);
                 output.writeInt(1);
@@ -489,6 +508,22 @@ class BlockHooksTest {
             WorldStorageException orphanFailure = assertThrows(WorldStorageException.class,
                     () -> storage.load(orphanBlockEntity, fixture.registries, fixture.events, fixture.newPipeline()));
             assertTrue(orphanFailure.getMessage().contains("Chunk is not loaded"));
+        }
+    }
+
+    private static void writeDefaultWorldState(DataOutputStream output) throws IOException {
+        output.writeLong(0L);
+        output.writeByte(0);
+        output.writeInt(0);
+        java.util.Map<String, String> defaults = new java.util.TreeMap<>();
+        for (dev.modvoxel.engine.world.GameRules.Definition definition
+                : dev.modvoxel.engine.world.GameRules.definitions()) {
+            defaults.put(definition.name(), definition.defaultValue());
+        }
+        output.writeInt(defaults.size());
+        for (java.util.Map.Entry<String, String> entry : defaults.entrySet()) {
+            output.writeUTF(entry.getKey());
+            output.writeUTF(entry.getValue());
         }
     }
 }

@@ -7,6 +7,7 @@ import dev.modvoxel.api.math.BlockPos;
 import dev.modvoxel.api.registry.RegistryAccess;
 import dev.modvoxel.api.version.RuntimeVersion;
 import dev.modvoxel.app.GameRuntime;
+import dev.modvoxel.engine.advancement.AdvancementManager;
 import dev.modvoxel.engine.world.World;
 import dev.modvoxel.network.protocol.InventoryCodec;
 import dev.modvoxel.network.protocol.Packet;
@@ -53,6 +54,10 @@ public final class DedicatedServer implements AutoCloseable {
     final AtomicInteger loggedInCount = new AtomicInteger();
 
     final PlayerPersistence persistence;
+    final AccessLists accessLists = new AccessLists();
+    final CommandService commandService;
+    final ExperienceService experience;
+    final PotionService potions;
     final PlayerService playerService;
     final SurvivalService survival;
     final ContainerService containers;
@@ -64,6 +69,9 @@ public final class DedicatedServer implements AutoCloseable {
 
     volatile boolean running;
     volatile GameRuntime runtime;
+    volatile AdvancementManager advancements;
+    volatile long gameRuleRevision;
+    volatile long commandCatalogRevision = 1L;
     volatile ServerSocket serverSocket;
     volatile Thread tickThread;
     volatile Thread acceptThread;
@@ -80,6 +88,9 @@ public final class DedicatedServer implements AutoCloseable {
     public DedicatedServer(ServerConfig config, Consumer<String> logger) {
         this.config = Objects.requireNonNull(config, "config");
         this.logger = Objects.requireNonNull(logger, "logger");
+        this.commandService = new CommandService(this);
+        this.experience = new ExperienceService(this);
+        this.potions = new PotionService(this);
         this.playerService = new PlayerService(this);
         this.survival = new SurvivalService(this);
         this.containers = new ContainerService(this);
@@ -144,6 +155,7 @@ public final class DedicatedServer implements AutoCloseable {
             session.inventory.setStack(slot, stack);
             session.inventoryRevision++;
             session.sendPacket(new Packet.InventoryUpdate(session.inventoryRevision, slot, wire));
+            playerService.triggerInventoryAdvancements(session);
             return null;
         });
     }
@@ -162,6 +174,92 @@ public final class DedicatedServer implements AutoCloseable {
     /** 设置死亡时是否保留库存与装备；默认 {@code false} 时按规则生成掉落物并清空槽位。 */
     public void setKeepInventory(boolean keepInventory) {
         this.keepInventory = keepInventory;
+    }
+
+    /** 持久化并授予/撤销操作员权限（等级 4）。 */
+    public void setOperator(String username, boolean operator) {
+        accessLists.setOperator(requireValidPlayerName(username), operator);
+        persistAccessLists();
+    }
+
+    public boolean isOperator(String username) {
+        return accessLists.isOperator(username);
+    }
+
+    public Set<String> operators() {
+        return accessLists.operators();
+    }
+
+    public boolean isBanned(String username) {
+        return accessLists.isBanned(username);
+    }
+
+    public void setBanned(String username, boolean banned) {
+        accessLists.setBanned(requireValidPlayerName(username), banned);
+        persistAccessLists();
+    }
+
+    public Set<String> bannedPlayers() {
+        return accessLists.banned();
+    }
+
+    public boolean isWhitelisted(String username) {
+        return accessLists.isWhitelisted(username);
+    }
+
+    public void setWhitelisted(String username, boolean whitelisted) {
+        accessLists.setWhitelisted(requireValidPlayerName(username), whitelisted);
+        persistAccessLists();
+    }
+
+    public Set<String> whitelist() {
+        return accessLists.whitelist();
+    }
+
+    public boolean whitelistEnabled() {
+        return accessLists.whitelistEnabled();
+    }
+
+    public void setWhitelistEnabled(boolean enabled) {
+        accessLists.setWhitelistEnabled(enabled);
+        persistAccessLists();
+    }
+
+    private static String requireValidPlayerName(String username) {
+        Objects.requireNonNull(username, "username");
+        if (!PlayerNames.isValid(username)) {
+            throw new IllegalArgumentException("Invalid player name '" + username + "'");
+        }
+        return PlayerNames.normalize(username);
+    }
+
+    private void persistAccessLists() {
+        try {
+            accessLists.save();
+        } catch (IOException failure) {
+            throw new IllegalStateException("Failed to persist access lists: " + failure.getMessage(), failure);
+        }
+    }
+
+    /** 在当前刻线程重新加载资源（仅支持刷新进度定义；世界/方块内容保持不可变）。 */
+    public void reloadResources() {
+        if (!running || runtime == null) {
+            throw new IllegalStateException("Server is not running");
+        }
+        runtime.reloadAdvancements();
+    }
+
+    /** 刻线程上保存世界与玩家数据。 */
+    public void saveWorld() {
+        if (!running || runtime == null) {
+            throw new IllegalStateException("Server is not running");
+        }
+        runtime.save(config.saveFile());
+        try {
+            persistence.save(runtime.registries());
+        } catch (IOException failure) {
+            throw new IllegalStateException("Failed to save player data: " + failure.getMessage(), failure);
+        }
     }
 
     public boolean keepInventory() {

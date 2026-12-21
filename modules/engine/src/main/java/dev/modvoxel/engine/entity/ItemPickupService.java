@@ -58,12 +58,14 @@ final class ItemPickupService {
             if (moved <= 0) {
                 continue;
             }
-            picked.add(before.withCount(moved));
+            ItemStack movedStack = before.withCount(moved);
+            picked.add(movedStack);
             if (remainder.isEmpty()) {
                 world.removeEntity(itemEntity.id());
             } else {
                 itemEntity.setStack(remainder);
             }
+            world.events().post(new ItemPickedUpEvent(world, picker, movedStack));
         }
         return List.copyOf(picked);
     }

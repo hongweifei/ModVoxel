@@ -26,7 +26,8 @@ final class ParityEffects {
             if (effects.contains(location)) {
                 continue;
             }
-            context.registries().register(Registries.MOB_EFFECT, location, new MobEffect(row.settings()));
+            context.registries().register(Registries.MOB_EFFECT, location,
+                    new MobEffect(row.settings(), BaseEffectBehaviors.forPath(row.path())));
         }
     }
 

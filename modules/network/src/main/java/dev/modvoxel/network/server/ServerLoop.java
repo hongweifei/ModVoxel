@@ -24,9 +24,15 @@ import static dev.modvoxel.network.server.ServerCommands.CallCommand;
 import static dev.modvoxel.network.server.ServerCommands.ChatCommand;
 import static dev.modvoxel.network.server.ServerCommands.ChunkRequestCommand;
 import static dev.modvoxel.network.server.ServerCommands.ClientCommand;
+import static dev.modvoxel.network.server.ServerCommands.CommandSuggestCommand;
 import static dev.modvoxel.network.server.ServerCommands.ContainerClickCommand;
 import static dev.modvoxel.network.server.ServerCommands.ContainerCloseCommand;
+import static dev.modvoxel.network.server.ServerCommands.ContainerDragCommand;
+import static dev.modvoxel.network.server.ServerCommands.ContainerDropCommand;
+import static dev.modvoxel.network.server.ServerCommands.ContainerEnchantCommand;
 import static dev.modvoxel.network.server.ServerCommands.ContainerOpenCommand;
+import static dev.modvoxel.network.server.ServerCommands.ContainerSelectCommand;
+import static dev.modvoxel.network.server.ServerCommands.ContainerSwapHotbarCommand;
 import static dev.modvoxel.network.server.ServerCommands.EquipCommand;
 import static dev.modvoxel.network.server.ServerCommands.HeldSlotCommand;
 import static dev.modvoxel.network.server.ServerCommands.HelloCommand;
@@ -118,6 +124,8 @@ final class ServerLoop {
             case Packet.ChunkRequest request ->
                     submitClientCommand(session, new ChunkRequestCommand(session, request));
             case Packet.ChatSend chat -> submitClientCommand(session, new ChatCommand(session, chat));
+            case Packet.CommandSuggestRequest request ->
+                    submitClientCommand(session, new CommandSuggestCommand(session, request));
             case Packet.KeepaliveResponse response ->
                     submitClientCommand(session, new KeepaliveResponseCommand(session, response));
             case Packet.HeldSlot held -> submitClientCommand(session, new HeldSlotCommand(session, held));
@@ -132,6 +140,16 @@ final class ServerLoop {
                     submitClientCommand(session, new ContainerClickCommand(session, click));
             case Packet.ContainerClose close ->
                     submitClientCommand(session, new ContainerCloseCommand(session, close));
+            case Packet.ContainerDrag drag ->
+                    submitClientCommand(session, new ContainerDragCommand(session, drag));
+            case Packet.ContainerDrop drop ->
+                    submitClientCommand(session, new ContainerDropCommand(session, drop));
+            case Packet.ContainerSelect select ->
+                    submitClientCommand(session, new ContainerSelectCommand(session, select));
+            case Packet.ContainerSwapHotbar swap ->
+                    submitClientCommand(session, new ContainerSwapHotbarCommand(session, swap));
+            case Packet.ContainerEnchant enchant ->
+                    submitClientCommand(session, new ContainerEnchantCommand(session, enchant));
             case Packet.UseItemRequest request ->
                     submitClientCommand(session, new UseItemCommand(session, request));
             case Packet.UseBlockRequest request ->
@@ -235,11 +253,16 @@ final class ServerLoop {
             server.playerService.updateKeepalives();
             World world = current.world();
             server.survival.tickPlayersSurvival(world, current.currentTick());
+            server.experience.tick(world);
+            server.potions.tick(world);
             server.containers.maintainOpen(world);
             for (ClientSession session : new ArrayList<>(server.players.values())) {
                 server.chunks.drainPending(session, ServerConstants.CHUNKS_PER_TICK);
             }
             server.entities.syncAllVisibleEntities(world);
+            if (server.serverTickCount() % 20L == 0L) {
+                server.playerService.broadcastWorldTime();
+            }
         } catch (Throwable failure) {
             server.log("Server maintenance failed: " + failure);
         }
@@ -312,10 +335,21 @@ final class ServerLoop {
             case ContainerClickCommand click -> server.containers.handleClick(click.session(), click.click());
             case ContainerCloseCommand close ->
                     server.containers.handleCloseRequest(close.session(), close.close());
+            case ContainerDragCommand drag -> server.containers.handleDrag(drag.session(), drag.drag());
+            case ContainerDropCommand drop -> server.containers.handleDrop(drop.session(), drop.drop());
+            case ContainerSelectCommand select ->
+                    server.containers.handleSelect(select.session(), select.select());
+            case ContainerSwapHotbarCommand swap ->
+                    server.containers.handleSwapHotbar(swap.session(), swap.swap());
+            case ContainerEnchantCommand enchant ->
+                    server.containers.handleEnchant(enchant.session(), enchant.enchant());
             case UseItemCommand useItem ->
                     server.survival.handleUseItemRequest(useItem.session(), useItem.request());
             case UseBlockCommand useBlock ->
                     server.survival.handleUseBlockRequest(useBlock.session(), useBlock.request());
+            case CommandSuggestCommand suggest ->
+                    suggest.session().sendPacket(
+                            server.commandService.suggest(suggest.session(), suggest.request()));
         }
     }
 

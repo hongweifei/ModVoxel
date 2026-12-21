@@ -22,7 +22,15 @@ public final class ChatModel {
 
     private static final int MAX_MESSAGES = 200;
 
+    /** 平台聊天命令桥：执行斜杠命令并提供参数建议。 */
+    public interface CommandBridge {
+        void execute(String line, UiStrings strings, java.util.function.Consumer<Message> sink);
+
+        List<String> suggestions(String input);
+    }
+
     private final List<Message> messages = new ArrayList<>();
+    private CommandBridge commandBridge;
     private final List<String> commands = new ArrayList<>();
     private final java.util.Map<String, String> descriptions = new java.util.LinkedHashMap<>();
     private final List<String> sentHistory = new ArrayList<>();
@@ -81,6 +89,14 @@ public final class ChatModel {
         descriptions.clear();
     }
 
+    public void setCommandBridge(CommandBridge bridge) {
+        this.commandBridge = bridge;
+    }
+
+    public void clearCommandBridge() {
+        this.commandBridge = null;
+    }
+
     /** 先前提交的非空行，最旧的在前（在聊天输入中可使用 Ctrl/滚轮导航）。 */
     public List<String> sentHistory() {
         return Collections.unmodifiableList(sentHistory);
@@ -125,11 +141,21 @@ public final class ChatModel {
         if (text.isEmpty()) {
             return List.of();
         }
-        recordHistory(text);
         if (!text.startsWith("/")) {
+            recordHistory(text);
             addPlayer(playerName, text);
             return List.of();
         }
+        if (commandBridge != null) {
+            recordHistory(text);
+            List<String> lines = new ArrayList<>();
+            commandBridge.execute(text, strings, message -> {
+                add(message);
+                lines.add(message.text());
+            });
+            return lines;
+        }
+        recordHistory(text);
         String body = text.substring(1).trim();
         String command = body;
         int space = body.indexOf(' ');
@@ -179,6 +205,12 @@ public final class ChatModel {
         String trimmed = input.trim();
         if (!trimmed.startsWith("/")) {
             return List.of();
+        }
+        if (commandBridge != null) {
+            List<String> bridged = commandBridge.suggestions(trimmed);
+            if (!bridged.isEmpty()) {
+                return bridged;
+            }
         }
         String prefix = trimmed.substring(1).toLowerCase(Locale.ROOT);
         if (prefix.contains(" ")) {

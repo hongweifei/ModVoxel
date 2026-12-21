@@ -25,7 +25,9 @@ import dev.modvoxel.client.world.ProceduralAtlas;
 import dev.modvoxel.engine.action.BlockActions;
 import dev.modvoxel.engine.action.BreakResult;
 import dev.modvoxel.engine.block.SignBlockEntity;
+import dev.modvoxel.engine.experience.Experience;
 import dev.modvoxel.engine.inventory.Inventory;
+import dev.modvoxel.engine.menu.WorkstationMenu;
 import dev.modvoxel.engine.survival.RespawnPoints;
 import dev.modvoxel.engine.world.World;
 import dev.modvoxel.render.texture.AtlasSprite;
@@ -82,12 +84,15 @@ public final class AndroidPlayer {
     private float cachedAir = Float.NaN;
     private float cachedFood = Float.NaN;
     private float cachedArmor = Float.NaN;
+    private long experienceTotal;
+    private long cachedExperience = -1L;
     private boolean hudCacheValid;
     private int lastRespawnCount;
     private PlayerBody.MoveInput cachedMoveInput;
     private int breakCount;
     private int placeCount;
     private BlockPos signOpenRequest;
+    private BlockPos workstationOpenRequest;
     private float fovDegrees = SceneCamera.DEFAULT_FOV_DEGREES;
     private float lookSensitivity = 1.0f;
     private boolean invertY;
@@ -176,6 +181,9 @@ public final class AndroidPlayer {
                 acted = true;
             } else if (hit != null && RespawnPoints.isBed(world, hit.block())) {
                 RespawnPoints.bedRespawnPoint(world, hit.block()).ifPresent(body::setRespawnPoint);
+                acted = true;
+            } else if (hit != null && WorkstationMenu.isWorkstationBlock(world, hit.block())) {
+                workstationOpenRequest = hit.block();
                 acted = true;
             } else if (!held.isEmpty() && held.item().settings().isConsumable()
                     && body.startUsingItem(inventory, selectedSlot)) {
@@ -337,12 +345,20 @@ public final class AndroidPlayer {
         targetDirty = true;
         lastTargetTick = Long.MIN_VALUE;
         signOpenRequest = null;
+        workstationOpenRequest = null;
     }
 
     /** 返回并清除目标标志方块或 null 的标志打开请求。 */
     public BlockPos pollSignOpenRequest() {
         BlockPos requested = signOpenRequest;
         signOpenRequest = null;
+        return requested;
+    }
+
+    /** 返回并清除待打开工作站菜单的位置或 null。 */
+    public BlockPos pollWorkstationOpenRequest() {
+        BlockPos requested = workstationOpenRequest;
+        workstationOpenRequest = null;
         return requested;
     }
 
@@ -430,7 +446,8 @@ public final class AndroidPlayer {
                 || Float.compare(cachedHealth, health) != 0
                 || Float.compare(cachedAir, air) != 0
                 || Float.compare(cachedFood, food) != 0
-                || Float.compare(cachedArmor, armor) != 0;
+                || Float.compare(cachedArmor, armor) != 0
+                || cachedExperience != experienceTotal;
         if (!changed) {
             for (int index = 0; index < displayedSlots; index++) {
                 if (inventory.getStack(index) != cachedHudStacks[index]) {
@@ -462,7 +479,8 @@ public final class AndroidPlayer {
         HotbarSlot offhand = offhandStack == null || offhandStack.isEmpty()
                 ? HotbarSlot.EMPTY
                 : HotbarSlot.fromStack(offhandStack, atlas, itemName(items, offhandStack.item()));
-        HudState.Bars bars = new HudState.Bars(health, food, air, armor, null, null);
+        HudState.Bars bars = new HudState.Bars(health, food, air, armor,
+                experienceLevel(), experienceFraction());
         cachedHudState = new HudState(
                 selected, hotbar, durability, offhand, bars,
                 null, "", HudState.CrosshairStyle.DEFAULT, false,
@@ -474,6 +492,7 @@ public final class AndroidPlayer {
         cachedAir = air;
         cachedFood = food;
         cachedArmor = armor;
+        cachedExperience = experienceTotal;
         hudCacheValid = true;
         return cachedHudState;
     }
@@ -492,6 +511,45 @@ public final class AndroidPlayer {
 
     public Inventory inventory() {
         return inventory;
+    }
+
+    /** 累计经验点数。 */
+    public long experienceTotal() {
+        return experienceTotal;
+    }
+
+    /** 当前经验等级。 */
+    public int experienceLevel() {
+        return Experience.levelForTotal(experienceTotal);
+    }
+
+    /** 当前等级内经验进度。 */
+    public int experienceProgress() {
+        return Experience.progressForTotal(experienceTotal);
+    }
+
+    /** 当前等级内归一化经验进度。 */
+    public float experienceFraction() {
+        return Experience.fractionForTotal(experienceTotal);
+    }
+
+    /** 设置累计经验点数。 */
+    public void setExperienceTotal(long total) {
+        if (total < 0L || total > Experience.MAX_TOTAL) {
+            throw new IllegalArgumentException("Experience total out of range: " + total);
+        }
+        experienceTotal = total;
+        hudCacheValid = false;
+    }
+
+    /** 增加经验点数并返回新的累计值。 */
+    public long addExperience(int amount) {
+        if (amount < 0) {
+            throw new IllegalArgumentException("Experience amount must not be negative");
+        }
+        experienceTotal = Experience.add(experienceTotal, amount);
+        hudCacheValid = false;
+        return experienceTotal;
     }
 
     public int selectedSlot() {
