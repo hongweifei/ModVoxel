@@ -51,14 +51,14 @@ ModVoxel 的所有重要变更都记录在此文件中。
   与 Android `BundledMods` 接入运行期 profile 与归属校验。
 - **最终集成验证** — `./gradlew clean build verifyContentPacks verifyThemeOwnership
   verifyVersionMetadata --console=plain` 通过：344 个可执行任务（333 executed、
-  11 up-to-date）、362 项测试（0 失败 / 0 错误 / 0 跳过）、33/33 个模块资源校验通过，
-  Android lint 0 错误 / 7 警告；最终 clean debug APK 2,065,062 B（SHA-256
-  `d07f5776e9c792fe6463f64017804e67fc056a8f564f5816a9e838ef8f27bc08`），未签名 release APK
-  1,409,867 B（SHA-256 `b0dcdf1d243a7fabe9e5c0509223792cbcd31f7f517d6c7479af0e9f1676eb0b`）；
+  11 up-to-date）、381 项测试（0 失败 / 0 错误 / 0 跳过）、33/33 个模块资源校验通过，
+  Android lint 0 错误 / 7 警告；最终 clean debug APK 2,072,718 B（SHA-256
+  `29a50f43fb094c1e8b278cc5204197a633ee095f82000be97a50eaa45c1d1808`），未签名 release APK
+  1,414,175 B（SHA-256 `4b2392ec20a7263c3f510b76f7c77f16967e286b5a627575ecf263095465a348`）；
   APK 资源 134 条/587,499 B；资源统计为 main 162 文件/465,344 B、test 1 文件/11 B、
   合计 163/465,355 B，模组资源 95/137,936 B；`:tools:run` 演示 22 模组与 1314/1691/1079
   注册表并完成存档往返，`--audio-test` 输出 `AUDIO-TEST OK`，OpenGL/Vulkan 3 帧、设置界面 5 帧
-  与水视图 30 帧冒烟通过；证据位于 `.work/ui-liquid-verify/`。
+  与水视图 30 帧冒烟通过；证据位于 `.work/liquid-final-verify/`。
 - **代码组织** — 为公共包提供包文档与 `package-info.java`；
   拆分加载器/应用/工具/命令行职责；共享内容校验辅助类；清理死代码
   与重复辅助函数；补充模块边界与架构文档。
@@ -87,7 +87,27 @@ ModVoxel 的所有重要变更都记录在此文件中。
   `TextRenderer` 按遮挡矩形分割剔除字形；`UiOverlayPainter`/`UiHostPainter`/`UiOverlayComposer`
   统一 Toast/提示框布局与遮挡，提示框与 Toast 背景使用不透明主题底色，修正长文本换行、裁剪与
   视口边界；`UiOverlayOcclusionTest` 覆盖前景文本保留、底层文本排除、HUD 路径、背景不透明度与
-  长文本边界。
+  长文本边界；专项截图 `.work/ui-tooltip-fix/recipe-tooltip-hover.png` 已核验。
+- **液体流动与服务端同步** — `FluidSimulation` 订阅 `ChunkLoadedEvent` 恢复已加载/生成区块流体模拟；
+  `WorldScheduledTicks` 使用已加载状态查询，防止区块生成；待处理状态按世界存入 `WeakHashMap` 并在
+  队列为空时移除；非流体变化不创建 pending 或邻接扫描。`ServerLifecycle` 订阅
+  `BlockStateChangedEvent`（`LOWEST`）广播流体级别/下落/反应状态，`DedicatedServer.setBlock` 统一经
+  状态事件广播。水保持 flowDistance 7/tickDelay 5/源级 8/无限源，熔岩保持 flowDistance 3/tickDelay 30/
+  非无限源，水/熔岩反应保持。`GameRuntimeTest`、`WaterFluidTest`（6 项）、`LiquidPlacementTest`（2 项）
+  与网络流体广播测试覆盖。
+- **游泳速度** — 水 `swimUpAcceleration 0.045`、`swimDownAcceleration 0.02`，终端速度约为上浮 3.75、
+  静止下沉 -0.75、下潜 -2.75 格/秒；熔岩 `swimUpAcceleration 0.06`、上浮约 1.08 格/秒；明显慢于陆地
+  跳跃约 8.4 格/秒；`EntityPhysics`/`FluidPhysicsSupport`、`BaseFluidContent` 与测试内容配置同步。
+- **水中放置** — `BlockActions.canReplaceForPlacement` 将可替换方块与液体统一视为可放置目标，
+  `tryPlace` 在放置事件前后二次检查；`BlockEditService.handlePlaceEdit` 使用同一判定并拒绝液体/可替换
+  方块作为支撑，客户端与服务端一致；`TargetingTest`、`LiquidPlacementTest` 与网络集成测试覆盖。
+- **水下遮罩与流动水网格** — `HudMeshSink.fullScreen` 以裁剪空间全屏四边形绘制水下色调，
+  `HudSceneMeshBuilder` 移除内缩边缘色带，使用单一全屏水下色调并让天空随浸没强度平滑淡出；
+  `UnderwaterStateTracker` 使用进入阈值 0.25、离开滞回 0.125 与逐帧步进 0.125 平滑退出，
+  `SceneRenderer` 连续混合清屏/雾/色调。流动水网格使用引擎 `FluidState` 高度/下落，`ChunkRenderer`
+  订阅 `BlockStateChangeFastEvent` 自动重建所属及边界相邻区块；`UnderwaterOverlayTest`、
+  `UnderwaterStateTrackerTest`、`SceneRendererResizeTest`、`ChunkRendererFluidUpdateTest` 与
+  `ChunkMesherTest` 等覆盖。
 - **液体水面视角与选中轮廓提交顺序** — `SceneRenderer` 将选中轮廓/裂纹提交移至不透明地形/实体
   之后、半透明水体之前；GL/GLES/Vulkan `terrain.frag` 在非水下视角按 `gl_FrontFacing` 丢弃
   水面背面、水下视角保留内侧面；Vulkan SPIR-V 已重建；`ChunkMesherTest`、`SceneRendererResizeTest`、

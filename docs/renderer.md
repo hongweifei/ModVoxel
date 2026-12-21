@@ -22,21 +22,21 @@ Android GLES 客户端直接在 GLES 上实现 `ClientRenderDevice` 并从触摸
     `modvoxel:particle/{smoke,flame,spark,bubble,splash,snow,dust,sparkle}`。每种液体材质获得 `LIQUID_FRAMES`（8）个连续的按行对齐的动态帧，共享一条水平图集条带：水使用 `modvoxel:water/frame0..7`，熔岩使用 `modvoxel:lava/frame0..7`，每种自定义模组液体使用 `<namespace>:<path>/frame0..7`。元数据通过 `LiquidAnimation`/`LiquidAtlas` 以及 `liquidAtlas()`、`liquidAnimations()`、`liquidAnimation(blockId)`、`liquidAnimationForGroup`、`liquidFrame0`/`liquidFrame` 和 `hasAnimatedLiquid` 暴露。帧图案由环面整数周期值噪声与周期域扭曲生成（水/自定义液体为自然的无方向波纹；自发光岩浆为湍流热核与暗色冷却壳脊），因此相邻图块无缝环绕，不会出现棋盘格或对角正弦条纹。`liquidMaterialTable()`、`liquidMaterial(groupId)` 和 `liquidMaterialForBlock(blockId)` 按条带顺序暴露着色器材质描述符。采用最近邻过滤并启用 mipmaps。
   - `BlockVisuals`：属性名驱动的形状（不硬编码方块 id；路径关键字仅作为回退）：台阶、楼梯、门、活板门、栅栏/栅栏门、墙、告示牌、柱子、冰锥、水晶、作物、植物、树苗/蘑菇/花、仙人掌/甘蔗/竹子、睡莲/海草/海带/藤蔓、地毯、压力板/按钮、雪层、锁链、灯笼、铁栏杆/窗格、蜡烛、床、箱子/木桶/切石机、液体和光源柱。液体状态从基于 `BlockSettings` 加上已注册 `FluidSettings`（雾色/密度、染色、半透明度与发光）构建的增量式 `LiquidAppearance` 获取高度、alpha、发光、材质组和调色板，并遵循流体声明的 `level`/`falling` 属性名。
   - `LiquidAppearance`：任意液体方块的确定性视觉配置。类水的 id 使用冷蓝色配置，高温 id（lava/magma/molten/ember/inferno/pyro）使用全亮橙/黄色熔岩配置，其他所有液体获得稳定的 HSV 派生自定义调色板并遵循 `FluidSettings.tint`；流体元数据驱动雾色/密度、染色 alpha、不透明度/混合 alpha 和发光强度。
-  - `LiquidState`：通过 `BlockSettings.liquid()` 进行通用检测，可选状态属性 `level` 1..8（默认 8）和 `falling` 布尔值，另有接受流体声明的属性名的重载。对于 level 8 或 falling，表面高度为 `0.875f`，否则为 `0.875f * level / 8`。`effectiveSurfaceHeight` 保持堆叠柱连续（上方有相同液体的单元使用全高）；同液体检查使用方块标识。`viewAt(world, visuals, eye)` 返回平台无关的 `LiquidViewState`，包含平滑的浸没强度。
+  - `LiquidState`：通过 `BlockSettings.liquid()` 进行通用检测，可选状态属性 `level` 1..8（默认 8）和 `falling` 布尔值，另有接受流体声明的属性名的重载。液体表面高度以引擎 `FluidState` 为规范：下落柱为 `1.0`，水平流动为 `min(1, level / (sourceLevel + 1))`（由 `FluidSettings.sourceLevel()` 驱动）；`effectiveSurfaceHeight` 保持堆叠柱连续（上方有相同液体的单元使用全高）；同液体检查使用方块标识。`viewAt(world, visuals, eye)` 返回平台无关的 `LiquidViewState`，包含平滑的浸没强度。
   - `VoxelMesher`：使用 `VoxelMesher.BlockSource` 与 `ShapeLookup` 读取方块状态和 `BlockVisuals.VisualShape`（`BlockBox`/`FaceSprites`），输出 `POSITION_NORMAL_UV_LIGHT`（真实法线）参考面剔除网格，并用于精确网格契约测试。
-  - `ChunkVisualTable`：预计算的逐 `BlockState` 标识查找，缓存形状标志（empty/liquid/fullCube/opaque/translucent/occludes/greedy-eligible）、面精灵和液体元数据（level、falling、表面高度、frame-0 精灵），并遵循流体声明的属性名；在网格生成热路径中避免逐方块映射/属性查找。
+  - `ChunkVisualTable`：预计算的逐 `BlockState` 标识查找，缓存形状标志（empty/liquid/fullCube/opaque/translucent/occludes/greedy-eligible）、面精灵和液体元数据（level、falling、表面高度、frame-0 精灵），并通过 `world::fluidStateOrNull` 消费引擎 `FluidState` 的高度/下落解析；在网格生成热路径中避免逐方块映射/属性查找。
   - `ChunkMesher`：使用预计算条目的工作线程网格生成器，具有可复用的逐工作线程暂存数组、垂直非空区段范围、精确的非贪心参考输出，以及对共面不透明完整立方体面在相同精灵/光照下的贪心合并。`normal.z == 2.0` 的贪心四边形在 `normal.xy` / `light.zw` 中编码其图集图块矩形，并在 `aUv` 中编码局部平铺 UV；地形着色器会解码它们（其他所有地形网格保留真实法线/UV）。通用液体网格生成在表面高度处发出暴露的顶/底/侧面，剔除相邻同液体单元之间的所有共享面（无论 level/falling），当相邻高度不同时恰好暴露一个台阶面，跳过与遮挡固体的侧面并剔除受支持的底面，保持暴露表面在水下可见，并将液体路由到半透明渲染流程。不透明/自发光液体（熔岩）发出顶点 alpha `1` 和全亮发光；半透明液体携带逐液体 alpha。
   - `ChunkSnapshot` / `ChunkSnapshot.Workspace`：引擎 `World.loadChunkSnapshot` 不可变值的 3x3 邻域，带逐工作线程的 32 条版体验证快照缓存。捕获不会与实时编辑竞争；引擎快照提供时间点一致的调色板/压缩区段。
   - `ChunkBuildScheduler`：有界且感知 CPU 核心的优先级工作线程池（`cores-1`，限制在 1..8），每个区块 key 有一个期望版本，最近优先的待处理/已完成队列，有界完成结果（`maxCompleted` 背压），陈旧版本丢弃，取消/保留操作，建议性取消检查以及有序的预算控制轮询。
-  - `ChunkRenderer`：有界半径 6 网格；在渲染线程外调度新/脏区块，在替换网格构建期间保留现有网格，每帧最多应用 8 次上传或 2 ms 上传，丢弃陈旧结果，视锥剔除并按相机距离从远到近排序半透明区块，使用确定性的区块坐标平局决胜。构造函数显式接收 `greedy` 策略，并提供默认与显式 worker/上传预算两个重载；桌面使用增量贪心路径，Android 使用非贪心配置。`liquidView(eye)`/`isUnderwater(eye)` 通过引擎线程安全 API 读取已加载区块。指标：`uploadCount`、`meshNanos`、`uploadNanos`、`generatedCount`，以及待处理/就绪/丢弃计数。
-  - `HudBuilder`：准星、九槽快捷栏、堆叠数量、可选天空天体，以及由活动 `UnderwaterState` 流体颜色驱动的增量式水下染色/暗角；可复用的线程局部 sink。
+  - `ChunkRenderer`：有界半径 6 网格；在渲染线程外调度新/脏区块，在替换网格构建期间保留现有网格，每帧最多应用 8 次上传或 2 ms 上传，丢弃陈旧结果，视锥剔除并按相机距离从远到近排序半透明区块，使用确定性的区块坐标平局决胜。构造函数显式接收 `greedy` 策略，并提供默认与显式 worker/上传预算两个重载；桌面使用增量贪心路径，Android 使用非贪心配置。订阅 `BlockStateChangeFastEvent`，将流体级别/下落变化对应的方块坐标去重加入脏队列，重建所在区块及边界相邻区块，使流动水表面高度与侧壁随模拟更新；`liquidView(eye)`/`isUnderwater(eye)` 通过引擎线程安全 API 读取已加载区块。指标：`uploadCount`、`meshNanos`、`uploadNanos`、`generatedCount`，以及待处理/就绪/丢弃计数。
+  - `HudBuilder`/`HudSceneMeshBuilder`/`HudMeshSink`：准星、九槽快捷栏、堆叠数量与可选天空天体；水下遮罩通过 `HudMeshSink.fullScreen` 写入裁剪空间 `[-1, 1]` 全屏四边形，单一水下色调覆盖整个帧缓冲，不依赖逻辑尺寸/DPI/窗口分辨率，也不含内缩边缘色带；天空在完全浸入前按浸没强度平滑降低 alpha 后隐藏。`HudBuilder` 缓存帧几何与签名，`HudOverlayRenderer` 负责 HUD 增补。
 - `dev.modvoxel.client.scene`
   - `EnvironmentState`：不可变的昼夜天空/雾/太阳/月亮/星星状态。
   - `LiquidMaterial`：不可变的渲染器材质描述符，由 `LiquidAppearance` 和可选 `FluidSettings` 派生（`flowScale` 0.06–0.175、`flowSpeed` 对应的世界空间漂移速度 ≤0.11 格/秒，不透明度、发光、脉动、微光、焦散、热浪闪烁、动画 FPS 以及可扩展的 `FEATURE_*` 标志均由数据推导）。着色器材质推导不使用水/熔岩分支：任何已注册流体都从数据获得描述符。
   - `LiquidMaterialTable`：按图集条带顺序排列的不可变着色器表，打包为三个 vec4 数组（`a = flowScale/flowSpeed/opacity/emission`、`b = pulseStrength/pulseSpeed/shimmer/caustic`、`c = heatHaze/animationFps/featureFlags/reserved`）以及一个包含数量的 Vulkan 头部。最多支持 `MAX_MATERIALS = 32` 个组，溢出时抛出诊断信息拒绝。
   - `LiquidAnimationClock`：根据帧索引和固定 FPS（默认 60）得出确定性动画时间，另外提供帧相位辅助方法；从不依赖墙钟或逐区块状态。
   - `LiquidViewState`：平台无关的活动液体视图（submerged 标志、液体 id、`LiquidAppearance`、strength），由桌面和 Android 共享；`LiquidViewState.NONE` 表示干燥视野，`submerged(...)` 在液面以下前 0.125 格内渐变强度。
-  - `UnderwaterState`：从活动流体派生的增量式环境状态（`water` 深蓝、`lava` 浓稠橙/红，自定义流体使用其染色/雾设置），包含雾色/雾范围比例、染色 alpha、环境光缩放、`hideSky`、平滑 `strength` 以及 HUD 染色/边缘颜色；`UnderwaterState.of(EnvironmentState, LiquidViewState)` 是唯一工厂方法。
+  - `UnderwaterState`/`UnderwaterStateTracker`：从活动流体派生的增量式环境状态（`water` 深蓝、`lava` 浓稠橙/红，自定义流体使用其染色/雾设置），包含雾色/雾范围比例、染色 alpha、环境光缩放、`hideSky`、平滑 `strength` 以及 HUD 染色/边缘颜色；`UnderwaterState.of(EnvironmentState, LiquidViewState)` 生成原始状态，`UnderwaterStateTracker` 负责水面滞回（进入阈值 `0.25`，离开水面滞回 `0.125` 格）与每帧最多 `0.125` 的强度平滑，首次浸没样本直接同步以支持即时帧，退出逐帧淡出；`SceneRenderer` 用该连续强度混合清屏色、雾范围与色调，减少上下浮动时的闪烁。
 - `dev.modvoxel.client.effect`
   - `ParticleSystem`：确定性 SplitMix64、固定容量 **2048**、用于位置/速度/年龄/寿命/大小/旋转/自旋/重力/阻力/颜色/类型/UV/alpha/碰撞的原始结构数组存储；通过 `ParticleType`（`BLOCK_DEBRIS`、`PLACE_PUFF`、`SMOKE`、`FLAME`、`SPARK`、`SPLASH`、`DROPLET`、`BUBBLE`、`SNOWFLAKE`、`DUST`、`PICKUP`）提供类型化精灵，可选方块精灵 UV 区域、淡入/淡出 alpha、廉价的世界碰撞反弹/停止，以及方块碎片（按硬度缩放）、放置烟雾、脚步/落地尘埃、拾取闪光、发光方块火焰/烟雾、水花/气泡和环境雪的发射器，并提供 `Particle` 视图和爆发方法。
 - `dev.modvoxel.client.player`
@@ -45,7 +45,7 @@ Android GLES 客户端直接在 GLES 上实现 `ClientRenderDevice` 并从触摸
   - `ParticleMeshBuilder`：为所有存活粒子构建一个批量、从远到近排序、朝向相机的图集纹理公告板网格，使用 `VoxelMesher.LAYOUT`；通过半透明地形管线渲染，启用深度测试和 alpha 混合。纯颜色粒子同样使用图集粒子精灵。
   - `OverlayMeshBuilder`：NDC 中的选择轮廓；通过 `update(width, height, viewProjection, target)` 构建，粒子渲染由 `ParticleMeshBuilder` 负责。
   - `TargetOverlayMeshBuilder`、`EntityMeshBuilder`：裂纹面与实体模型；实体类型/物品精灵解析按构建器缓存。
-  - `SceneRenderer`：增量式 `translucentTerrainDescriptor()` 仍使用 `CullMode.NONE`，由地形片元着色器按水下状态执行水面背面剔除（非水下丢弃 `!gl_FrontFacing`，水下保留内侧面），使水面从水下视角可见。提交顺序为天空、不透明地形区块、不透明实体、选中目标的裂纹与选择轮廓、半透明地形/水体、半透明实体与粒子、HUD、UI 文本；选中轮廓/裂纹在 `chunks.renderOpaque` 与不透明实体之后、`chunks.renderTranslucent` 之前提交，按不透明方块表面正确受水体染色与遮挡。将活动 `UnderwaterState`、泛化液体条带元数据和 `LiquidMaterialTable` 传给帧会话。液体动画时间来自 `LiquidAnimationClock`（`frame.index() / 60`）。水下视图使用活动流体的雾/清屏色、密度、环境光/染色缩放、HUD 染色/暗角并隐藏天空。
+  - `SceneRenderer`：增量式 `translucentTerrainDescriptor()` 仍使用 `CullMode.NONE`，由地形片元着色器按水下状态执行水面背面剔除（非水下丢弃 `!gl_FrontFacing`，水下保留内侧面），使水面从水下视角可见。提交顺序为天空、不透明地形区块、不透明实体、选中目标的裂纹与选择轮廓、半透明地形/水体、半透明实体与粒子、HUD、UI 文本；选中轮廓/裂纹在 `chunks.renderOpaque` 与不透明实体之后、`chunks.renderTranslucent` 之前提交，按不透明方块表面正确受水体染色与遮挡。将经 `UnderwaterStateTracker` 平滑的活动 `UnderwaterState`、泛化液体条带元数据和 `LiquidMaterialTable` 传给帧会话；清屏色、雾范围与水下色调按连续强度混合，天空随强度淡出后隐藏。液体动画时间来自 `LiquidAnimationClock`（`frame.index() / 60`）。
   - `SceneShaders`、`ClientRenderDevice`：`ClientRenderDevice.FrameSession` 显式声明 `setUnderwater(UnderwaterState)`、`setWaterAnimation(time, originU, originV, tileU, tileV, frames)`、`setLiquidMaterials(LiquidMaterialTable)`、`beginText(pipeline, fontAtlas)` 与 `drawText(mesh)` 等接口方法，所有桌面与 Android 后端均直接实现。`SceneShaders` 携带带纹理文本着色器阶段。
 - `dev.modvoxel.client.ui`：通过 `TextRenderer` 渲染带纹理的 Unicode UI 文本，并在 `UiCanvas`/`UiMesh` 中渲染纯色 UI 面板；告示牌编辑器、选择/插入符/预编辑装饰以及无分配的空白 UI 帧（`UiCanvas.EMPTY`）。文本渲染和 IME 行为记录在 `docs/text-input.md` 中。
 - **渲染 API 新增内容**：`MeshData.owned(...)`、`MeshData.vertexDataUnsafe()/indexDataUnsafe()` 和 `MeshBuffer.updateRaw(...)` 允许单次复制/所有权转移以及无分配动态上传，同时公共构造函数/getter 保留现有的构造时复制语义。`RenderDevice.updateTexture(...)` 为动态 Unicode 字形图集新增 R8/RGBA8 区域上传。
@@ -150,6 +150,8 @@ modules/desktop/tools/compile-shaders.sh
   - `LiquidAppearanceTest`、`LiquidFluidPropertyNamesTest`、`LiquidConfigTest` - 逐流体雾/染色/不透明度/发光，活动液体/平滑视图检测，逐流体水下/HUD 状态，以及通过形状、视觉表和眼睛检测识别流体声明的 level/falling 属性名；`LiquidConfigTest` 覆盖液体资源加载与非法配置失败。
   - `LiquidMaterialTest` - 来自 `FluidSettings` 的数据驱动流动/特性标志，打包的 GL/Vulkan 材质表布局与 32 组限制，确定性动画时钟，以及无需渲染器编辑即可渲染自定义半透明/自发光流体。
   - `ParticleConfigTest`、`EnvironmentConfigTest`、`SemanticPaletteResourceTest` - 粒子/环境/语义调色板资源的严格加载、确定性与非法配置快速失败。
+  - `UnderwaterOverlayTest`、`UnderwaterStateTrackerTest` - 全屏水下色调在多种视口/DPI 缩放下严格覆盖裁剪空间且无内缩边缘色带、天空随浸没强度平滑淡出并在完全浸入时隐藏；进入阈值 `0.25`、退出滞回 `0.125`、逐帧强度步进 `0.125` 与水面上下浮动不闪烁。
+  - `ChunkRendererFluidUpdateTest` - 流体状态变化触发区块网格自动重建并更新表面高度，跨区块边界的流体变化同时重建相邻区块。
   - `WaterAnimationStabilityTest`、`LavaAnimationStabilityTest` - 静态时间位稳定性，随时间平滑交叉淡入淡出，以及水与熔岩的 frame-7->0 连续环绕。
   - `ChunkRendererWaterOrderTest` - 确定性的从远到近半透明区块排序，以及带深度测试/无深度写入的 alpha 管线。
   - `WaterShaderContractTest` - GLES 泛化液体条带分组、图块局部双线性采样、静态 `flowUv` 足迹 LOD、远端图块平均色、连续时间相位、交叉淡入淡出、贪心保护、辉光脉动与热染色，以及非水下 `gl_FrontFacing` 水面背面剔除契约。
@@ -170,14 +172,14 @@ Android 源码编译与单元测试包含在最终干净构建验证中；完整
 
 ## 当前验证
 
-最终干净构建与冒烟日志位于 `.work/ui-liquid-verify/`；完整构建与测试计数见 [`testing.md`](testing.md)。最终 `client-core` 153 项（含新增 6 项 UI/水体回归测试）、`desktop` 22 项测试全部通过，构建加载 22 个可加载内容包并冻结注册表。
+最终干净构建与冒烟日志位于 `.work/liquid-final-verify/`；完整构建与测试计数见 [`testing.md`](testing.md)。最终 `client-core` 163 项（含新增 UI/水体/流动水网格/水下遮罩回归测试）、`desktop` 22 项测试全部通过，构建加载 22 个可加载内容包并冻结注册表。
 
 - OpenGL 3.3：`opengl-smoke.log` / `opengl-smoke.png` — 640x360、种子 42、22 模组下 3 帧捕获通过。
 - Vulkan：`vulkan-smoke.log` / `vulkan-smoke.png` — 640x360、种子 42、22 模组下 3 帧捕获通过。
 - 设置界面：`settings-smoke.log` / `opengl-settings.png` — 960x540、22 模组下 5 帧捕获通过（`screen=SETTINGS`）。
-- 水视图：`water-view.log` / `water-view-30.png` — 640x360、种子 42、22 模组下 30 帧捕获通过（`Rendered 30 frames in 797 ms; chunks=169 meshes=83 visibleChunks=38 visibleTriangles=35878 uploads=70 particles=113`）。
-- 专项截图：`.work/water-fix/{opengl,vulkan}-{shore,boundary,underwater,corner}.png` 与 `.work/ui-tooltip-fix/recipe-tooltip-hover.png` 已核验。
-- 着色器契约：`WaterShaderContractTest` 与 `WaterShaderResourcesTest` 验证 GL/GLES/Vulkan 地形片元着色器的图块局部双线性采样、静态 `flowUv` 足迹 LOD、远端图块平均色、连续时间相位与非水下 `gl_FrontFacing` 背面剔除契约；`ChunkMesherTest` 覆盖岸线 culling/侧壁，`SceneRendererResizeTest` 覆盖选中轮廓/裂纹先于半透明水体的提交顺序。GLES 运行期当前环境缺 EGL 库，GLES 着色器语法由 `glslangValidator` 校验，OpenGL/Vulkan 运行截图已核验。
+- 水视图：`water-view.log` / `water-view-30.png` — 640x360、种子 42、22 模组下 30 帧捕获通过（`Rendered 30 frames in 916 ms; chunks=169 meshes=118 visibleChunks=51 visibleTriangles=60334 uploads=99 particles=116`）。
+- 专项截图：`.work/water-flow/{opengl-flowing,vulkan-flowing}.png`、`.work/water-fix/fix-opengl-underwater-{960x540,1310x1058,1600x900}.png`、`.work/water-fix/fix-vulkan-underwater-1310x1058.png` 与 `.work/ui-tooltip-fix/recipe-tooltip-hover.png` 已核验。
+- 着色器与水面契约：`WaterShaderContractTest` 与 `WaterShaderResourcesTest` 验证 GL/GLES/Vulkan 地形片元着色器的图块局部双线性采样、静态 `flowUv` 足迹 LOD、远端图块平均色、连续时间相位与非水下 `gl_FrontFacing` 背面剔除契约；`ChunkMesherTest` 覆盖岸线 culling/侧壁，`SceneRendererResizeTest` 覆盖选中轮廓/裂纹先于半透明水体的提交顺序。GLES 运行期当前环境缺 EGL 库，GLES 着色器语法由 `glslangValidator` 校验，OpenGL/Vulkan 运行截图已核验。
 
 ## 液体材质扩展指南（面向未来）
 

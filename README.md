@@ -19,7 +19,7 @@ ModVoxel 是一个用 Java 25 独立开发、模组优先的体素游戏与运�
 - **三个桌面渲染后端**：桌面客户端基于 GLFW/LWJGL，支持 OpenGL 3.3、OpenGL ES 3.0（EGL/ANGLE）与 Vulkan，并共用 `render-api` 的后端无关渲染契约、`client-core` 的网格/图集/液体/文本逻辑与程序化音频运行时。
 - **Android 客户端**：基于 OpenGL ES 3.0，复用共享 UI、图集、玩家身体、液体处理与程序化音频代码，支持质量预设与预加载的内置/运行时模组包；构建需要 Android SDK 37。
 - **原创联机协议 v1**：`network` 提供专用服务端与客户端，使用协议 `modvoxel:main` 版本 1，包含内容指纹登录、权威背包/装备/生存状态、容器交互、实体同步、区块/玩家/聊天/保活流程与 `.players` 侧车持久化；当前支持协议 v1，与 Mojang 协议互不兼容。
-- **共享 UI、输入法、音频与液体管线**：平台无关的 `client-core` 提供共享 `UiHost` 屏幕栈、主题/布局/本地化、Unicode 文本与输入法所有权、多区域文本遮挡与不透明提示框/Toast 覆盖层、程序化声音合成与混音、通用液体材质/动画及水面视角背面剔除，桌面与 Android 共同使用。
+- **共享 UI、输入法、音频与液体管线**：平台无关的 `client-core` 提供共享 `UiHost` 屏幕栈、主题/布局/本地化、Unicode 文本与输入法所有权、多区域文本遮挡与不透明提示框/Toast 覆盖层、程序化声音合成与混音、通用液体材质/动画、水面视角背面剔除、流动水网格自动重建与全屏水下色调/滞回过渡；引擎提供确定性流体流动、游泳速度、水中放置、服务端流体状态同步，桌面与 Android 共同使用。
 - **23 包内容架构与迁移工作集**：`mods:base` 提供核心 starter、公共注册词汇、初始世界基础与官方路径占位基线（`partial`）；`mods:kit` 是共享内容编写工具包与共享库（`complete`）；21 个内容家族包（`color`、`copper`、`wood`、`stone`、`deepslate`、`tuff`、`dripstone`、`nether_stone`、`sandstone`、`ocean_blocks`、`end_blocks`、`amethyst`、`sculk`、`earth`、`minerals`、`equipment`、`farming`、`flora`、`workstations`、`biomes`、`deepfreeze`）全部 `partial`，组成当前迁移工作集。机器归属表 `content/ownership/26.4.1.tsv` 共 2997 条（block 1311、item 1686）：主题归属 2398 条（block 1153、item 1245），核心占位 599 条（block 158、item 441，owner 为 `modvoxel.base`）。`verifyThemeOwnership`、`verifyContentPacks`、`verifyVersionMetadata` 与运行期 `ContentOwnership`/`ContentProfile` 校验已接入构建、app 与 Android。完整主题目录、迁移范围、缺口与归属规则见 [`docs/content-themes.md`](docs/content-themes.md)；未建包玩法与系统主题保留在目录与缺口清单中，21 个包不构成完整主题集合。
 - **统一资源系统**：核心与模组资源统一通过 `ResourceManager`/`ClientResources`/`ModContext.resources()` 读取，严格 JSON/TSV 解析与 `./gradlew validateResources` 校验覆盖各模块资源。当前主资源为 **162 个文件、465,344 B**（TSV 80、JSON 56、vert 8、frag 8、SPV 8、TXT 2），测试资源 1 个文件 11 B，合计 **163 个文件、465,355 B**；模组资源 **95 个文件、137,936 B**（22 个内容模组 94 个文件 136,211 B，`mods:kit` 1 个文件 1,725 B）。资源包含音频配置、UI 主题/布局/字体/43 字形/图标调色板与 1,035 个颜色字面量、视觉/液体/粒子参数、着色器、联机默认配置与内容模组资源表；Android 生成 `assets/modvoxel/bundled-mods.json`（22 个可加载模组，10,672 B）汇总当前 profile 选中的内置包描述符。详细约定与清单见 [`docs/resources.md`](docs/resources.md)。
 
@@ -60,7 +60,7 @@ ModVoxel 是一个用 Java 25 独立开发、模组优先的体素游戏与运�
 ### 构建与测试
 
 ```bash
-# 完整构建、版本/内容包/归属校验与资源校验（Java 25 工具链；最终验证 344 个可执行任务、362 项测试）
+# 完整构建、版本/内容包/归属校验与资源校验（Java 25 工具链；最终验证 344 个可执行任务、381 项测试）
 ./gradlew clean build verifyContentPacks verifyThemeOwnership verifyVersionMetadata --console=plain
 
 # 单独校验各模块资源（JSON/TSV/PNG/SVG/SPIR-V）
@@ -82,7 +82,8 @@ gradle build
 
 测试工作区和启动准备目录位于被 Git 忽略的根 `.work/` 目录，构建输出写入各模块的 `build/` 目录。测试矩阵、证据位置与基准测试说明见 [`docs/testing.md`](docs/testing.md)；内置模组的测试由各自模块维护，`mods:base` 通过共享 `testFixtures` 测试夹具提供跨模组集成与性能测试。
 
-最终干净构建（JDK 25，Gradle 9.9.4）通过：`./gradlew clean build verifyContentPacks verifyThemeOwnership verifyVersionMetadata --console=plain` 成功；**344 个可执行任务**（333 executed、11 up-to-date）、**362 项测试**（0 失败 / 0 错误 / 0 跳过）、**33/33 个模块资源校验通过**、Android lint 0 错误 / 7 警告；最终注册表含 blocks 1314、items 1691、recipes 1079、loot 1209。Android 调试 APK 与未签名发布 APK 的数据、资源条目与校验和见 [`docs/android.md`](docs/android.md)，构建与 UI/液体回归冒烟证据位于 `.work/ui-liquid-verify/`。
+最终干净构建（JDK 25，Gradle 9.9.4）通过：`./gradlew clean build verifyContentPacks verifyThemeOwnership verifyVersionMetadata --console=plain` 成功；**344 个可执行任务**（333 executed、11 up-to-date）、**381 项测试**（0 失败 / 0 错误 / 0 跳过）、**33/33 个模块资源校验通过**、Android lint 0 错误 / 7 警告；最终注册表含 blocks 1314、items 1691、recipes 1079、loot 1209。Android 调试 APK 与未签名发布 APK 的数据、资源条目与校验和见 [`docs/android.md`](docs/android.md)，构建与 UI/液体流动/水下渲染回归冒烟证据位于 `.work/liquid-final-verify/`。
+
 
 ### 运行桌面客户端
 

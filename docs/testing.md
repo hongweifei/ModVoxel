@@ -4,25 +4,25 @@
 
 ## 最终干净构建验证（0.1.0）
 
-证据目录：`.work/ui-liquid-verify/`（构建日志、工具演示、音频自检、OpenGL/Vulkan/设置界面/水视图截图与日志）；专项 UI/水体截图位于 `.work/ui-tooltip-fix/` 与 `.work/water-fix/`。
+证据目录：`.work/liquid-final-verify/`（构建日志、工具演示、音频自检、OpenGL/Vulkan/设置界面/水视图截图与日志）；专项截图位于 `.work/water-flow/`、`.work/water-fix/` 与 `.work/ui-tooltip-fix/`。
 验证环境：JDK 25、Gradle 9.9.4、Gson 2.15.0、JUnit 5.13.4。
 
 | 检查项 | 验证结果 |
 | --- | --- |
-| `./gradlew clean build verifyContentPacks verifyThemeOwnership verifyVersionMetadata --console=plain` | `BUILD SUCCESSFUL`；**344 个可执行任务**（333 executed、11 up-to-date）；**362 项测试**，0 失败 / 0 错误 / 0 跳过；**33/33 个模块资源校验通过** |
-| 测试矩阵（362 项） | android 28、api 32、app 5、client-core 153、desktop 22、engine 34、loader 14、network 14、render-api 2、tools 2；mods:base 18、mods:deepfreeze 9、mods:kit 7、mods:biomes 3；其余 19 个主题包各 1 项（`color`、`copper`、`wood`、`stone`、`deepslate`、`tuff`、`dripstone`、`nether_stone`、`sandstone`、`ocean_blocks`、`end_blocks`、`amethyst`、`sculk`、`earth`、`minerals`、`equipment`、`farming`、`flora`、`workstations`）；`client-core` 新增 6 项 UI/水体回归测试，其中 `UiOverlayOcclusionTest` 4 项 |
+| `./gradlew clean build verifyContentPacks verifyThemeOwnership verifyVersionMetadata --console=plain` | `BUILD SUCCESSFUL`；**344 个可执行任务**（333 executed、11 up-to-date）；**381 项测试**，0 失败 / 0 错误 / 0 跳过；**33/33 个模块资源校验通过** |
+| 测试矩阵（381 项） | android 28、api 32、app 6、client-core 163、desktop 22、engine 36、loader 14、network 17、render-api 2、tools 2；mods:base 21、mods:deepfreeze 9、mods:kit 7、mods:biomes 3；其余 19 个主题包各 1 项（`color`、`copper`、`wood`、`stone`、`deepslate`、`tuff`、`dripstone`、`nether_stone`、`sandstone`、`ocean_blocks`、`end_blocks`、`amethyst`、`sculk`、`earth`、`minerals`、`equipment`、`farming`、`flora`、`workstations`）；新增/扩展覆盖水体流动、服务端同步、游泳速度、水中放置、水下遮罩/滞回与流动水网格重建 |
 | Android lint | **0 错误 / 7 警告** |
-| Android 调试 APK | `modules/android/build/outputs/apk/debug/android-debug.apk` — **2,065,062 字节**，SHA-256 `d07f5776e9c792fe6463f64017804e67fc056a8f564f5816a9e838ef8f27bc08`；badging versionCode 1 / versionName 0.1.0；内嵌 `modvoxel/version.properties` 为 `0.1.0`；134 个 APK 资源条目（587,499 B），包含 `assets/modvoxel/bundled-mods.json`（10,672 B，22 个可加载模组）、8 个 GLES 着色器、73 个模组数据 TSV 与 23 个 UI/图标/字形资源；25 个 DEX 文件 |
-| Android 发布 APK（未签名） | `modules/android/build/outputs/apk/release/android-release-unsigned.apk` — **1,409,867 字节**，SHA-256 `b0dcdf1d243a7fabe9e5c0509223792cbcd31f7f517d6c7479af0e9f1676eb0b`；badging versionCode 1 / versionName 0.1.0；内嵌 `modvoxel/version.properties` 为 `0.1.0`；134 个资源条目（587,499 B），2 个 DEX 文件 |
+| Android 调试 APK | `modules/android/build/outputs/apk/debug/android-debug.apk` — **2,072,718 字节**，SHA-256 `29a50f43fb094c1e8b278cc5204197a633ee095f82000be97a50eaa45c1d1808`；badging versionCode 1 / versionName 0.1.0；内嵌 `modvoxel/version.properties` 为 `0.1.0`；134 个 APK 资源条目（587,499 B），包含 `assets/modvoxel/bundled-mods.json`（10,672 B，22 个可加载模组）、8 个 GLES 着色器、73 个模组数据 TSV 与 23 个 UI/图标/字形资源；25 个 DEX 文件 |
+| Android 发布 APK（未签名） | `modules/android/build/outputs/apk/release/android-release-unsigned.apk` — **1,414,175 字节**，SHA-256 `4b2392ec20a7263c3f510b76f7c77f16967e286b5a627575ecf263095465a348`；badging versionCode 1 / versionName 0.1.0；内嵌 `modvoxel/version.properties` 为 `0.1.0`；134 个资源条目（587,499 B），2 个 DEX 文件 |
 | 资源统计 | `modules/**/src/main/resources/**` 共 **162 个文件、465,344 B**（JSON 56、TSV 80、frag 8、vert 8、spv 8、txt 2）；`src/test/resources` 1 个文件 11 B；合计 **163 个文件、465,355 B**；模组资源 95 个文件、137,936 B（22 个内容模组 94 个文件、136,211 B；`mods:kit` 1 个文件、1,725 B）；Android `bundled-mods.json` 10,672 B（22 个模组） |
 | 最终注册表与归属 | blocks **1314**、items **1691**、recipes **1079**、loot **1209**、biomes 69、block entities 52、entities 164、effects 42、enchantments 44、sounds 2051、particles 129、menus 27、dimensions 1、fluids 2；ownership 2997 条（block 1311、item 1686；theme 2398、placeholder 599）；`verifyThemeOwnership` 通过 |
 | 无头内置内容演示 | `:tools:run` — 通过：22 个模组、1314 个方块、1691 个物品、1079 个配方；挖掘/放置/合成/工具使用/保存往返 OK |
-| 音频与桌面冒烟 | `--audio-test` — `AUDIO-TEST OK`（sounds=610、distinctSignatures=603）；OpenGL 与 Vulkan 在 640x360、种子 42 下 3 帧捕获通过（mods=22）；设置界面 5 帧捕获通过；水视图 30 帧通过（`Rendered 30 frames in 797 ms; chunks=169 meshes=83 visibleChunks=38 visibleTriangles=35878 uploads=70 particles=113`）；截图位于 `.work/ui-liquid-verify/{opengl-smoke,vulkan-smoke,opengl-settings,water-view-30}.png`；专项截图位于 `.work/ui-tooltip-fix/recipe-tooltip-hover.png` 与 `.work/water-fix/{opengl,vulkan}-{shore,boundary,underwater,corner}.png`；GLES 运行期当前环境缺 EGL 库，GLES 着色器语法由 `glslangValidator` 校验，OpenGL/Vulkan 截图已核验 |
+| 音频与桌面冒烟 | `--audio-test` — `AUDIO-TEST OK`（sounds=610、distinctSignatures=603）；OpenGL 与 Vulkan 在 640x360、种子 42 下 3 帧捕获通过（mods=22）；设置界面 5 帧捕获通过；水视图 30 帧通过（`Rendered 30 frames in 916 ms; chunks=169 meshes=118 visibleChunks=51 visibleTriangles=60334 uploads=99 particles=116`）；截图位于 `.work/liquid-final-verify/{opengl-smoke,vulkan-smoke,opengl-settings,water-view-30}.png`；专项截图位于 `.work/water-flow/{opengl-flowing,vulkan-flowing}.png`、`.work/water-fix/fix-opengl-underwater-{960x540,1310x1058,1600x900}.png`、`.work/water-fix/fix-vulkan-underwater-1310x1058.png` 与 `.work/ui-tooltip-fix/recipe-tooltip-hover.png`；GLES 运行期当前环境缺 EGL 库，GLES 着色器语法由 `glslangValidator` 校验，OpenGL/Vulkan 截图已核验 |
 
 ## 命令
 
 ```bash
-# 完整构建、内容包/归属/版本校验（Java 25 工具链；最终验证 344 任务、362 测试）
+# 完整构建、内容包/归属/版本校验（Java 25 工具链；最终验证 344 任务、381 测试）
 ./gradlew clean build verifyContentPacks verifyThemeOwnership verifyVersionMetadata --console=plain
 
 # 单独执行资源、内容包、归属与版本校验
@@ -53,26 +53,27 @@
 | --- | --- |
 | `api`（32） | 资源位置、资源管理器缓存/来源/关闭、`RuntimeVersion` 严格读取、版本约束、注册表、标签、描述符、事件、`ContentProfile`/`ContentOwnership`、声音/内容契约 |
 | `loader`（14） | 发现、描述符解析、依赖解析、类加载器共享/隔离、模组资源聚合、生命周期、日志记录 |
-| `engine`（34） | 区块/世界、物理/碰撞、实体/AI/战斗/状态效果、流体、合成/战利品、方块实体/动作、存储 |
+| `engine`（36） | 区块/世界、物理/碰撞、实体/AI/战斗/状态效果、流体模拟与流动、游泳速度、液体中放置、合成/战利品、方块实体/动作、存储 |
 | `render-api`（2） | 渲染契约、着色器源/阶段、表面/管线 |
-| `app`（5） | `GameRuntime` 启动/加载/存档往返、运行时 profile 与 ownership 校验、命令入口 |
+| `app`（6） | `GameRuntime` 启动/加载/存档往返、运行时 profile 与 ownership 校验、水扩散/下落测试、命令入口 |
 | `tools`（2） | 命令行选项解析与加载器启动基准 |
 | `mods:kit`（7） | 共享形状/碰撞提供器、声明式形状表、`ResourceTsv`、内容迁移与创作辅助类 |
-| `mods:base`（18） | 按依赖顺序初始化全部 22 个可加载模组的共享 `testFixtures` 测试工具（`BaseTestHarness`）；核心/占位内容、资源数据表、流体、跨模组一致性、存档往返与性能工具 |
+| `mods:base`（21） | 按依赖顺序初始化全部 22 个可加载模组的共享 `testFixtures` 测试工具（`BaseTestHarness`）；核心/占位内容、资源数据表、`WaterFluidTest`（6 项：流动/下落/已加载区块恢复/游泳速度）、跨模组一致性、存档往返与性能工具 |
 | `mods:deepfreeze`（9） | Deep Freeze 内容与资源表、Frostbite 玩法、冻结方块/特性、冰洞/冰柱/冰裂缝与唱片机播放列表行为测试 |
 | `mods:biomes`（3） | 主世界群系数据、气候群系源、群系选择与相关特征协作 |
 | 其余 19 个主题包（各 1） | `color`、`copper`、`wood`、`stone`、`deepslate`、`tuff`、`dripstone`、`nether_stone`、`sandstone`、`ocean_blocks`、`end_blocks`、`amethyst`、`sculk`、`earth`、`minerals`、`equipment`、`farming`、`flora`、`workstations` 的注册、数据表、归属与关键行为测试 |
-| `client-core`（153） | 资源管理器、严格 JSON/TSV 解析、UTF-8 音视频/视觉/UI 资源、网格/图集/粒子、玩家身体、目标选取、文本/输入法、UI 屏幕/布局与文本遮挡（`UiOverlayOcclusionTest` 4 项）、水体岸线/提交顺序/着色器背面剔除契约、音频运行时 |
+| `client-core`（163） | 资源管理器、严格 JSON/TSV 解析、UTF-8 音视频/视觉/UI 资源、网格/图集/粒子、玩家身体、目标选取、文本/输入法、UI 屏幕/布局与文本遮挡（`UiOverlayOcclusionTest` 4 项）、水下全屏色调/天空淡出（`UnderwaterOverlayTest`）、水下滞回与平滑退出（`UnderwaterStateTrackerTest`）、流动水网格自动重建（`ChunkRendererFluidUpdateTest`）、水体岸线/提交顺序/着色器背面剔除契约、音频运行时 |
 | `desktop`（22） | 选项/资源化默认值、设置、输入/IME 映射、着色器资源、尺寸调整契约、音频集成 |
-| `network`（14） | 协议编解码/指纹、服务端默认资源、专用服务器/客户端集成、玩家持久化 |
+| `network`（17） | 协议编解码/指纹、服务端默认资源、专用服务器/客户端集成、流体级别/下落状态广播、水中放置替换与邻接更新、玩家持久化 |
 | `android`（28） | bundled 模组资源与 profile 校验、模组打包、玩家/游戏状态、GLES 资源/设备/表面、视口度量、音频、文本输入 |
 
 以音频为重点的测试命令与计数见 [`audio.md`](audio.md)。UI、渲染器、玩法、网络与 Android 验证证据位于各自文档中。模组行为测试保留在其所属模块中；需要完整内置注册表测试替身的模块依赖 `:mods:base` 的 `testFixtures` 变体，无需复制模组初始化顺序。
 
 ## 证据位置
 
-- 最终干净构建、资源校验、内容包/归属/版本校验、APK、工具演示、音频自检与 UI/液体回归冒烟：`.work/ui-liquid-verify/`
-- 专项截图：`.work/ui-tooltip-fix/recipe-tooltip-hover.png` 与 `.work/water-fix/{opengl,vulkan}-{shore,boundary,underwater,corner}.png`
+- 最终干净构建、资源校验、内容包/归属/版本校验、APK、工具演示、音频自检与液体/水下/UI 回归冒烟：`.work/liquid-final-verify/`
+- 专项截图：`.work/water-flow/{opengl-flowing,vulkan-flowing}.png`、`.work/water-fix/fix-opengl-underwater-{960x540,1310x1058,1600x900}.png`、`.work/water-fix/fix-vulkan-underwater-1310x1058.png` 与 `.work/ui-tooltip-fix/recipe-tooltip-hover.png`
+
 - 各专题验证与截图：按 [`android.md`](android.md)、[`renderer.md`](renderer.md)、[`ui.md`](ui.md)、[`audio.md`](audio.md) 与 [`resources.md`](resources.md) 中的当前证据路径。
 
 ## 基准测试工具

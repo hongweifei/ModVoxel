@@ -168,6 +168,7 @@
     27 槽的 `ChestBlockEntity` 工厂；高炉和烟熏炉复用可 tick 的 3 槽
     `FurnaceBlockEntity`；床和营火使用通用方块实体。`StationInteractions`
     继续处理箱子/熔炉风格交互，包括通过这些子类处理的木桶/潜影盒和高炉/烟熏炉。
+- **液体中放置**：`BlockActions.canReplaceForPlacement(BlockState)` 将可替换方块与液体（源状态与流动状态）统一视为可放置目标；`BlockActions.tryPlace` 在放置事件前后分别检查目标状态，避免事件监听器修改目标后的竞态；`BlockEditService.handlePlaceEdit` 使用同一判定并拒绝可替换/液体方块作为支撑，客户端与服务端行为一致。`TargetingTest`、`LiquidPlacementTest`（2 项）与网络集成测试覆盖。
 - 方块属性约定：楼梯（`facing`、`half`、`shape`，40 个状态）、台阶（`type`，3 个）、
   栅栏（4 个侧面，16 个）、墙（`up` + 4 个侧面，32 个）、栅栏门（`facing`、`open`、`in_wall`，16 个）、
   门（`facing`、`half`、`hinge`、`open`、`powered`，64 个）、活板门（`facing`、`half`、`open`、
@@ -187,10 +188,15 @@
 - **运行时查询。** `World.fluidAt(x, y, z)` / `fluidAt(BlockPos)` 仅对已加载单元格返回 `Optional<FluidState>`，绝不生成区块。`FluidState` 暴露已注册的 `Fluid`、具体
   `BlockState`、液位、下落标志以及 `[0, 1]` 范围内的表面高度；对于非下落且处于源等级的单元格，`source()` 恰好为 true。只有绑定到已注册 `Fluid` 的液体方块才会生成 `FluidState`；未注册的液体方块不产生流体状态，并被接触与物理查询忽略。
 - **模拟。** `FluidSimulation` 是确定性的、事件驱动的服务，订阅
-  `BlockStateChangeFastEvent` 和 `BlockScheduledTickEvent`。构造器签名为
+  `BlockStateChangeFastEvent`、`BlockScheduledTickEvent` 和 `ChunkLoadedEvent`。构造器签名为
   `FluidSimulation(EventBus, Block, FluidSettings, int)`，严格校验流体方块上
   `FluidSettings` 声明的液位/下落属性；`FluidSimulation.register(ModContext, Block, Fluid[, int])`
-  直接从已注册的 `Fluid` 创建实例。状态变更会在 `FluidSettings.tickDelay()` tick 后调度更新。规则：源方块向下以 falling 列扩散，并以
+  直接从已注册的 `Fluid` 创建实例。已有流体状态变更会在 `FluidSettings.tickDelay()` tick 后调度更新；
+  存档加载时已含流体的区块立即补排程（`ChunkLoadedEvent` 恢复已加载/生成区块流体），生成区块的加载事件排队到
+  下一次世界 tick 开头分发，避免工作线程修改模拟状态；初始及边界扫描均不生成未加载区块。待处理位置按世界存放在
+  `WeakHashMap` 中，队列为空时移除对应条目，避免世界对象保留泄漏；`WorldScheduledTicks` 使用已加载状态查询，
+  跳过未加载区块且不触发生成；非流体状态变化不创建 pending 映射或邻接扫描。世界 `World.tick` 与 `GameRuntime.tick`
+  驱动调度流体刻。规则：源方块向下以 falling 列扩散，并以
   `sourceLevel - 1` 向水平方向扩散；下落列在上方没有流体时排空，受阻时向水平方向扩散；
   流动单元格推导为 `max(neighbour effective level) - 1`，在 `sourceLevel - flowDistance`
   下限处停止，并会在低于该下限时排空。可选的无限源形成要求两个水平源，以及下方为实心或同种流体的源。固体/不可替换单元格永不被替换，所有读写都限定在已加载区块内。每 tick 处理受
@@ -208,22 +214,31 @@
   `applyLiquidPhysicsStep(..., deltaSeconds)` 都读取接触流体的阻力、浮力、重力因子、游泳加速度设置与 `liquidSwimSpeed` 水平
   倍率；实体不在液体中时返回原速度。物品实体获得流体阻力、降低的重力和浮力。`PlayerBody` 使用相同的接触采样实现减速游泳、上/下游泳输入、空气/溺水、伤害性流体生命损失、进入/退出事件以及在世界出生点的自动重生；`health()`、`airSupply()`、
   `respawnCount()`、`fluidContact()`、`isEyeSubmerged()` 和 `activeFluidState()` 暴露这些状态。
+- **游泳速度。** 水使用 `swimUpAcceleration = 0.045`、`swimDownAcceleration = 0.02`，终端速度约为上浮 `3.75`、
+  静止下沉 `-0.75`、下潜 `-2.75` 格/秒；熔岩使用 `swimUpAcceleration = 0.06`，终端上浮约 `1.08` 格/秒，
+  明显慢于陆地跳跃约 `8.4` 格/秒。`EntityPhysics`/`FluidPhysicsSupport`、`BaseFluidContent` 与测试内容配置同步。
 - **基础流体。** `BaseMod` 注册 `modvoxel.base:water` 和 `modvoxel.base:lava` 流体及标签
   `BaseMod.WATER_FLUID_TAG` / `LAVA_FLUID_TAG`。液体方块使用 `level`（8..1，默认 8）和 `falling`
-  属性；水具有 7 格流动距离、5 tick 延迟、无限源、溺水和浮力；岩浆发光等级 15、距离 3、延迟 30、每秒 4 点伤害、非半透明且不溺水。`FluidInteractions`
+  属性；水具有 7 格流动距离、5 tick 延迟、无限源、溺水和浮力，垂直游泳加速度为上浮 `0.045`、
+  下潜 `0.02` 每 tick；岩浆发光等级 15、距离 3、延迟 30、每秒 4 点伤害、非半透明且不溺水，
+  垂直游泳加速度为上浮 `0.06`、下潜 `0.02`。`FluidInteractions`
   确定性地转换接触的水/岩浆单元格：岩浆源会产生黑曜石，流动岩浆接触水源会产生石头，流动岩浆接触流动水会产生圆石。`lava`、黑曜石
   方块/物品及自身战利品表均已注册；水的 16 个状态保持稳定排序，其中 variant 0 为完整源状态，MVXW v1 存档往返保持流动/下落状态。
-- **已知缺口。** `pushesEntities`、`extinguishesFire`/`ignites` 仅是数据设置（引擎
-  尚无流场实体推动或火焰状态模型）。客户端查看器通过 `LiquidAppearance` 使用已注册的
-  `FluidSettings` 雾/密度/色调/半透明度/光照；引擎接触表面高度仍与渲染器的网格化高度保持为独立的通用模型。
-- **测试。** `mods:base` 的 `WaterFluidTest`（3 项）覆盖水的状态/variant 0、确定性的水平流动距离与固体阻挡、
-  双源稳定、下落/移除排空、有界 1000 单元格更新与延迟计数，以及当前 MVXW v1 流动/下落状态往返。
+ - **已知缺口。** `pushesEntities`、`extinguishesFire`/`ignites` 仅是数据设置（引擎
+   尚无流场实体推动或火焰状态模型）。客户端查看器通过 `LiquidAppearance` 使用已注册的
+   `FluidSettings` 雾/密度/色调/半透明度/光照；流动水网格通过 `ChunkVisualTable`/`LiquidState` 消费引擎
+   `FluidState` 的表面高度与下落状态，并在流体状态变化时由 `ChunkRenderer` 自动重建所属及边界相邻区块。
+- **测试。** `mods:base` 的 `WaterFluidTest`（6 项）覆盖水的状态/variant 0、确定性的水平流动距离与固体阻挡、
+  双源稳定、下落/移除排空、已加载流体补排程且不生成区块、源移除回流与岩浆延迟/距离、
+  有界 1000 单元格更新与延迟计数、受控的水中上浮/下潜/水面离开速度，以及当前 MVXW v1 流动/下落状态往返。
   `FluidSystemTest`（3 项）覆盖流体注册表/标签/设置、岩浆流动距离、确定性的
   水/岩浆反应、表面/眼部接触、溺水/岩浆伤害、进入/退出事件以及设置驱动的
-  游泳/阻力。引擎 `FluidContractTest`（1 项）覆盖严格的设置校验以及已注册流体/未注册液体契约；
-  `EntityPhysicsWaterTest`（1 项）覆盖仅限已加载区块的液体检测、干运动一致性与校验。
-  `client-core` 的 `PlayerBodyTest`（3 项）覆盖减速水平游泳、上下游泳输入、眼部浸没时的空气
-  消耗、流体进入/退出事件、岩浆伤害和自动出生点重生。
+  游泳/阻力。引擎 `FluidContractTest` 覆盖严格的设置校验以及已注册流体/未注册液体契约；
+  `EntityPhysicsWaterTest`（4 项）覆盖仅限已加载区块的液体检测、干运动一致性、水中阻力、
+  减速上浮与输入校验；`LiquidPlacementTest`（2 项）覆盖液体源/流动/未注册液体的放置替换与邻接流体更新；
+  `GameRuntimeTest` 覆盖运行时刻驱动的水扩散/下落。`client-core` 的 `PlayerBodyTest`（3 项）覆盖减速水平游泳、
+  上下游泳输入、眼部浸没时的空气消耗、流体进入/退出事件、岩浆伤害和自动出生点重生；`UnderwaterOverlayTest`、
+  `UnderwaterStateTrackerTest` 与 `ChunkRendererFluidUpdateTest` 覆盖全屏水下遮罩、滞回过渡与流动水网格重建。
 
 ## 9. 区块快照、并发与性能
 
@@ -252,8 +267,9 @@
   基础方块行为和流体调度由单次快速状态变更分发运行，并通过守卫对非支撑性的植物年龄变更
   跳过侧面/支撑/流体邻居扫描。`SimpleEventBus` 使用带索引的写时复制遍历进行分发，
   避免为每个事件分配迭代器。已调度方块 tick、方块实体和实体的 tick 快照复用缓冲区；
-  `FluidSimulation` 的待处理位置使用原始开放寻址坐标存储；基础随机 tick 行为在
-  `IdentityHashMap` 中缓存每个方块的元数据。
+  `FluidSimulation` 的待处理位置使用原始开放寻址坐标存储并按世界放入 `WeakHashMap`，队列为空时移除条目；
+  非流体状态变更不创建待处理映射节点或邻接扫描，并将生成区块的加载事件排队到世界 tick 线程分发；
+  基础随机 tick 行为在 `IdentityHashMap` 中缓存每个方块的元数据。
 - 世界生成热路径变更：`mods:biomes` 的 `ClimateBiomeSource` 将所有生物群系标识符预计算为
   常量，每个注册表解析一次 `Biome` 条目，并按工作线程/种子/区块缓存选中的 16x16 生物群系数组，
   使地表、装饰和特征阶段共享一次气候计算。
@@ -487,14 +503,15 @@ fluids 2**；详细家族计数、路径匹配覆盖与缺口见 [`content-parit
   [`content-parity-26.4.1.md`](content-parity-26.4.1.md)。
 - **测试**：`mods:base` 的集成 `testFixtures` 测试夹具（`BaseTestHarness`）按依赖顺序初始化全部
   22 个可加载内容包，并断言最终合并注册表总数与关键配方。行为测试按模块归属：
-  `mods:base` 共 18 项，包含 `ParityContentTest`、`ExpandedContentTest`、`OverworldContentTest`、
-  `BaseCollisionShapeTest`、`ResourceTableTest`、`FluidSystemTest`、`WaterFluidTest`、
+  `mods:base` 共 21 项，包含 `ParityContentTest`、`ExpandedContentTest`、`OverworldContentTest`、
+  `BaseCollisionShapeTest`、`ResourceTableTest`、`FluidSystemTest`、`WaterFluidTest`（6 项）、
   `EnginePerformanceTest`、`ChunkGenerationPerformanceTest` 与 `RandomTickPerformanceTest`；
   `mods:deepfreeze` 共 9 项，包含 `DeepFreezeContentTest`、`DeepFreezeTablesTest`、
   `FrostbiteGameplayTest`、`FrozenFeaturesTest` 与 `JukeboxPlaylistTest`；`mods:biomes` 共 3 项；
   `mods:kit` 共 7 项（`BaseBlockShapeTest`、`ResourceTsvTest`、`ShapeTableTest`）；其余 19 个主题包
-  各 1 项注册/归属测试。`app` 共 5 项（含 `ContentOwnershipTest` 运行期归属校验与 `GameRuntimeTest`
-  的 profile/注册表断言），`tools` 中的 `StartupPerformanceTest` 测量加载全部 22 个可加载模组
+  各 1 项注册/归属测试。`app` 共 6 项（含 `ContentOwnershipTest` 运行期归属校验与 `GameRuntimeTest`
+  的水扩散/下落、profile/注册表断言），`engine` 共 36 项（含 `LiquidPlacementTest` 2 项）；
+  `tools` 中的 `StartupPerformanceTest` 测量加载全部 22 个可加载模组
   jar 时的冷/热加载器启动。这些测试共同覆盖形状/标签/战利品一致性、资源表解析与失败诊断、
   存档往返、生物群系选择、洞穴、矿石矿脉、行为钩子以及可复现的 tick/实体/AI/碰撞/流体/配方/
   战利品/查询/区块基准；加载器测试还验证 `ModClassLoader` 共享 `dev.modvoxel.mods.kit.*`

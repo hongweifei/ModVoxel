@@ -45,9 +45,10 @@
   按数据包顺序调用 `ClientListener` 回调，响应 keepalive 请求，关联编辑结果并记录断开原因。
   客户端写入由写锁串行化，可从任意线程发起。
 
-世界/玩家变更始终发生在服务器 tick 线程上。方块放置/破坏事件（`BlockPlaceEvent`、
-`BlockBreakEvent`）会广播外部宿主/模组所做的变更；在经校验的服务器方块编辑期间，tick 线程
-的抑制标志会防止重复广播（见 §7）。停止时会等待 tick 线程结束，分离已打开的容器（光标物品
+世界/玩家变更始终发生在服务器 tick 线程上。`ServerLifecycle` 以 `EventPriority.LOWEST` 订阅
+`BlockStateChangedEvent`，把所有方块状态变化（包括放置/破坏、流体级别/下落变化以及岩浆/水反应）
+统一广播到客户端；`DedicatedServer.setBlock` 同样通过 `World.setBlockState` 触发该状态事件广播。
+在经校验的服务器方块编辑期间，tick 线程的抑制标志会防止重复广播（见 §7）。停止时会等待 tick 线程结束，分离已打开的容器（光标物品
 返回物品栏），对在线玩家数据做快照，断开客户端，在配置了存档时通过
 `GameRuntime.save(saveFile)` 保存世界，写入 `<save>.players` sidecar，并关闭运行时。
 `stop`/`close` 是幂等的。
@@ -361,11 +362,12 @@ revision；过期 revision 会以 `ContainerReject(..., "Stale container revisio
   拒绝；成功时广播一次 `BlockChange`，在发送接受结果之前发送物品栏快照（若发生变化），
   并按引擎规则插入掉落物/消耗工具耐久。
 - **PLACE**：`target` 是放置位置，`face` 是从被点击的支撑方块指向 `target` 的方向
-  （`clicked = target.offset(direction.opposite())`）。校验当前目标可替换、被点击的支撑
-  方块不可替换且在边界内、手持堆叠非空且可放置、放置方块的 AABB 不与玩家 AABB
-  （0.6 × 1.8）相交。调用
-  `BlockActions.tryPlace(world, events, inventory, hotbarSlot, target)`；事件被取消则
-  拒绝；成功时广播一次 `BlockChange`，若物品栏发生变化则发送物品栏快照，然后发送接受结果。
+  （`clicked = target.offset(direction.opposite())`）。校验当前目标可替换或为液体（源状态与流动状态）、
+  被点击的支撑方块不可替换且不是液体且在边界内、手持堆叠非空且可放置、放置方块的 AABB 不与玩家 AABB
+  （0.6 × 1.8）相交；判定与引擎 `BlockActions.canReplaceForPlacement` 一致。调用
+  `BlockActions.tryPlace(world, events, inventory, hotbarSlot, target)`，在放置事件前后再次检查目标状态；
+  事件被取消则拒绝；成功时广播一次 `BlockChange`，若物品栏发生变化则发送物品栏快照，然后发送接受结果。
+  放置替换液体后，流体模拟重新调度邻接单元，后续级别/下落变化通过状态事件继续广播。
 - 拒绝时在同一 tick 发送
   `BlockEditResult(sequenceId, false, reason, correctedState)`，且永不修改世界/物品栏。
   `correctedState` 在可用时（已加载/在触及距离内）为权威目标状态；对于越界、未加载且超出
@@ -512,9 +514,9 @@ stderr。`await(Predicate<ClientState>, Duration)` 和 `awaitDisconnected(Durati
 （`modvoxel.baseJar` 仍可用于聚焦的单模组检查）。
 
 集成测试共享 `NetworkIntegrationTestBase`（工作区/模组 jar 夹具、服务器/客户端辅助方法、
-`RecordingListener` 和原始帧连接），共 **14 项测试**：
+`RecordingListener` 和原始帧连接），共 **17 项测试**：
 
-- 集成测试：`ConnectionIntegrationTest`（1：状态/登录/区块/聊天/移动/断开与协议拒绝）、`InventoryAndBlockEditIntegrationTest`（1：物品栏快照/手持槽/权威同步、方块编辑与序列校验）、`SurvivalIntegrationTest`（1：生存默认值/更新/护甲/死亡/重生/疲劳/溺水/再生）、`ContainerIntegrationTest`（1：箱子与熔炉点击/查看者/拒绝/重同步）、`EntitySyncIntegrationTest`（1：实体生成/更新/移除/可见性）、`PersistenceIntegrationTest`（1：玩家 sidecar 持久化/恢复/损坏快速失败）与 `DedicatedServerMainTest`（1：CLI/环境变量优先级、启动、状态 ping 与优雅停止）。
+- 集成测试：`ConnectionIntegrationTest`（2：状态/登录/区块/聊天/移动/断开与协议拒绝；流体流动级别/下落状态广播）、`InventoryAndBlockEditIntegrationTest`（3：物品栏快照/手持槽/权威同步、方块编辑与序列校验；放置替换水/岩浆源与流动状态；放置到水源后邻接流体更新与客户端区块重建）、`SurvivalIntegrationTest`（1：生存默认值/更新/护甲/死亡/重生/疲劳/溺水/再生）、`ContainerIntegrationTest`（1：箱子与熔炉点击/查看者/拒绝/重同步）、`EntitySyncIntegrationTest`（1：实体生成/更新/移除/可见性）、`PersistenceIntegrationTest`（1：玩家 sidecar 持久化/恢复/损坏快速失败）与 `DedicatedServerMainTest`（1：CLI/环境变量优先级、启动、状态 ping 与优雅停止）。
 - 协议与编解码测试：`PrimitiveCodecTest`（1）、`PacketRoundTripTest`（1）、`MalformedFrameAndChunkCodecTest`（1）、`MalformedGameplayPacketsTest`（1）、`ContentFingerprintTest`（1）与 `InventoryCodecTest`（1）。
 - 默认配置资源测试：`ServerDefaultsTest`（1：`modvoxel:network/server-defaults.json` 的加载/缓存、与 `ServerConfig` 默认值一致性、缺失/尾随/重复键/未知字段/类型/范围错误快速失败）。
 
