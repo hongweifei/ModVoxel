@@ -3,12 +3,19 @@
   "id": "modvoxel.copper",
   "name": "ModVoxel Copper Family",
   "version": "0.1.0",
-  "description": "Original copper oxidation stages and waxed decorative family.",
+  "description": "铜材料、矿石、氧化阶段与打蜡建筑系列。",
   "entrypoints": [
     "dev.modvoxel.mods.copper.CopperMod"
   ],
   "dependencies": [
-    {"id": "modvoxel.base", "version": "*"}
+    {
+      "id": "modvoxel.base",
+      "version": "^0.1.0"
+    },
+    {
+      "id": "modvoxel.stone",
+      "version": "^0.1.0"
+    }
   ],
   "optionalDependencies": []
 }

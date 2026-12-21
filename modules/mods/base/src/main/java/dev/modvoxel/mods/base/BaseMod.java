@@ -14,22 +14,21 @@ import dev.modvoxel.api.content.ParticleSettings;
 import dev.modvoxel.api.mod.ModContext;
 import dev.modvoxel.api.mod.ModInitializer;
 import dev.modvoxel.api.registry.Registries;
-import dev.modvoxel.api.registry.RegistryAccess;
 import dev.modvoxel.api.registry.TagKey;
 
 import java.util.List;
 
 /**
- * 内置基础内容模组入口点。入门方块/物品、扩展的世界内容、奇偶校验表和流体/世界定义仅使用公共 API 通过此包中的内聚帮助程序注册；没有捆绑任何原始资产或代码。
+ * 核心内容模组入口点：核心契约、流体与维度、共享方块实体契约、共享标签词汇、核心自检内容及官方路径注册基线。
  */
 public final class BaseMod implements ModInitializer {
 
     public static final String NAMESPACE = "modvoxel.base";
 
-    /** 物品标签包含木板状建筑物品；用于制作配方。 */
+    /** 物品标签包含木板状建筑物品；由木材主题绑定成员。 */
     public static final TagKey<Item> PLANKS = TagKey.of(Registries.ITEM, NAMESPACE, "planks");
 
-    /** 物品包含棒状手柄的标签物品；由工具配方使用。 */
+    /** 物品包含棒状手柄的标签物品；由工具和合成配方使用。 */
     public static final TagKey<Item> STICKS = TagKey.of(Registries.ITEM, NAMESPACE, "sticks");
 
     public static final String WATER_LEVEL_PROPERTY = "level";
@@ -54,16 +53,14 @@ public final class BaseMod implements ModInitializer {
     @Override
     public void onInitialize(ModContext context) {
         BaseStarterContent.register(context);
-        ExpandedContent.register(context);
-        ParityContent.register(context);
+        BaseBlockEntities.register(context);
         BaseFluidContent.register(context);
+        ParityContent.register(context);
+        dev.modvoxel.mods.kit.BlockBehaviorEngine.registerEvents(context);
 
-        RegistryAccess registries = context.registries();
-        registries.register(Registries.ENCHANTMENT, id("sure_grip"),
-                new Enchantment(new EnchantmentSettings(3, EnchantmentRarity.UNCOMMON, 5, 35, false)));
-        registries.register(Registries.PARTICLE, id("ember_mote"),
+        context.registries().register(Registries.PARTICLE, id("ember_mote"),
                 new Particle(new ParticleSettings(24, 0.06, -0.01, true)));
-        registries.register(Registries.MENU, id("inventory"),
+        context.registries().register(Registries.MENU, id("inventory"),
                 new Menu(new MenuSettings(36, true, "menu.modvoxel.base.inventory")));
     }
 

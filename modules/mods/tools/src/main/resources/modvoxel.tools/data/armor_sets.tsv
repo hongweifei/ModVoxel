@@ -1,6 +1,0 @@
-# 盔甲材料组：材料名、四件耐久度、四件护甲点、韧性值与合成原料路径。
-leather	55	80	75	65	1	3	2	1	0.0	leather
-chainmail	165	240	225	195	2	5	4	1	0.0	iron_ingot
-golden	77	112	105	91	2	5	3	1	0.0	gold_ingot
-diamond	363	528	495	429	3	8	6	3	2.0	diamond
-netherite	407	592	555	481	3	8	6	3	3.0	netherite_ingot

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "modvoxel.tuff",
+  "name": "ModVoxel Tuff",
+  "version": "0.1.0",
+  "description": "凝灰岩及变体建筑系列。",
+  "entrypoints": ["dev.modvoxel.mods.tuff.TuffMod"],
+  "dependencies": [
+    {"id": "modvoxel.base", "version": "^0.1.0"}
+  ],
+  "optionalDependencies": []
+}

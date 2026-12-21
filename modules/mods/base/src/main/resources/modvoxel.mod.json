@@ -3,10 +3,8 @@
   "id": "modvoxel.base",
   "name": "ModVoxel Base Content",
   "version": "0.1.0",
-  "description": "Original starter content registered entirely through the public ModVoxel API.",
-  "entrypoints": [
-    "dev.modvoxel.mods.base.BaseMod"
-  ],
+  "description": "核心基础、流体、维度、共享材料、共享方块实体契约与未实现主题占位注册。",
+  "entrypoints": ["dev.modvoxel.mods.base.BaseMod"],
   "dependencies": [],
   "optionalDependencies": []
 }

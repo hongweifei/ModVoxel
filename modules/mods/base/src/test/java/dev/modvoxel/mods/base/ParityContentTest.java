@@ -45,9 +45,9 @@ class ParityContentTest {
     private void registersFullOfficialIdentifierCoverageAcrossRegistries() {
         BaseTestHarness harness = BaseTestHarness.boot();
         assertEquals(1314, harness.registries.registry(Registries.BLOCK).size());
-        assertEquals(1694, harness.registries.registry(Registries.ITEM).size());
-        assertEquals(984, harness.recipes.size());
-        assertEquals(1206, harness.registries.registry(Registries.LOOT_TABLE).size());
+        assertEquals(1691, harness.registries.registry(Registries.ITEM).size());
+        assertEquals(1079, harness.recipes.size());
+        assertEquals(1209, harness.registries.registry(Registries.LOOT_TABLE).size());
         assertEquals(69, harness.registries.registry(Registries.BIOME).size());
         assertEquals(164, harness.registries.registry(Registries.ENTITY_TYPE).size());
         assertEquals(42, harness.registries.registry(Registries.MOB_EFFECT).size());
@@ -106,13 +106,13 @@ class ParityContentTest {
         assertEquals(3, harness.block("candle_cake").settings().lightEmission());
 
         Biome end = harness.registries.registry(Registries.BIOME)
-                .getOrThrow(base("the_end"));
-        assertEquals(base("end_stone"), end.settings().surfaceBlock());
+                .getOrThrow(ContentIds.id(ContentIds.BIOMES, "the_end"));
+        assertEquals(ContentIds.id(ContentIds.END_BLOCKS, "end_stone"), end.settings().surfaceBlock());
         Biome nether = harness.registries.registry(Registries.BIOME)
-                .getOrThrow(base("nether_wastes"));
-        assertEquals(base("netherrack"), nether.settings().surfaceBlock());
+                .getOrThrow(ContentIds.id(ContentIds.BIOMES, "nether_wastes"));
+        assertEquals(ContentIds.id(ContentIds.NETHER_STONE, "netherrack"), nether.settings().surfaceBlock());
         Biome caves = harness.registries.registry(Registries.BIOME)
-                .getOrThrow(base("sulfur_caves"));
+                .getOrThrow(ContentIds.id(ContentIds.BIOMES, "sulfur_caves"));
         assertTrue(caves.settings().temperature() > 1.0);
 
         EntityType zombie = harness.registries.registry(Registries.ENTITY_TYPE)
@@ -136,12 +136,12 @@ class ParityContentTest {
         assertEquals(1, mending.settings().maxLevel());
 
         Menu anvil = harness.registries.registry(Registries.MENU)
-                .getOrThrow(base("anvil"));
+                .getOrThrow(ContentIds.id(ContentIds.WORKSTATIONS, "anvil"));
         assertEquals(3, anvil.settings().slots());
         assertTrue(anvil.settings().includesPlayerInventory());
 
         Particle freezingParticle = harness.registries.registry(Registries.PARTICLE)
-                .getOrThrow(base("freezing"));
+                .getOrThrow(ContentIds.id(ContentIds.DEEP_FREEZE, "freezing"));
         assertEquals(20, freezingParticle.settings().maxAge());
         SoundEvent hurt = harness.registries.registry(Registries.SOUND_EVENT)
                 .getOrThrow(base("entity.player.hurt"));

@@ -1,0 +1,16 @@
+# 菜单路径、槽位数量与是否包含玩家物品栏。
+anvil	3	true
+beacon	1	false
+blast_furnace	27	true
+brewing_stand	27	true
+cartography_table	3	true
+crafting	27	true
+enchantment	2	true
+furnace	27	true
+grindstone	2	true
+lectern	1	false
+loom	4	false
+shulker_box	54	true
+smithing	4	true
+smoker	27	true
+stonecutter	1	false

@@ -9,6 +9,7 @@ dependencies {
     implementation(project(":mods:kit"))
 
     testImplementation(project(":mods:base"))
+    testImplementation(project(":mods:biomes"))
     testImplementation(testFixtures(project(":mods:base")))
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)

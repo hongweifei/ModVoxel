@@ -16,33 +16,23 @@ class ResourceTableTest {
 
     private static final ResourceLocation BLOCKS_RESOURCE =
             ResourceLocation.of(BaseMod.NAMESPACE, "data/parity/blocks.tsv");
-    private static final ResourceLocation ORES_RESOURCE =
-            ResourceLocation.of(BaseMod.NAMESPACE, "data/expanded/ores.tsv");
 
     @Test
     void loadsAllBaseResourceTablesFromTheBaselineModClasspath() {
         try (ResourceManager resources = new ClasspathResourceManager(
                 "base-resource-test", ResourceTableTest.class.getClassLoader())) {
             ParityTables parity = ParityTables.load(resources);
-            assertEquals(376, parity.blocks().size());
-            assertEquals(656, parity.items().size());
-            assertEquals(30, parity.biomes().size());
+            assertEquals(155, parity.blocks().size());
+            assertEquals(433, parity.items().size());
+            assertEquals(0, parity.biomes().size());
             assertEquals(160, parity.entities().size());
             assertEquals(40, parity.effects().size());
             assertEquals(43, parity.enchantments().size());
-            assertEquals(39, parity.blockEntities().size());
-            assertEquals(26, parity.menus().size());
-            assertEquals(128, parity.particles().size());
+            assertEquals(26, parity.blockEntities().size());
+            assertEquals(11, parity.menus().size());
+            assertEquals(127, parity.particles().size());
             assertEquals(2049, parity.sounds().size());
-            assertEquals(6, parity.cooking().size());
-
-            ExpandedTables expanded = ExpandedTables.load(resources);
-            assertEquals(7, expanded.ores().size());
-            assertEquals(15, expanded.items().size());
-            assertEquals(2, expanded.tools().size());
-            assertEquals(2, expanded.armor().size());
-            assertEquals(15, expanded.cooking().size());
-            assertEquals(3, expanded.biomes().size());
+            assertEquals(0, parity.cooking().size());
         }
     }
 
@@ -61,13 +51,6 @@ class ResourceTableTest {
             ResourceException pathFailure = assertThrows(ResourceException.class,
                     () -> ParityTables.load(badPath));
             assertTrue(pathFailure.getMessage().contains("invalid path"));
-
-            ResourceManager malformedColumns = override(delegate, ORES_RESOURCE,
-                    "coal_ore\tdeepslate_coal_ore\n");
-            ResourceException columnFailure = assertThrows(ResourceException.class,
-                    () -> ExpandedTables.load(malformedColumns));
-            assertEquals(ORES_RESOURCE.toString(), columnFailure.resourceId());
-            assertTrue(columnFailure.getMessage().contains("expected 6"));
         }
         try (ResourceManager empty = new ResourceManager() {
             @Override

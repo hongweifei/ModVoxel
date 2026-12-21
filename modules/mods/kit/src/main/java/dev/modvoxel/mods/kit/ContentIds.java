@@ -25,18 +25,47 @@ public final class ContentIds {
     public static final String BASE = "modvoxel.base";
     public static final String COLOR = "modvoxel.color";
     public static final String COPPER = "modvoxel.copper";
-    public static final String DEEP_FREEZE = "modvoxel.deepfreeze";
-    public static final String STONE = "modvoxel.stone";
-    public static final String TOOLS = "modvoxel.tools";
     public static final String WOOD = "modvoxel.wood";
-    public static final String WORLDGEN = "modvoxel.worldgen";
+    public static final String STONE = "modvoxel.stone";
+    public static final String DEEPSLATE = "modvoxel.deepslate";
+    public static final String TUFF = "modvoxel.tuff";
+    public static final String DRIPSTONE = "modvoxel.dripstone";
+    public static final String NETHER_STONE = "modvoxel.nether_stone";
+    public static final String SANDSTONE = "modvoxel.sandstone";
+    public static final String OCEAN_BLOCKS = "modvoxel.ocean_blocks";
+    public static final String END_BLOCKS = "modvoxel.end_blocks";
+    public static final String AMETHYST = "modvoxel.amethyst";
+    public static final String SCULK = "modvoxel.sculk";
+    public static final String EARTH = "modvoxel.earth";
+    public static final String MINERALS = "modvoxel.minerals";
+    public static final String EQUIPMENT = "modvoxel.equipment";
+    public static final String FARMING = "modvoxel.farming";
+    public static final String FLORA = "modvoxel.flora";
+    public static final String WORKSTATIONS = "modvoxel.workstations";
+    public static final String BIOMES = "modvoxel.biomes";
+    public static final String DEEP_FREEZE = "modvoxel.deepfreeze";
 
     /** 按确定性查找顺序的内容命名空间。 */
     public static final List<String> CONTENT_NAMESPACES = List.of(
-            BASE, DEEP_FREEZE, COLOR, COPPER, WOOD, STONE, TOOLS, WORLDGEN);
+            BASE, DEEP_FREEZE, FLORA, EARTH, FARMING, WOOD, STONE, DEEPSLATE, TUFF,
+            DRIPSTONE, MINERALS, COPPER, NETHER_STONE, SANDSTONE, OCEAN_BLOCKS, END_BLOCKS,
+            AMETHYST, SCULK, EQUIPMENT, WORKSTATIONS, COLOR, BIOMES);
+
+    /** 原版 26.4.1 主题模块命名空间，用于测试和诊断。 */
+    public static final List<String> THEME_NAMESPACES = List.of(
+            STONE, DEEPSLATE, TUFF, DRIPSTONE, NETHER_STONE, SANDSTONE, OCEAN_BLOCKS,
+            END_BLOCKS, AMETHYST, SCULK, EARTH, MINERALS, EQUIPMENT, FARMING, FLORA,
+            WORKSTATIONS, BIOMES, DEEP_FREEZE, COLOR, COPPER, WOOD);
 
     public static final TagKey<Item> PLANKS = itemTag("planks");
     public static final TagKey<Item> STICKS = itemTag("sticks");
+    public static final TagKey<Block> SUPPORT_PLANTS = blockTag("support_plants");
+    public static final TagKey<Block> AQUATIC_PLANTS = blockTag("aquatic_plants");
+    public static final TagKey<Block> GRAVITY_BLOCKS = blockTag("gravity_blocks");
+    public static final TagKey<Block> ORES = blockTag("ores");
+    public static final TagKey<Block> STONE_ORES = blockTag("stone_ores");
+    public static final TagKey<Block> DEEPSLATE_ORES = blockTag("deepslate_ores");
+    public static final TagKey<Item> FUELS = itemTag("fuels");
 
     /** 由客户端实体渲染器消耗的共享视觉标志。 */
     public static final ResourceLocation FREEZING_SHAKING_FLAG =

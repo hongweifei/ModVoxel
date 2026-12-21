@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "modvoxel.nether_stone",
+  "name": "ModVoxel Nether Stone",
+  "version": "0.1.0",
+  "description": "下界岩、灵魂方块、下界砖、黑石、玄武岩、黑曜石与石英建筑族。",
+  "entrypoints": ["dev.modvoxel.mods.nether_stone.NetherStoneMod"],
+  "dependencies": [
+    {"id": "modvoxel.base", "version": "^0.1.0"},
+    {"id": "modvoxel.minerals", "version": "^0.1.0"}
+  ],
+  "optionalDependencies": []
+}

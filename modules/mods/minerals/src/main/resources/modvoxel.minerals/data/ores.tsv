@@ -1,0 +1,8 @@
+# 矿石路径、深板岩对应、掉落物、石质硬度、深板岩硬度与工具。
+coal_ore	deepslate_coal_ore	coal	3.0	4.5	PICKAXE
+iron_ore	deepslate_iron_ore	raw_iron	3.0	4.5	PICKAXE
+gold_ore	deepslate_gold_ore	raw_gold	3.0	4.5	PICKAXE
+diamond_ore	deepslate_diamond_ore	diamond	3.0	4.5	PICKAXE
+redstone_ore	deepslate_redstone_ore	redstone	3.0	4.5	PICKAXE
+lapis_ore	deepslate_lapis_ore	lapis_lazuli	3.0	4.5	PICKAXE
+emerald_ore	deepslate_emerald_ore	emerald	3.0	4.5	PICKAXE

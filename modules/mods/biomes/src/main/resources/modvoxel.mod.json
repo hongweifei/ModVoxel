@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "modvoxel.biomes",
+  "name": "ModVoxel Biomes",
+  "version": "0.1.0",
+  "description": "全部官方群系与气候群系源定义。",
+  "entrypoints": ["dev.modvoxel.mods.biomes.BiomesMod"],
+  "dependencies": [
+    {"id": "modvoxel.base", "version": "^0.1.0"},
+    {"id": "modvoxel.wood", "version": "^0.1.0"},
+    {"id": "modvoxel.earth", "version": "^0.1.0"},
+    {"id": "modvoxel.stone", "version": "^0.1.0"},
+    {"id": "modvoxel.sandstone", "version": "^0.1.0"},
+    {"id": "modvoxel.deepslate", "version": "^0.1.0"},
+    {"id": "modvoxel.dripstone", "version": "^0.1.0"},
+    {"id": "modvoxel.nether_stone", "version": "^0.1.0"},
+    {"id": "modvoxel.end_blocks", "version": "^0.1.0"},
+    {"id": "modvoxel.color", "version": "^0.1.0"},
+    {"id": "modvoxel.deepfreeze", "version": "^0.1.0"}
+  ],
+  "optionalDependencies": []
+}

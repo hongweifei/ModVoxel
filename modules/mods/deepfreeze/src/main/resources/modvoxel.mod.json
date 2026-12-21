@@ -3,12 +3,12 @@
   "id": "modvoxel.deepfreeze",
   "name": "ModVoxel Deep Freeze Content",
   "version": "0.1.0",
-  "description": "Original Deep Freeze content: ice families, Frostbite, freezing and jukebox playlist.",
-  "entrypoints": [
-    "dev.modvoxel.mods.deepfreeze.DeepFreezeMod"
-  ],
+  "description": "26.4 冰主题方块、物品、群系、特征、冻结效果、药水/进度数据与播放列表。",
+  "entrypoints": ["dev.modvoxel.mods.deepfreeze.DeepFreezeMod"],
   "dependencies": [
-    {"id": "modvoxel.base", "version": "*"}
+    {"id": "modvoxel.base", "version": "^0.1.0"},
+    {"id": "modvoxel.stone", "version": "^0.1.0"},
+    {"id": "modvoxel.workstations", "version": "^0.1.0"}
   ],
   "optionalDependencies": []
 }

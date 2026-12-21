@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "modvoxel.sculk",
+  "name": "ModVoxel Sculk",
+  "version": "0.1.0",
+  "description": "幽匿家族、方块实体、远古城市遗物与回响物品。",
+  "entrypoints": ["dev.modvoxel.mods.sculk.SculkMod"],
+  "dependencies": [
+    {"id": "modvoxel.base", "version": "^0.1.0"}
+  ],
+  "optionalDependencies": []
+}

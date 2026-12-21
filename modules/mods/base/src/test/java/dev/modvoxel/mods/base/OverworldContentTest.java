@@ -191,7 +191,7 @@ class OverworldContentTest {
         breadGrid.set(0, 0, ItemStack.of(harness.item("wheat"), 1));
         breadGrid.set(0, 1, ItemStack.of(harness.item("wheat"), 1));
         breadGrid.set(0, 2, ItemStack.of(harness.item("wheat"), 1));
-        assertEquals(ContentIds.id(ContentIds.TOOLS, "bread"),
+        assertEquals(ContentIds.id(ContentIds.FARMING, "bread"),
                 harness.recipes.find(breadGrid).orElseThrow().recipeId());
 
         var glazed = harness.recipes.findCooking(ItemStack.of(harness.item("white_terracotta"), 1),

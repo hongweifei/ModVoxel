@@ -15,6 +15,7 @@ import dev.modvoxel.api.math.Vec3;
 import dev.modvoxel.api.registry.Registries;
 import dev.modvoxel.api.registry.Registry;
 import dev.modvoxel.api.registry.RegistryKey;
+import dev.modvoxel.mods.kit.ContentIds;
 import dev.modvoxel.engine.action.BlockActions;
 import dev.modvoxel.engine.block.ChestBlockEntity;
 import dev.modvoxel.engine.block.FurnaceBlockEntity;
@@ -78,10 +79,10 @@ class ExpandedContentTest {
                 assertSame(harness.item(expectedDrops.get(index)), rolled.get(0).item(), path);
             }
         }
-        assertEquals(16, harness.registries.tags().members(ExpandedContent.TAG_ORES).size());
-        assertEquals(8, harness.registries.tags().members(ExpandedContent.TAG_STONE_ORES).size());
-        assertEquals(8, harness.registries.tags().members(ExpandedContent.TAG_DEEPSLATE_ORES).size());
-        assertEquals(210, harness.registries.tags().members(ExpandedContent.TAG_FUELS).size());
+        assertEquals(18, harness.registries.tags().members(ContentIds.ORES).size());
+        assertEquals(8, harness.registries.tags().members(ContentIds.STONE_ORES).size());
+        assertEquals(8, harness.registries.tags().members(ContentIds.DEEPSLATE_ORES).size());
+        assertEquals(210, harness.registries.tags().members(ContentIds.FUELS).size());
 
         assertEquals(1600, harness.item("coal").settings().fuelTicks());
         assertEquals(1600, harness.item("charcoal").settings().fuelTicks());
@@ -117,9 +118,9 @@ class ExpandedContentTest {
         assertTrue(harness.registries.tags().isTagged(EquipmentSlot.HEAD.tag(), helmetKey));
 
         BlockEntityType chestType = harness.registries.registry(Registries.BLOCK_ENTITY_TYPE)
-                .getOrThrow(harness.id("chest"));
+                .getOrThrow(ContentIds.base("chest"));
         BlockEntityType furnaceType = harness.registries.registry(Registries.BLOCK_ENTITY_TYPE)
-                .getOrThrow(harness.id("furnace"));
+                .getOrThrow(ContentIds.base("furnace"));
         assertEquals(27, chestType.settings().inventorySlots());
         assertFalse(chestType.settings().ticking());
         assertEquals(3, furnaceType.settings().inventorySlots());
@@ -152,8 +153,8 @@ class ExpandedContentTest {
 
     private void cookingStonecuttingAndStationRecipesMatch() {
         BaseTestHarness harness = BaseTestHarness.boot();
-        assertEquals(51, harness.recipes.cookingRecipeCount());
-        assertEquals(95, harness.recipes.stonecuttingRecipeCount());
+        assertEquals(57, harness.recipes.cookingRecipeCount());
+        assertEquals(109, harness.recipes.stonecuttingRecipeCount());
 
         CookingResult rawIron = harness.recipes.findCooking(ItemStack.of(harness.item("raw_iron"), 1)).orElseThrow();
         assertEquals(harness.id("smelt_raw_iron"), rawIron.recipeId());
@@ -190,8 +191,8 @@ class ExpandedContentTest {
         assertEquals(1, packedIceCuts.get(0).result().count());
         assertEquals(2, packedIceCuts.get(1).result().count());
         assertSame(harness.item("packed_ice_brick_slab"), packedIceCuts.get(1).result().item());
-        assertEquals(4, harness.recipes.findStonecutting(ItemStack.of(harness.item("calcite"), 1)).size());
-        assertEquals(3, harness.recipes.findStonecutting(
+        assertEquals(12, harness.recipes.findStonecutting(ItemStack.of(harness.item("calcite"), 1)).size());
+        assertEquals(4, harness.recipes.findStonecutting(
                 ItemStack.of(harness.item("polished_calcite"), 1)).size());
         assertEquals(3, harness.recipes.findStonecutting(
                 ItemStack.of(harness.item("polished_calcite_bricks"), 1)).size());
@@ -210,7 +211,7 @@ class ExpandedContentTest {
             }
         }
         CraftingResult chest = harness.recipes.craft(grid).orElseThrow();
-        assertEquals(harness.id("chest"), chest.recipeId());
+        assertEquals(ContentIds.id(ContentIds.WORKSTATIONS, "chest"), chest.recipeId());
         assertSame(harness.item("chest"), chest.result().item());
 
         Item cobblestone = harness.item("cobblestone");
@@ -223,7 +224,7 @@ class ExpandedContentTest {
             }
         }
         CraftingResult furnace = harness.recipes.craft(grid).orElseThrow();
-        assertEquals(harness.id("furnace"), furnace.recipeId());
+        assertEquals(ContentIds.id(ContentIds.WORKSTATIONS, "furnace"), furnace.recipeId());
         assertSame(harness.item("furnace"), furnace.result().item());
 
         Item ironIngot = harness.item("iron_ingot");

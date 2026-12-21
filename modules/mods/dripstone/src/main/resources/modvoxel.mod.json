@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "modvoxel.dripstone",
+  "name": "ModVoxel Dripstone",
+  "version": "0.1.0",
+  "description": "滴水石块与滴水石锥。",
+  "entrypoints": ["dev.modvoxel.mods.dripstone.DripstoneMod"],
+  "dependencies": [
+    {"id": "modvoxel.base", "version": "^0.1.0"}
+  ],
+  "optionalDependencies": []
+}

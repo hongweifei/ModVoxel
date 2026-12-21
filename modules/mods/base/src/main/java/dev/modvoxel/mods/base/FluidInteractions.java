@@ -1,11 +1,14 @@
 package dev.modvoxel.mods.base;
 
+import dev.modvoxel.api.ResourceLocation;
 import dev.modvoxel.api.content.Block;
 import dev.modvoxel.api.content.BlockProperty;
 import dev.modvoxel.api.content.BlockState;
 import dev.modvoxel.api.math.BlockPos;
 import dev.modvoxel.api.math.Direction;
 import dev.modvoxel.api.mod.ModContext;
+import dev.modvoxel.api.registry.Registries;
+import dev.modvoxel.api.registry.Registry;
 import dev.modvoxel.engine.block.BlockStateChangeFastEvent;
 import dev.modvoxel.engine.world.World;
 
@@ -24,9 +27,9 @@ final class FluidInteractions {
 
     private final Block waterBlock;
     private final Block lavaBlock;
-    private final Block stone;
-    private final Block cobblestone;
-    private final Block obsidian;
+    private final ResourceLocation stoneId;
+    private final ResourceLocation cobblestoneId;
+    private final ResourceLocation obsidianId;
     private final BlockProperty<Integer> levelProperty;
     private final BlockProperty<Boolean> fallingProperty;
     private final int sourceLevel;
@@ -34,14 +37,14 @@ final class FluidInteractions {
     private FluidInteractions(
             Block waterBlock,
             Block lavaBlock,
-            Block stone,
-            Block cobblestone,
-            Block obsidian) {
+            ResourceLocation stoneId,
+            ResourceLocation cobblestoneId,
+            ResourceLocation obsidianId) {
         this.waterBlock = Objects.requireNonNull(waterBlock, "waterBlock");
         this.lavaBlock = Objects.requireNonNull(lavaBlock, "lavaBlock");
-        this.stone = Objects.requireNonNull(stone, "stone");
-        this.cobblestone = Objects.requireNonNull(cobblestone, "cobblestone");
-        this.obsidian = Objects.requireNonNull(obsidian, "obsidian");
+        this.stoneId = Objects.requireNonNull(stoneId, "stoneId");
+        this.cobblestoneId = Objects.requireNonNull(cobblestoneId, "cobblestoneId");
+        this.obsidianId = Objects.requireNonNull(obsidianId, "obsidianId");
         this.levelProperty = intProperty(waterBlock, BaseMod.WATER_LEVEL_PROPERTY);
         this.fallingProperty = boolProperty(waterBlock, BaseMod.WATER_FALLING_PROPERTY);
         requireProperty(lavaBlock, levelProperty);
@@ -53,9 +56,9 @@ final class FluidInteractions {
             ModContext context,
             Block waterBlock,
             Block lavaBlock,
-            Block stone,
-            Block cobblestone,
-            Block obsidian) {
+            ResourceLocation stone,
+            ResourceLocation cobblestone,
+            ResourceLocation obsidian) {
         Objects.requireNonNull(context, "context");
         FluidInteractions interactions = new FluidInteractions(
                 waterBlock, lavaBlock, stone, cobblestone, obsidian);
@@ -87,19 +90,20 @@ final class FluidInteractions {
             }
             BlockState lavaState = isLava ? changed : neighbor;
             BlockState waterState = isWater ? changed : neighbor;
-            Block replacement = reaction(lavaState, waterState);
+            Block replacement = reaction(world, lavaState, waterState);
             world.setBlockState(x, y, z, replacement.defaultState());
         }
     }
 
-    private Block reaction(BlockState lavaState, BlockState waterState) {
+    private Block reaction(World world, BlockState lavaState, BlockState waterState) {
+        Registry<Block> blocks = world.registries().registry(Registries.BLOCK);
         if (isSource(lavaState)) {
-            return obsidian;
+            return blocks.getOrThrow(obsidianId);
         }
         if (isSource(waterState)) {
-            return stone;
+            return blocks.getOrThrow(stoneId);
         }
-        return cobblestone;
+        return blocks.getOrThrow(cobblestoneId);
     }
 
     private boolean isSource(BlockState state) {

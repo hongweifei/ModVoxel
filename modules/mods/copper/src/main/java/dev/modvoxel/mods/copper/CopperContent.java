@@ -2,10 +2,15 @@ package dev.modvoxel.mods.copper;
 
 import dev.modvoxel.api.ResourceLocation;
 import dev.modvoxel.api.content.BlockSettings;
+import dev.modvoxel.api.content.CookingMethod;
+import dev.modvoxel.api.content.CookingRecipe;
 import dev.modvoxel.api.content.ItemIngredient;
 import dev.modvoxel.api.content.ShapedRecipe;
 import dev.modvoxel.api.content.ShapelessRecipe;
 import dev.modvoxel.api.content.ToolClass;
+import dev.modvoxel.api.mod.ModContext;
+import dev.modvoxel.mods.kit.FamilySupport;
+import dev.modvoxel.mods.kit.OreVeinFeature;
 import dev.modvoxel.mods.kit.BaseBlockShapes;
 import dev.modvoxel.mods.kit.ContentCatalog;
 import dev.modvoxel.mods.kit.ContentIds;
@@ -32,13 +37,20 @@ final class CopperContent {
     private CopperContent() {
     }
 
-    static void register(ContentCatalog catalog) {
+    static void register(ModContext context) {
+        ContentCatalog catalog = new ContentCatalog(context);
         ALL_COPPER_BLOCKS.clear();
         List<Stage> stages = loadStages(catalog);
         List<BlockKind> blockKinds = loadBlockKinds(catalog);
         List<String> waxedSuffixes = loadWaxedSuffixes(catalog);
-        catalog.ensureItem("honeycomb", null);
         catalog.ensureItem("copper_nugget", null);
+        catalog.ensureItem("raw_copper", null);
+        catalog.ensureItem("copper_ingot", null);
+        registerCopperOres(catalog);
+        registerCopperCooking(catalog);
+        OreVeinFeature.registerEvents(context, List.of(new OreVeinFeature.OrePair(
+                ContentIds.id(ContentIds.COPPER, "copper_ore"),
+                ContentIds.id(ContentIds.COPPER, "deepslate_copper_ore"))));
         // 基础铜锭方块及其装饰性切割。
         registerStage(catalog, 0, false, stages, blockKinds);
         registerRecipesForStage(catalog, 0, false, stages);
@@ -52,6 +64,26 @@ final class CopperContent {
             registerWaxedRecipes(catalog, stage, stages, waxedSuffixes);
         }
         bindTags(catalog);
+    }
+
+    private static void registerCopperOres(ContentCatalog catalog) {
+        catalog.ensureBlock("copper_ore", () -> Shapes.full(3.0f, ToolClass.PICKAXE), null, "raw_copper", 1);
+        catalog.ensureBlock("deepslate_copper_ore", () -> Shapes.full(4.5f, ToolClass.PICKAXE),
+                null, "raw_copper", 1);
+        FamilySupport.simpleBlock(catalog, "raw_copper_block", 5.0f, ToolClass.PICKAXE, "raw_copper_block");
+        FamilySupport.blockFromNine(catalog, "raw_copper", "raw_copper_block");
+    }
+
+    private static void registerCopperCooking(ContentCatalog catalog) {
+        catalog.registerRecipe("smelt_raw_copper", new CookingRecipe(
+                ItemIngredient.of(catalog.id("raw_copper")), catalog.id("copper_ingot"), 1, 200,
+                CookingMethod.SMELTING));
+        catalog.registerRecipe("smelt_copper_ore", new CookingRecipe(
+                ItemIngredient.of(catalog.id("copper_ore")), catalog.id("copper_ingot"), 1, 200,
+                CookingMethod.SMELTING));
+        catalog.registerRecipe("smelt_deepslate_copper_ore", new CookingRecipe(
+                ItemIngredient.of(catalog.id("deepslate_copper_ore")), catalog.id("copper_ingot"), 1, 200,
+                CookingMethod.SMELTING));
     }
 
     private static List<Stage> loadStages(ContentCatalog catalog) {
@@ -318,6 +350,12 @@ final class CopperContent {
             catalog.bindBlockTag("copper", ALL_COPPER_BLOCKS);
             catalog.bindBlockTag("mineable/pickaxe", ALL_COPPER_BLOCKS);
         }
+        catalog.bindBlockTag("ores", "copper_ore", "deepslate_copper_ore");
+        catalog.bindBlockTag("stone_ores", "copper_ore");
+        catalog.bindBlockTag("deepslate_ores", "deepslate_copper_ore");
+        catalog.bindBlockTag("mineable/pickaxe", "copper_ore", "deepslate_copper_ore", "raw_copper_block");
+        catalog.bindBlockTag("copper_ores", "copper_ore", "deepslate_copper_ore");
+        catalog.bindItemTag("copper_ores", "copper_ore", "deepslate_copper_ore");
         catalog.bindItemTag("copper_tool_materials", "copper_ingot");
         catalog.bindItemTag("repairs_copper_armor", "copper_ingot");
         if (catalog.hasItem("copper_block")) {

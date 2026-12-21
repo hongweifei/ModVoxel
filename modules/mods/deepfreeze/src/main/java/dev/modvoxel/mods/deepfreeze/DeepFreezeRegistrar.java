@@ -17,6 +17,8 @@ import dev.modvoxel.api.content.ItemIngredient;
 import dev.modvoxel.api.content.ItemSettings;
 import dev.modvoxel.api.content.LootTable;
 import dev.modvoxel.api.content.MobEffect;
+import dev.modvoxel.api.content.Particle;
+import dev.modvoxel.api.content.ParticleSettings;
 import dev.modvoxel.api.content.MobEffectSettings;
 import dev.modvoxel.api.content.Recipe;
 import dev.modvoxel.api.content.ShapedRecipe;
@@ -61,6 +63,15 @@ final class DeepFreezeRegistrar {
                 new BlockEntitySettings(false, 27));
 
         // 支持方块。
+        RegistryKey<Block> iceKey = registerBlock("ice", BlockSettings.builder()
+                .hardness(0.5f).requiredTool(ToolClass.PICKAXE).slipperiness(0.98)
+                .lootTable(id("blocks/ice")).build());
+        RegistryKey<Block> blueIceKey = registerBlock("blue_ice", BlockSettings.builder()
+                .hardness(2.8f).requiredTool(ToolClass.PICKAXE).slipperiness(0.989)
+                .lootTable(id("blocks/blue_ice")).build());
+        RegistryKey<Block> frostedIceKey = registerBlock("frosted_ice", BlockSettings.builder()
+                .hardness(0.5f).requiredTool(ToolClass.PICKAXE).slipperiness(0.98)
+                .lootTable(id("blocks/frosted_ice")).build());
         RegistryKey<Block> calciteKey = registerBlock("calcite", BlockSettings.builder()
                 .hardness(0.75f).requiredTool(ToolClass.PICKAXE).lootTable(id("blocks/calcite")).build());
         RegistryKey<Block> packedIceKey = registerBlock("packed_ice", BlockSettings.builder()
@@ -153,6 +164,9 @@ final class DeepFreezeRegistrar {
                 .collisionShape(BaseBlockShapes::chest).outlineShape(BaseBlockShapes::chest).build());
 
         // 方块物品。
+        registerBlockItem("ice", iceKey);
+        registerBlockItem("blue_ice", blueIceKey);
+        registerBlockItem("frosted_ice", frostedIceKey);
         RegistryKey<Item> calciteItem = registerBlockItem("calcite", calciteKey);
         RegistryKey<Item> packedIceItem = registerBlockItem("packed_ice", packedIceKey);
         RegistryKey<Item> snowBlockItem = registerBlockItem("snow_block", snowBlockKey);
@@ -201,10 +215,11 @@ final class DeepFreezeRegistrar {
                 ItemSettings.builder().maxStackSize(1).build());
         RegistryKey<Item> spawnEggKey = registerItem("frostbite_spawn_egg",
                 ItemSettings.builder().spawnEntity(id("frostbite")).build());
-        RegistryKey<Item> rottenFleshKey = registerItem("rotten_flesh",
-                ItemSettings.builder().build());
 
         // 每个新的方块都有战利品表。
+        registerLootTable("blocks/ice", "ice", 1);
+        registerLootTable("blocks/blue_ice", "blue_ice", 1);
+        registerLootTable("blocks/frosted_ice", "frosted_ice", 1);
         registerLootTable("blocks/calcite", "calcite", 1);
         registerLootTable("blocks/packed_ice", "packed_ice", 1);
         registerLootTable("blocks/snow_block", "snow_block", 1);
@@ -284,15 +299,21 @@ final class DeepFreezeRegistrar {
                         new FreezingBehavior(TAG_FREEZE_IMMUNE, TAG_FREEZE_VULNERABLE)));
 
         // 标签。
-        bindTag(TAG_ICE, packedIceKey, packedIceBricksKey, chiseledPackedIceKey,
+        bindTag(TAG_ICE, iceKey, blueIceKey, frostedIceKey, packedIceKey, packedIceBricksKey, chiseledPackedIceKey,
                 packedIceBrickSlabKey, packedIceBrickStairsKey, packedIceBrickWallKey, brittleIceKey);
+        bindTag(TagKey.of(Registries.ITEM, ContentIds.NAMESPACE, "ice"),
+                RegistryKey.of(Registries.ITEM, ContentIds.id(ContentIds.DEEP_FREEZE, "ice")),
+                RegistryKey.of(Registries.ITEM, ContentIds.id(ContentIds.DEEP_FREEZE, "blue_ice")),
+                RegistryKey.of(Registries.ITEM, ContentIds.id(ContentIds.DEEP_FREEZE, "frosted_ice")));
+        bindTag(TagKey.of(Registries.BLOCK, ContentIds.NAMESPACE, "mineable/pickaxe"),
+                iceKey, blueIceKey, frostedIceKey);
         bindTag(TAG_FACE_OCCLUDING_ICE_BLOCKS, brittleIceKey, packedIceKey, packedIceBricksKey,
                 chiseledPackedIceKey);
         bindTag(TAG_MELTS_ICICLE_ABOVE,
-                RegistryKey.of(Registries.BLOCK, ContentIds.base("torch")));
+                RegistryKey.of(Registries.BLOCK, ContentIds.id(ContentIds.WORKSTATIONS, "torch")));
         bindTag(TAG_JUKEBOX_CONTAINERS, discChestKey);
         bindTag(TAG_TRIGGERS_AMBIENT_ICE_CRYSTAL_SOUNDS, packedIceKey);
-        bindTag(TAG_ICE_CAVE_ORE_REPLACEABLES, RegistryKey.of(Registries.BLOCK, ContentIds.base("stone")),
+        bindTag(TAG_ICE_CAVE_ORE_REPLACEABLES, RegistryKey.of(Registries.BLOCK, ContentIds.id(ContentIds.STONE, "stone")),
                 packedIceKey, calciteKey, snowBlockKey, soulshaleKey);
         bindTag(TAG_MUSIC_DISCS, musicDiscFlurryKey);
         bindTag(TAG_SULFUR_CUBE_ARCHETYPE_COLD, packedIceItem);
@@ -313,6 +334,17 @@ final class DeepFreezeRegistrar {
                             .build()));
         }
 
+        // 冻结粒子、药水与进度数据条目。
+        registerFreezingParticle();
+        for (DeepFreezeTables.PotionRow row : tables.potions()) {
+            context.registries().register(DeepFreezeContent.POTION_ENTRY, id(row.path()),
+                    new PotionEntry(row.effect(), row.durationTicks(), row.amplifier()));
+        }
+        for (DeepFreezeTables.ProgressRow row : tables.progress()) {
+            context.registries().register(DeepFreezeContent.PROGRESS_ENTRY, id(row.path()),
+                    new ProgressEntry(row.criterion(), row.requiresFreezing()));
+        }
+
         // 数据记录：自动点唱机歌曲和冷硫磺立方体原型。
         for (DeepFreezeTables.JukeboxSongRow row : tables.jukeboxSongs()) {
             context.registries().register(JUKEBOX_SONG, id(row.path()),
@@ -326,6 +358,16 @@ final class DeepFreezeRegistrar {
         }
 
         return content;
+    }
+
+    private void registerFreezingParticle() {
+        ResourceLocation location = ResourceLocation.of(ContentIds.DEEP_FREEZE, "data/particles.tsv");
+        for (dev.modvoxel.mods.kit.ResourceTsv.Row row : dev.modvoxel.mods.kit.ResourceTsv.load(
+                context.resources(), location, 5)) {
+            context.registries().register(Registries.PARTICLE, id(row.key()), new Particle(
+                    new ParticleSettings(Integer.parseInt(row.column(1)), Double.parseDouble(row.column(2)),
+                            Double.parseDouble(row.column(3)), Boolean.parseBoolean(row.column(4)))));
+        }
     }
 
     private BlockSettings slabSettings(String lootTable, float hardness, ToolClass tool) {

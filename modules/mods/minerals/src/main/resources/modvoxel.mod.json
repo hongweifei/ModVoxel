@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "modvoxel.minerals",
+  "name": "ModVoxel Minerals",
+  "version": "0.1.0",
+  "description": "矿石、金属、宝石、下界矿物、远古残骸与矿物块。",
+  "entrypoints": ["dev.modvoxel.mods.minerals.MineralsMod"],
+  "dependencies": [
+    {"id": "modvoxel.base", "version": "^0.1.0"},
+    {"id": "modvoxel.wood", "version": "^0.1.0"},
+    {"id": "modvoxel.stone", "version": "^0.1.0"}
+  ],
+  "optionalDependencies": []
+}

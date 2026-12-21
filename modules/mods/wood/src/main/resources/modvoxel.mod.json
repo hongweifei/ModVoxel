@@ -3,12 +3,10 @@
   "id": "modvoxel.wood",
   "name": "ModVoxel Wood Families",
   "version": "0.1.0",
-  "description": "Original overworld and nether wood families with recipes, loot and tags.",
-  "entrypoints": [
-    "dev.modvoxel.mods.wood.WoodMod"
-  ],
+  "description": "木族原木、木板、建筑方块、树叶树苗与下界真菌/菌丝内容。",
+  "entrypoints": ["dev.modvoxel.mods.wood.WoodMod"],
   "dependencies": [
-    {"id": "modvoxel.base", "version": "*"}
+    {"id": "modvoxel.base", "version": "^0.1.0"}
   ],
   "optionalDependencies": []
 }

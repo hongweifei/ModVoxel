@@ -189,7 +189,7 @@ class FrostbiteGameplayTest {
         DeepFreezeContent content = new DeepFreezeContent();
         World first = harness.newWorld(303L);
         World second = harness.newWorld(303L);
-        Item rottenFlesh = harness.get(Registries.ITEM, content.rottenFlesh);
+        Item rottenFlesh = harness.item("rotten_flesh");
         Item iceBall = harness.get(Registries.ITEM, content.iceBall);
         List<String> firstDrops = new ArrayList<>();
         List<String> secondDrops = new ArrayList<>();

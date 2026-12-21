@@ -5,6 +5,7 @@ plugins {
 
 dependencies {
     api(project(":api"))
+    implementation(project(":engine"))
 
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)

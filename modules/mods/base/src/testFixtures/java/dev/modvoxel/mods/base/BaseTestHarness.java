@@ -26,9 +26,23 @@ import dev.modvoxel.mods.copper.CopperMod;
 import dev.modvoxel.mods.deepfreeze.DeepFreezeMod;
 import dev.modvoxel.mods.kit.ContentIds;
 import dev.modvoxel.mods.stone.StoneMod;
-import dev.modvoxel.mods.tools.ToolsMod;
+import dev.modvoxel.mods.deepslate.DeepslateMod;
+import dev.modvoxel.mods.tuff.TuffMod;
+import dev.modvoxel.mods.dripstone.DripstoneMod;
+import dev.modvoxel.mods.nether_stone.NetherStoneMod;
+import dev.modvoxel.mods.sandstone.SandstoneMod;
+import dev.modvoxel.mods.ocean_blocks.OceanBlocksMod;
+import dev.modvoxel.mods.end_blocks.EndBlocksMod;
+import dev.modvoxel.mods.amethyst.AmethystMod;
+import dev.modvoxel.mods.sculk.SculkMod;
+import dev.modvoxel.mods.earth.EarthMod;
+import dev.modvoxel.mods.minerals.MineralsMod;
+import dev.modvoxel.mods.equipment.EquipmentMod;
+import dev.modvoxel.mods.farming.FarmingMod;
+import dev.modvoxel.mods.flora.FloraMod;
+import dev.modvoxel.mods.workstations.WorkstationsMod;
+import dev.modvoxel.mods.biomes.BiomesMod;
 import dev.modvoxel.mods.wood.WoodMod;
-import dev.modvoxel.mods.worldgen.WorldGenMod;
 
 /**
  * 共享集成测试夹具，通过其公共 {@link ModContext} 契约按依赖顺序初始化每个捆绑内容模组，冻结注册表并在没有加载程序的情况下构建世界。通过基础模块的 {@code testFixtures} 变体发布，因此拥有模组可以运行其行为测试，而无需重复初始化逻辑。
@@ -47,13 +61,27 @@ public final class BaseTestHarness {
 
     private BaseTestHarness(long seed) {
         initialize("modvoxel.base", new BaseMod());
-        initialize("modvoxel.deepfreeze", new DeepFreezeMod());
-        initialize("modvoxel.color", new ColorMod());
-        initialize("modvoxel.stone", new StoneMod());
         initialize("modvoxel.wood", new WoodMod());
+        initialize("modvoxel.earth", new EarthMod());
+        initialize("modvoxel.stone", new StoneMod());
+        initialize("modvoxel.deepslate", new DeepslateMod());
+        initialize("modvoxel.tuff", new TuffMod());
+        initialize("modvoxel.dripstone", new DripstoneMod());
+        initialize("modvoxel.minerals", new MineralsMod());
         initialize("modvoxel.copper", new CopperMod());
-        initialize("modvoxel.tools", new ToolsMod());
-        initialize("modvoxel.worldgen", new WorldGenMod());
+        initialize("modvoxel.nether_stone", new NetherStoneMod());
+        initialize("modvoxel.sandstone", new SandstoneMod());
+        initialize("modvoxel.ocean_blocks", new OceanBlocksMod());
+        initialize("modvoxel.end_blocks", new EndBlocksMod());
+        initialize("modvoxel.sculk", new SculkMod());
+        initialize("modvoxel.workstations", new WorkstationsMod());
+        initialize("modvoxel.color", new ColorMod());
+        initialize("modvoxel.amethyst", new AmethystMod());
+        initialize("modvoxel.deepfreeze", new DeepFreezeMod());
+        initialize("modvoxel.biomes", new BiomesMod());
+        initialize("modvoxel.flora", new FloraMod());
+        initialize("modvoxel.equipment", new EquipmentMod());
+        initialize("modvoxel.farming", new FarmingMod());
         registries.freeze();
         this.recipes = new RecipeManager(registries);
         this.world = newWorld(seed);

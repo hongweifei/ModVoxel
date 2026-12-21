@@ -1,7 +1,1 @@
 # 奇偶校验烹饪/熔炼配方：配方路径、原料、成品、耗时刻与烹饪方式。
-ancient_debris_smelting	ancient_debris	netherite_scrap	200	SMELTING
-ancient_debris_blasting	ancient_debris	netherite_scrap	100	BLASTING
-nether_gold_ore_smelting	nether_gold_ore	gold_ingot	200	SMELTING
-nether_gold_ore_blasting	nether_gold_ore	gold_ingot	100	BLASTING
-nether_quartz_ore_smelting	nether_quartz_ore	quartz	200	SMELTING
-nether_quartz_ore_blasting	nether_quartz_ore	quartz	100	BLASTING

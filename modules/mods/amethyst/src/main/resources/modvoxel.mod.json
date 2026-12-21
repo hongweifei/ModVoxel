@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "modvoxel.amethyst",
+  "name": "ModVoxel Amethyst",
+  "version": "0.1.0",
+  "description": "紫水晶家族与遮光玻璃。",
+  "entrypoints": [
+    "dev.modvoxel.mods.amethyst.AmethystMod"
+  ],
+  "dependencies": [
+    {
+      "id": "modvoxel.base",
+      "version": "^0.1.0"
+    },
+    {
+      "id": "modvoxel.color",
+      "version": "^0.1.0"
+    }
+  ],
+  "optionalDependencies": []
+}

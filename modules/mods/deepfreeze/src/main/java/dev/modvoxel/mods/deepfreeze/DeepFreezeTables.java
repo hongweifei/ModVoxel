@@ -35,22 +35,33 @@ final class DeepFreezeTables {
     record EntityRow(String path, EntitySettings settings) {
     }
 
+    record PotionRow(String path, ResourceLocation effect, int durationTicks, int amplifier) {
+    }
+
+    record ProgressRow(String path, String criterion, boolean requiresFreezing) {
+    }
+
     private final List<BiomeRow> biomes;
     private final List<StonecuttingRow> stonecutting;
     private final List<RecipeRow> recipes;
     private final List<JukeboxSongRow> jukeboxSongs;
     private final List<SulfurArchetypeRow> sulfurArchetypes;
     private final List<EntityRow> entities;
+    private final List<PotionRow> potions;
+    private final List<ProgressRow> progress;
 
     private DeepFreezeTables(List<BiomeRow> biomes, List<StonecuttingRow> stonecutting,
                             List<RecipeRow> recipes, List<JukeboxSongRow> jukeboxSongs,
-                            List<SulfurArchetypeRow> sulfurArchetypes, List<EntityRow> entities) {
+                            List<SulfurArchetypeRow> sulfurArchetypes, List<EntityRow> entities,
+                            List<PotionRow> potions, List<ProgressRow> progress) {
         this.biomes = List.copyOf(biomes);
         this.stonecutting = List.copyOf(stonecutting);
         this.recipes = List.copyOf(recipes);
         this.jukeboxSongs = List.copyOf(jukeboxSongs);
         this.sulfurArchetypes = List.copyOf(sulfurArchetypes);
         this.entities = List.copyOf(entities);
+        this.potions = List.copyOf(potions);
+        this.progress = List.copyOf(progress);
     }
 
     static DeepFreezeTables load(ResourceManager resources) {
@@ -61,7 +72,9 @@ final class DeepFreezeTables {
                 loadRecipes(resources),
                 loadJukeboxSongs(resources),
                 loadSulfurArchetypes(resources),
-                loadEntities(resources));
+                loadEntities(resources),
+                loadPotions(resources),
+                loadProgress(resources));
     }
 
     List<BiomeRow> biomes() {
@@ -86,6 +99,14 @@ final class DeepFreezeTables {
 
     List<EntityRow> entities() {
         return entities;
+    }
+
+    List<PotionRow> potions() {
+        return potions;
+    }
+
+    List<ProgressRow> progress() {
+        return progress;
     }
 
     private static List<BiomeRow> loadBiomes(ResourceManager resources) {
@@ -190,6 +211,33 @@ final class DeepFreezeTables {
                 throw invalid(location, row, failure.getMessage());
             }
             rows.add(new EntityRow(path, settings));
+        }
+        return rows;
+    }
+
+    private static List<PotionRow> loadPotions(ResourceManager resources) {
+        ResourceLocation location = resource("potions.tsv");
+        List<PotionRow> rows = new ArrayList<>();
+        for (ResourceTsv.Row row : ResourceTsv.load(resources, location, 4)) {
+            String path = validatePath(location, row, row.column(0));
+            ResourceLocation effect = parseLocation(location, row, row.column(1));
+            int duration = parseInt(location, row, row.column(2), "duration_ticks");
+            int amplifier = parseInt(location, row, row.column(3), "amplifier");
+            requireRange(location, row, "duration_ticks", duration, 1, 72_000);
+            requireRange(location, row, "amplifier", amplifier, 0, 255);
+            rows.add(new PotionRow(path, effect, duration, amplifier));
+        }
+        return rows;
+    }
+
+    private static List<ProgressRow> loadProgress(ResourceManager resources) {
+        ResourceLocation location = resource("progress.tsv");
+        List<ProgressRow> rows = new ArrayList<>();
+        for (ResourceTsv.Row row : ResourceTsv.load(resources, location, 3)) {
+            String path = validatePath(location, row, row.column(0));
+            String criterion = row.column(1);
+            boolean requiresFreezing = parseBoolean(location, row, row.column(2), "requires_freezing");
+            rows.add(new ProgressRow(path, criterion, requiresFreezing));
         }
         return rows;
     }

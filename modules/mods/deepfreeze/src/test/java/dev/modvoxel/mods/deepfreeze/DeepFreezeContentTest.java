@@ -65,6 +65,20 @@ class DeepFreezeContentTest {
         registersEffectsEntitiesArchetypesBiomesAndBlockEntities();
     }
 
+    void telemetryDataEntriesIncludeFreezingParticlePotionsAndProgress() {
+        BaseTestHarness harness = BaseTestHarness.boot();
+        assertTrue(harness.registries.registry(Registries.PARTICLE)
+                .contains(dev.modvoxel.api.ResourceLocation.of("modvoxel.deepfreeze", "freezing")));
+        assertTrue(harness.registries.registry(DeepFreezeContent.POTION_ENTRY)
+                .contains(dev.modvoxel.api.ResourceLocation.of("modvoxel.deepfreeze", "freezing")));
+        assertTrue(harness.registries.registry(DeepFreezeContent.POTION_ENTRY)
+                .contains(dev.modvoxel.api.ResourceLocation.of("modvoxel.deepfreeze", "long_freezing")));
+        assertTrue(harness.registries.registry(DeepFreezeContent.PROGRESS_ENTRY)
+                .contains(dev.modvoxel.api.ResourceLocation.of("modvoxel.deepfreeze", "what_goes_around_comes_around")));
+        assertTrue(harness.registries.registry(Registries.ITEM)
+                .contains(dev.modvoxel.api.ResourceLocation.of("modvoxel.farming", "rotten_flesh")));
+    }
+
     private void registersDeepFreezeBlocksItemsLootTagsAndProperties() {
         BaseTestHarness harness = BaseTestHarness.boot();
         DeepFreezeContent content = new DeepFreezeContent();

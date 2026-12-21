@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "modvoxel.sandstone",
+  "name": "ModVoxel Sandstone",
+  "version": "0.1.0",
+  "description": "砂岩与红砂岩系列。",
+  "entrypoints": ["dev.modvoxel.mods.sandstone.SandstoneMod"],
+  "dependencies": [
+    {"id": "modvoxel.base", "version": "^0.1.0"}
+  ],
+  "optionalDependencies": []
+}

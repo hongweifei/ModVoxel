@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "modvoxel.deepslate",
+  "name": "ModVoxel Deepslate",
+  "version": "0.1.0",
+  "description": "深板岩与深板岩建筑系列。",
+  "entrypoints": ["dev.modvoxel.mods.deepslate.DeepslateMod"],
+  "dependencies": [
+    {"id": "modvoxel.base", "version": "^0.1.0"}
+  ],
+  "optionalDependencies": []
+}

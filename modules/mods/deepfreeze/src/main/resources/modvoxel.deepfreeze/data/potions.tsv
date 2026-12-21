@@ -1,0 +1,3 @@
+# 冰冻药水条目：路径、效果路径、持续时间刻与等级。
+freezing	modvoxel.deepfreeze:freezing	900	0
+long_freezing	modvoxel.deepfreeze:freezing	1800	0

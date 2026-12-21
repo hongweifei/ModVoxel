@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "modvoxel.end_blocks",
+  "name": "ModVoxel End Blocks",
+  "version": "0.1.0",
+  "description": "末地石、紫珀、末地烛、传送门框架、龙蛋与紫颂植物。",
+  "entrypoints": ["dev.modvoxel.mods.end_blocks.EndBlocksMod"],
+  "dependencies": [
+    {"id": "modvoxel.base", "version": "^0.1.0"}
+  ],
+  "optionalDependencies": []
+}

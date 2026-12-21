@@ -13,5 +13,6 @@ public final class DeepFreezeMod implements ModInitializer {
         DeepFreezeContent content = DeepFreezeContent.register(context);
         FrostbiteRuntime.registerEvents(context, content);
         JukeboxPlaylist.registerEvents(context, content);
+        DeepFreezeFeatures.registerEvents(context);
     }
 }

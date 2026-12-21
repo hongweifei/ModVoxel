@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "modvoxel.farming",
+  "name": "ModVoxel Farming",
+  "version": "0.1.0",
+  "description": "作物、食物、烹饪、农业配方与战利品标签。",
+  "entrypoints": ["dev.modvoxel.mods.farming.FarmingMod"],
+  "dependencies": [
+    {"id": "modvoxel.base", "version": "^0.1.0"},
+    {"id": "modvoxel.earth", "version": "^0.1.0"},
+    {"id": "modvoxel.flora", "version": "^0.1.0"},
+    {"id": "modvoxel.equipment", "version": "^0.1.0"},
+    {"id": "modvoxel.minerals", "version": "^0.1.0"}
+  ],
+  "optionalDependencies": []
+}

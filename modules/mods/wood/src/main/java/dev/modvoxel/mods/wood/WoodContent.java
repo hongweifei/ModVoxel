@@ -13,6 +13,7 @@ import dev.modvoxel.mods.kit.ContentCatalog;
 import dev.modvoxel.mods.kit.ContentIds;
 import dev.modvoxel.mods.kit.ResourceTsv;
 import dev.modvoxel.mods.kit.Shapes;
+import dev.modvoxel.mods.kit.MigratedContent;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -79,6 +80,12 @@ final class WoodContent {
         ALL_HANGING_SIGNS.clear();
         ALL_WALL_HANGING_SIGNS.clear();
         ALL_FUELS.clear();
+        MigratedContent.migrate(catalog, "migrated_blocks.tsv", "migrated_items.tsv");
+        catalog.bindBlockTag("leaves", "mangrove_leaves");
+        catalog.bindItemTag("leaves", "mangrove_leaves");
+        catalog.bindBlockTag("mineable/axe", "mangrove_leaves", "muddy_mangrove_roots");
+        catalog.bindBlockTag("mineable/hoe", "nether_wart_block", "shroomlight");
+        catalog.bindBlockTag("nether_wart_block", "nether_wart_block");
         List<String> poplarLeafColors = loadPoplarLeafColors(catalog);
         for (Wood wood : loadWoods(catalog)) {
             registerWood(catalog, wood, poplarLeafColors);

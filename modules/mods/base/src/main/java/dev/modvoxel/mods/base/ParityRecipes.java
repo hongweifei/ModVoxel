@@ -49,6 +49,23 @@ final class ParityRecipes {
     private ParityRecipes() {
     }
 
+    private static ResourceLocation resolveItem(Registry<Item> items, String path) {
+        ResourceLocation base = id(path);
+        if (items.contains(base)) {
+            return base;
+        }
+        for (String namespace : dev.modvoxel.mods.kit.ContentIds.CONTENT_NAMESPACES) {
+            ResourceLocation candidate = ResourceLocation.of(namespace, path);
+            if (items.contains(candidate)) {
+                return candidate;
+            }
+        }
+        if (path.equals("gold_ingot")) {
+            return ResourceLocation.of(dev.modvoxel.mods.kit.ContentIds.MINERALS, path);
+        }
+        return null;
+    }
+
     static void registerRecipes(ModContext context, ParityTables tables) {
         Registry<Item> items = context.registries().registry(Registries.ITEM);
         Registry<Recipe> recipes = context.registries().registry(Registries.RECIPE);
@@ -83,11 +100,10 @@ final class ParityRecipes {
         for (ParityTables.CookingRow row : tables.cooking()) {
             Registry<Item> cookingItems = context.registries().registry(Registries.ITEM);
             Registry<Recipe> cookingRecipes = context.registries().registry(Registries.RECIPE);
-            ResourceLocation ingredient = id(row.ingredient());
-            ResourceLocation result = id(row.result());
+            ResourceLocation ingredient = resolveItem(cookingItems, row.ingredient());
+            ResourceLocation result = resolveItem(cookingItems, row.result());
             ResourceLocation recipeId = id(row.path());
-            if (cookingRecipes.contains(recipeId) || !cookingItems.contains(ingredient)
-                    || !cookingItems.contains(result)) {
+            if (cookingRecipes.contains(recipeId) || ingredient == null || result == null) {
                 continue;
             }
             context.registries().register(Registries.RECIPE, recipeId, new CookingRecipe(

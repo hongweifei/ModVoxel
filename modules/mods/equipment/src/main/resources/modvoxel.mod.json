@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "id": "modvoxel.equipment",
+  "name": "ModVoxel Equipment",
+  "version": "0.1.0",
+  "description": "工具、武器、盔甲、骑乘/水生装备、装备配方与附魔数据。",
+  "entrypoints": [
+    "dev.modvoxel.mods.equipment.EquipmentMod"
+  ],
+  "dependencies": [
+    {
+      "id": "modvoxel.base",
+      "version": "^0.1.0"
+    },
+    {
+      "id": "modvoxel.wood",
+      "version": "^0.1.0"
+    },
+    {
+      "id": "modvoxel.stone",
+      "version": "^0.1.0"
+    },
+    {
+      "id": "modvoxel.minerals",
+      "version": "^0.1.0"
+    },
+    {
+      "id": "modvoxel.copper",
+      "version": "^0.1.0"
+    },
+    {
+      "id": "modvoxel.nether_stone",
+      "version": "^0.1.0"
+    }
+  ],
+  "optionalDependencies": []
+}

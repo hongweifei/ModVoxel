@@ -1,5 +1,6 @@
 package dev.modvoxel.mods.deepfreeze;
 
+import dev.modvoxel.api.ResourceLocation;
 import dev.modvoxel.api.content.EntityType;
 import dev.modvoxel.api.content.Item;
 import dev.modvoxel.api.content.ItemStack;
@@ -25,12 +26,13 @@ import dev.modvoxel.engine.entity.ProjectileProperties;
 import dev.modvoxel.engine.entity.Projectiles;
 import dev.modvoxel.engine.math.DeterministicRandom;
 import dev.modvoxel.engine.world.World;
+import dev.modvoxel.mods.kit.ContentIds;
 
 import java.util.Objects;
 import java.util.Optional;
 
 /**
- * 运行时原始 {@code modvoxel.base:frostbite} 生物及其冰球射弹的接线：16 方块内的目标选择，携带冰球进行远程投掷，接近或没有弹药时近战，近战攻击时冻结 3 秒，带有击退的速度缩放冰球伤害，免疫通过实体类型标签和确定性死亡掉落。
+ * 运行时原始 {@code modvoxel.deepfreeze:frostbite} 生物及其冰球射弹的接线：16 方块内的目标选择，携带冰球进行远程投掷，接近或没有弹药时近战，近战攻击时冻结 3 秒，带有击退的速度缩放冰球伤害，免疫通过实体类型标签和确定性死亡掉落。
  */
 public final class FrostbiteRuntime {
 
@@ -241,7 +243,10 @@ public final class FrostbiteRuntime {
             int iceBalls = random.nextInt(4);
             Registry<Item> items = world.registries().registry(Registries.ITEM);
             if (rottenFlesh > 0) {
-                event.addDrop(ItemStack.of(items.getOrThrow(content.rottenFlesh.location()), rottenFlesh));
+                ResourceLocation rottenId = ContentIds.locateItem(world.registries(), "rotten_flesh");
+                if (rottenId != null) {
+                    event.addDrop(ItemStack.of(items.getOrThrow(rottenId), rottenFlesh));
+                }
             }
             if (iceBalls > 0) {
                 event.addDrop(ItemStack.of(items.getOrThrow(content.iceBall.location()), iceBalls));

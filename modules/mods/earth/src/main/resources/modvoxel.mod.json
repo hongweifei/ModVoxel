@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "modvoxel.earth",
+  "name": "ModVoxel Earth",
+  "version": "0.1.0",
+  "description": "泥土、草地、沙、砂砾、黏土、泥、泥砖、苔藓与土壤配方。",
+  "entrypoints": ["dev.modvoxel.mods.earth.EarthMod"],
+  "dependencies": [
+    {"id": "modvoxel.base", "version": "^0.1.0"}
+  ],
+  "optionalDependencies": []
+}

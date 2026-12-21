@@ -1,5 +1,6 @@
 package dev.modvoxel.mods.base;
 
+import dev.modvoxel.api.ResourceLocation;
 import dev.modvoxel.api.content.Block;
 import dev.modvoxel.api.content.Dimension;
 import dev.modvoxel.api.content.DimensionSettings;
@@ -10,9 +11,9 @@ import dev.modvoxel.api.registry.Registries;
 import dev.modvoxel.api.registry.RegistryAccess;
 import dev.modvoxel.api.registry.RegistryKey;
 import dev.modvoxel.engine.fluid.FluidSimulation;
-import dev.modvoxel.engine.worldgen.BiomeSource;
+import dev.modvoxel.mods.kit.ContentIds;
 
-/** 水/熔岩流体定义，流体模拟/交互，入门生物群系来源和尺寸。 */
+/** 水/熔岩流体定义、流体模拟与交互规则以及核心启动维度。 */
 final class BaseFluidContent {
 
     private static final String NS = BaseMod.NAMESPACE;
@@ -54,22 +55,21 @@ final class BaseFluidContent {
         FluidSimulation.register(context, waterBlock, waterFluid);
         FluidSimulation.register(context, lavaBlock, lavaFluid);
         FluidInteractions.registerEvents(context, waterBlock, lavaBlock,
-                registries.registry(Registries.BLOCK).getOrThrow(id("stone")),
-                registries.registry(Registries.BLOCK).getOrThrow(id("cobblestone")),
-                registries.registry(Registries.BLOCK).getOrThrow(id("obsidian")));
-        registries.register(BiomeSource.REGISTRY_TYPE, id("starter"), new ClimateBiomeSource());
+                ContentIds.id(ContentIds.STONE, "stone"),
+                ContentIds.id(ContentIds.STONE, "cobblestone"),
+                ContentIds.id(ContentIds.NETHER_STONE, "obsidian"));
         registries.register(Registries.DIMENSION, id("starter"), new Dimension(DimensionSettings.builder()
                 .emptyBlock(id("air"))
-                .baseBlock(id("stone"))
+                .baseBlock(ContentIds.id(ContentIds.STONE, "stone"))
                 .fluidBlock(id("water"))
-                .defaultBiome(id("meadow"))
+                .defaultBiome(ContentIds.id(ContentIds.BIOMES, "meadow"))
                 .minY(-64)
                 .height(384)
                 .seaLevel(62)
                 .build()));
     }
 
-    private static dev.modvoxel.api.ResourceLocation id(String path) {
-        return dev.modvoxel.api.ResourceLocation.of(NS, path);
+    private static ResourceLocation id(String path) {
+        return ResourceLocation.of(NS, path);
     }
 }

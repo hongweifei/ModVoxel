@@ -15,6 +15,22 @@ final class ParityBiomes {
     private ParityBiomes() {
     }
 
+    private static ResourceLocation blockId(ModContext context, String path) {
+        ResourceLocation base = id(path);
+        if (context.registries().registry(Registries.BLOCK).contains(base)) {
+            return base;
+        }
+        String namespace = switch (path) {
+            case "stone" -> dev.modvoxel.mods.kit.ContentIds.STONE;
+            case "deepslate" -> dev.modvoxel.mods.kit.ContentIds.DEEPSLATE;
+            case "dirt", "grass_block", "sand" -> dev.modvoxel.mods.kit.ContentIds.EARTH;
+            case "oak_log", "oak_leaves" -> dev.modvoxel.mods.kit.ContentIds.WOOD;
+            case "obsidian" -> dev.modvoxel.mods.kit.ContentIds.NETHER_STONE;
+            default -> null;
+        };
+        return namespace == null ? base : ResourceLocation.of(namespace, path);
+    }
+
     static void registerBiomes(ModContext context, ParityTables tables) {
         Registry<Biome> biomes = context.registries().registry(Registries.BIOME);
         for (ParityTables.BiomeRow row : tables.biomes()) {
@@ -24,15 +40,15 @@ final class ParityBiomes {
                 continue;
             }
             BiomeSettings.Builder builder = BiomeSettings.builder()
-                    .surfaceBlock(id(row.surface()))
-                    .subsurfaceBlock(id(row.subsurface()))
+                    .surfaceBlock(blockId(context, row.surface()))
+                    .subsurfaceBlock(blockId(context, row.subsurface()))
                     .surfaceDepth(row.depth())
                     .temperature(row.temperature())
                     .humidity(row.humidity())
                     .grassColor(row.grassColor())
                     .fogColor(row.fogColor());
             if (row.hasTrees()) {
-                builder.trees(id(row.treeLog()), id(row.treeLeaves()), row.treeDensity());
+                builder.trees(blockId(context, row.treeLog()), blockId(context, row.treeLeaves()), row.treeDensity());
             }
             context.registries().register(Registries.BIOME, location, new Biome(builder.build()));
         }

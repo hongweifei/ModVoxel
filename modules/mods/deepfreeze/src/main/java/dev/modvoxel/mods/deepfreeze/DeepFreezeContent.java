@@ -17,6 +17,7 @@ import dev.modvoxel.api.content.ItemIngredient;
 import dev.modvoxel.api.content.ItemSettings;
 import dev.modvoxel.api.content.LootTable;
 import dev.modvoxel.api.content.MobEffect;
+import dev.modvoxel.api.content.Particle;
 import dev.modvoxel.api.content.MobEffectSettings;
 import dev.modvoxel.api.content.Recipe;
 import dev.modvoxel.api.content.ShapedRecipe;
@@ -38,8 +39,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 在 {@code modvoxel.base} 下注册原始的 Deep
- * Freeze 主题内容集：脆冰，冰晶体，冰柱，包装冰砖，雪砖，方解石系列，凿刻灵魂页岩，冰球/疾风盘/冻伤生成蛋物品，{@code frostbite}实体类型，{@code freezing} 状态效果，冷表面生物群系和 {@code ice_caves}生物群系。
+ * 在 {@code modvoxel.deepfreeze} 下注册原始的 Deep Freeze 主题内容集：脆冰，冰晶体，冰柱，包装冰砖，雪砖，方解石系列，凿刻灵魂页岩，冰球/疾风盘/冻伤生成蛋物品，{@code frostbite}实体类型，{@code freezing} 状态效果，冷表面生物群系和 {@code ice_caves}生物群系。
  *
  * <p>支持配方和世界生成所需的方块（方解石、包装冰、雪方块、灵魂页岩、冰川矿石）以及点唱机/光盘箱容器也在这里注册。所有定义均为通过公开 API 独家注册的原始数据。</p>
  */
@@ -66,6 +66,14 @@ public final class DeepFreezeContent {
     /** 硫立方体原型数据记录的注册表类型。 */
     public static final RegistryType<SulfurCubeArchetype> SULFUR_CUBE_ARCHETYPE =
             RegistryType.of(ContentIds.DEEP_FREEZE, "sulfur_cube_archetype");
+
+    /** 冰冻药水数据条目注册表类型。 */
+    public static final RegistryType<PotionEntry> POTION_ENTRY =
+            RegistryType.of(ContentIds.DEEP_FREEZE, "potion");
+
+    /** 进度条目数据注册表类型。 */
+    public static final RegistryType<ProgressEntry> PROGRESS_ENTRY =
+            RegistryType.of(ContentIds.DEEP_FREEZE, "progress");
 
     public static final TagKey<Block> TAG_ICE = TagKey.of(Registries.BLOCK, ContentIds.NAMESPACE, "ice");
     public static final TagKey<Block> TAG_FACE_OCCLUDING_ICE_BLOCKS =
@@ -94,6 +102,9 @@ public final class DeepFreezeContent {
 
     // 方块
 
+    public final RegistryKey<Block> ice = RegistryKey.of(Registries.BLOCK, id("ice"));
+    public final RegistryKey<Block> blueIce = RegistryKey.of(Registries.BLOCK, id("blue_ice"));
+    public final RegistryKey<Block> frostedIce = RegistryKey.of(Registries.BLOCK, id("frosted_ice"));
     public final RegistryKey<Block> calcite = RegistryKey.of(Registries.BLOCK, id("calcite"));
     public final RegistryKey<Block> packedIce = RegistryKey.of(Registries.BLOCK, id("packed_ice"));
     public final RegistryKey<Block> snowBlock = RegistryKey.of(Registries.BLOCK, id("snow_block"));
@@ -132,7 +143,6 @@ public final class DeepFreezeContent {
     public final RegistryKey<Item> iceBall = RegistryKey.of(Registries.ITEM, id("ice_ball"));
     public final RegistryKey<Item> musicDiscFlurry = RegistryKey.of(Registries.ITEM, id("music_disc_flurry"));
     public final RegistryKey<Item> frostbiteSpawnEgg = RegistryKey.of(Registries.ITEM, id("frostbite_spawn_egg"));
-    public final RegistryKey<Item> rottenFlesh = RegistryKey.of(Registries.ITEM, id("rotten_flesh"));
 
     // 实体类型、效果、方块实体类型
 
@@ -151,6 +161,7 @@ public final class DeepFreezeContent {
 
     public final RegistryKey<JukeboxSong> flurrySong = RegistryKey.of(JUKEBOX_SONG, id("flurry"));
     public final RegistryKey<SulfurCubeArchetype> coldArchetype = RegistryKey.of(SULFUR_CUBE_ARCHETYPE, id("cold"));
+    public final RegistryKey<Particle> freezingParticle = RegistryKey.of(Registries.PARTICLE, id("freezing"));
 
     public DeepFreezeContent() {
     }

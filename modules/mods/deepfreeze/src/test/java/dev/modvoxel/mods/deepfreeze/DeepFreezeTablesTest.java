@@ -26,7 +26,9 @@ class DeepFreezeTablesTest {
                 "deepfreeze-resource-test", DeepFreezeTablesTest.class.getClassLoader())) {
             DeepFreezeTables tables = DeepFreezeTables.load(resources);
             assertEquals(2, tables.biomes().size());
-            assertEquals(14, tables.stonecutting().size());
+            assertEquals(28, tables.stonecutting().size());
+            assertEquals(2, tables.potions().size());
+            assertEquals(3, tables.progress().size());
             assertEquals(22, tables.recipes().size());
             assertEquals(1, tables.jukeboxSongs().size());
             assertEquals(1, tables.sulfurArchetypes().size());

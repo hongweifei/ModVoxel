@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "modvoxel.workstations",
+  "name": "ModVoxel Workstations",
+  "version": "0.1.0",
+  "description": "工作台、容器、照明、酿造、附魔与功能方块及其方块实体/菜单。",
+  "entrypoints": ["dev.modvoxel.mods.workstations.WorkstationsMod"],
+  "dependencies": [
+    {"id": "modvoxel.base", "version": "^0.1.0"},
+    {"id": "modvoxel.stone", "version": "^0.1.0"},
+    {"id": "modvoxel.wood", "version": "^0.1.0"},
+    {"id": "modvoxel.minerals", "version": "^0.1.0"},
+    {"id": "modvoxel.nether_stone", "version": "^0.1.0"}
+  ],
+  "optionalDependencies": []
+}

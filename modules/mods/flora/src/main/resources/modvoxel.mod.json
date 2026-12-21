@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "modvoxel.flora",
+  "name": "ModVoxel Flora",
+  "version": "0.1.0",
+  "description": "花卉、野生与新植物、珊瑚、蘑菇、下界植物、水生植物与盆栽。",
+  "entrypoints": ["dev.modvoxel.mods.flora.FloraMod"],
+  "dependencies": [
+    {"id": "modvoxel.base", "version": "^0.1.0"},
+    {"id": "modvoxel.biomes", "version": "^0.1.0"},
+    {"id": "modvoxel.color", "version": "^0.1.0"},
+    {"id": "modvoxel.minerals", "version": "^0.1.0"}
+  ],
+  "optionalDependencies": []
+}

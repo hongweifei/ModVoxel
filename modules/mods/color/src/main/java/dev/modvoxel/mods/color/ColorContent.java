@@ -15,6 +15,7 @@ import dev.modvoxel.mods.kit.ContentCatalog;
 import dev.modvoxel.mods.kit.ContentIds;
 import dev.modvoxel.mods.kit.ResourceTsv;
 import dev.modvoxel.mods.kit.Shapes;
+import dev.modvoxel.mods.kit.MigratedContent;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -47,6 +48,7 @@ final class ColorContent {
             ITEM_TAGS.put(tag, new ArrayList<>());
         }
         ensureBaseMaterials(catalog);
+        MigratedContent.migrate(catalog, "migrated_blocks.tsv", "migrated_items.tsv");
         List<ColorBlockRow> colorBlocks = loadColorBlocks(catalog);
         for (String color : loadColors(catalog)) {
             registerColor(catalog, color, colorBlocks);
@@ -219,8 +221,10 @@ final class ColorContent {
     }
 
     private static void ensureBaseMaterials(ContentCatalog catalog) {
-        catalog.ensureItem("string", null);
         catalog.ensureItem("shulker_shell", null);
+        catalog.ensureBlock("glass", () -> BlockSettings.builder().opaque(false).hardness(0.3f), null, "glass", 1);
+        catalog.registerRecipe("smelt_sand_glass", new CookingRecipe(
+                ItemIngredient.of(catalog.id("sand")), catalog.id("glass"), 1, 200, CookingMethod.SMELTING));
         catalog.ensureBlock("terracotta", () -> Shapes.full(1.25f, ToolClass.PICKAXE), null, "terracotta", 1);
         catalog.ensureBlock("glass_pane", () -> Shapes.pane(0.3f), null, "glass_pane", 1);
         catalog.registerRecipe("glass_pane", new ShapedRecipe(
@@ -414,5 +418,14 @@ final class ColorContent {
         catalog.bindItemTag("loom_dyes", ALL_DYES);
         catalog.bindItemTag("wolf_collar_dyes", ALL_DYES);
         catalog.bindItemTag("cauldron_can_remove_dye", ALL_DYES);
+        catalog.bindBlockTag("candles", "candle");
+        catalog.bindItemTag("candles", "candle");
+        catalog.registerRecipe("candle", new ShapelessRecipe(
+                List.of(ItemIngredient.of(catalog.id("string")), ItemIngredient.of(catalog.id("honeycomb"))),
+                catalog.id("candle"), 1));
+        for (String color : loadColors(catalog)) {
+            catalog.bindBlockTag("candle_cakes", color + "_candle_cake");
+        }
+        catalog.bindBlockTag("candle_cakes", "candle_cake");
     }
 }

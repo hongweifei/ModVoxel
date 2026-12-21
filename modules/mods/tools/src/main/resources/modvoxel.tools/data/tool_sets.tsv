@@ -1,8 +1,0 @@
-# 工具材料组：材料名、耐久度、五类工具速度与合成原料路径。
-wooden	60	2.0	2.0	2.0	2.0	1.0	planks
-golden	32	12.0	12.0	12.0	12.0	4.0	gold_ingot
-diamond	1561	8.0	8.0	8.0	8.0	4.0	diamond
-netherite	2031	9.0	9.0	9.0	9.0	4.0	netherite_ingot
-stone_extra	131	4.0	3.0	2.5	2.0	1.5	cobblestone
-iron_extra	250	6.0	5.0	4.0	2.0	1.5	iron_ingot
-copper_extra	190	5.0	4.0	3.0	2.0	1.2	copper_ingot

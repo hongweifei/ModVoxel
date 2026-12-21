@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "modvoxel.ocean_blocks",
+  "name": "ModVoxel Ocean Blocks",
+  "version": "0.1.0",
+  "description": "海晶石、海绵与海晶灯内容。",
+  "entrypoints": ["dev.modvoxel.mods.ocean_blocks.OceanBlocksMod"],
+  "dependencies": [
+    {"id": "modvoxel.base", "version": "^0.1.0"}
+  ],
+  "optionalDependencies": []
+}
