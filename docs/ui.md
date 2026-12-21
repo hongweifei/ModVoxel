@@ -50,6 +50,8 @@ UI 的主题、默认值、布局、语言、字体、字形与图标颜色全�
 
 `UiJson` 是主题、默认值、布局与字形共用的严格 RFC 8259 解析器：拒绝重复对象键、尾随内容、非法转义、未转义控制字符、非标准数字（前导加号、前导零、缺失整数位、NaN/Infinity）与非法字面量；解析错误携带资源标识与 `$` 字段路径。图标、视觉与液体配置通过 `StrictJson` 执行同样的严格校验，缺失资源、非法 UTF-8 与字段/值域错误在加载时快速失败，错误携带资源位置与字段路径；解析结果缓存为不可变快照，绘制与布局算法保留在代码中。
 
+核心 UI 资源当前共 **23 个文件**(6 个 TSV、15 个 JSON、2 个 TXT),均位于 `modules/client-core/src/main/resources/modvoxel/ui/`;Android APK 最终资源包含 134 个条目(587,135 B),其中 73 个模组数据 TSV 与 23 个 UI 资源,22 个模组描述符汇总的 `assets/modvoxel/bundled-mods.json` 为 10,672 B。完整资源统计以 [`resources.md`](resources.md) 与最终验证记录为准。
+
 ## 视口、DPI 与响应式布局（`UiViewport`）
 
 - 布局坐标使用虚拟单位；帧缓冲像素 = 虚拟单位 * `scale`。
@@ -68,6 +70,10 @@ UI 的主题、默认值、布局、语言、字体、字形与图标颜色全�
 - 模态界面会捕获指针、滚轮和键盘输入，并在视觉上替换其下方的一切：`UiHost` 只绘制最上层模态层及其主题遮罩，覆盖在底层场景/HUD 之上，并完全跳过下方的界面条目。这避免了实体/文本分离管线产生的伪影：下层标签渗到模态面板上，或下层面板在文本抑制后留下空白幽灵卡片。不透明全屏页面同样会跳过最上层不透明条目下方的界面。`UiScreen.onBack` 处理内部取消（例如按键绑定捕获、下拉框），否则可关闭界面会在 Esc 时弹出。
 - 焦点通过 `initialFocusId`/节点 id 解析；Tab 和 Shift+Tab 按视觉顺序遍历可聚焦控件，Up/Down 遍历行，Enter/Space 激活，方向键调整滑块/选项卡/单选项。重建界面时会按 id 恢复焦点；视口变化会在未拖拽时重建布局。
 - 动画使用固定 60 Hz 时间步累积器，每帧最多执行 8 步。进入/退出、悬停/按下、模态淡入淡出、toast 滑入/淡出和微调旋转均为确定性。减少动态效果会绕过过渡/插值，并使卡片背景保持静态。
+
+### UI 代码结构
+
+共享 UI 位于 `dev.modvoxel.client.ui`;平台无关界面(标题、世界选择、暂停、设置、物品栏/容器、聊天、死亡、加载、断开连接、图标图鉴与 HUD/调试叠加层)均通过 `UiHost` 的保留模式节点树构建。`UiHost` 将职责拆分为包级私有协作者:`UiHostScreens`(界面栈与关闭动画)、`UiHostFocus`(焦点恢复与遍历)、`UiHostOverlays`(有界 Toast 队列与 tooltip 悬停计时)、`UiHostEnvironment`(主题/语言/视口环境)、`UiHostPainter`(模态/不透明层级与叠加层绘制);`internal.host` 下的 `UiToast`、`UiOverlayPainter` 与 `UiNodeNavigator` 负责覆盖层数据/绘制与 tooltip 查找。图标系统按渲染职责拆分为 `ui.icon` 核心入口、`ui.icon.block`(方块形状/材质/植物/物体)与 `ui.icon.item`(工具/盔甲/材料/食物/物品/珍宝),避免分发器膨胀。桌面 `UiSession` 持有常驻 `UiHost`/`UiSettings`/`UiRegistry` 并通过 `ScreenRouter` 构建界面;Android 复用同一共享 UI 包。
 
 ### 布局
 
@@ -116,7 +122,8 @@ UI 的主题、默认值、布局、语言、字体、字形与图标颜色全�
 - **加载**（`LoadingScreen`）：标题、副标题、旋转指示器、带就绪/总数计数的确定进度条、真实阶段标签（准备/生成/完成）以及轮换提示。桌面端的供应器读取真实 `ChunkRenderer` 进度计数，并在显示期间每帧重建可见的 LoadingScreen。由于运行时加载/切换目前在渲染线程上同步执行，该界面目前用于展示和 `--screen loading`；异步世界加载管线可直接驱动它。
 - **断开连接**（`DisconnectScreen`）：原因文本、可选重试操作和返回标题。桌面本地会话不自动触发致命网络断开界面；平台可在需要时推入该界面。
 - **告示牌编辑器**：`SignEditorRenderer` 与 `SignEditor` 模型支持 IME/拼音输入；桌面端使用 GLFW 预编辑/插入符管线和 `SignEditorInput` 驱动它们。
-- **HUD 增补**（`HudOverlayRenderer` + `HudState`）：选中槽位脉冲轮廓、每槽耐久度条、副手槽（提供时）、生命/饥饿/氧气/盔甲分段条和 XP 条/等级（提供时）、Boss 条、动作栏、上下文准星标记（攻击/交互）以及无状态 toast 面板。基础天空/快捷栏/准星仍位于 `SceneRenderer` 内的 `HudBuilder`；叠加层增补镜像其物理快捷栏几何，并通过视口缩放进行转换。桌面生产会话当前提供真实快捷栏/耐久度数据，Android 提供真实生命、氧气与副手数据；未由平台提供的状态条保持隐藏。`--screen hud` 演示会提供仅用于演示的状态条/副手/Boss/动作栏/攻击准星，用于截图展示。最小 HUD 模式（`HudState.minimal`）会抑制叠加式 HUD 元素（包括可选的模组元素），同时保留由 `SceneRenderer` 绘制的基础快捷栏/准星。
+- **HUD 增补**（`HudOverlayRenderer` + `HudState`）：选中槽位脉冲轮廓、每槽耐久度条、副手槽（提供时）、生命/饥饿/氧气/盔甲分段条和 XP 条/等级（提供时）、Boss 条、动作栏、上下文准星标记（攻击/交互）以及无状态 HUD 面板;Toast 由常驻 `UiHost` 在界面栈之上绘制。基础天空/快捷栏/准星仍位于 `SceneRenderer` 内的 `HudBuilder`；叠加层增补镜像其物理快捷栏几何，并通过视口缩放进行转换。桌面生产会话当前提供真实快捷栏/耐久度数据，Android 提供真实生命、氧气与副手数据；未由平台提供的状态条保持隐藏。`--screen hud` 演示会提供仅用于演示的状态条/副手/Boss/动作栏/攻击准星，用于截图展示。最小 HUD 模式（`HudState.minimal`）会抑制叠加式 HUD 元素（包括可选的模组元素），同时保留由 `SceneRenderer` 绘制的基础快捷栏/准星。
+- **Toast 与瞬态覆盖层**:`UiHost.toast(message, status[, durationMs][, icon])` 将消息加入 `UiHostOverlays` 的有界队列(最多保留 4 条,超限淘汰最旧条目),默认时长取自当前主题 `motion().toastMs()`;`UiHost.clearToasts()` 可由平台/测试重置。`UiOverlayPainter.drawToasts` 在 `TOAST` 层绘制于界面栈与模态之上:右上角安全区内堆叠,支持自动换行、状态色条、可选 28 单位图标、弹出/退出缓动与滑入位移;减少动态效果时跳过过渡并保持静态透明显示。桌面 `UiSession` 在切换快捷栏物品时显示带真实物品图标的 INFO Toast,拾取物品时显示 SUCCESS Toast;`ToastAccumulator` 在 900 ms 内合并相同拾取消息,避免快速拾取刷屏。工具提示仍遵循悬停延迟并在按下/视口变化时隐藏;`UiFrameworkTest` 与 `UiExtrasTest` 覆盖 Toast 计时、队列限量、图标/状态绘制、减少动态效果和本地化键。
 - **调试叠加层**（`DebugOverlayView` + `DebugHistory`）：分区包括性能（FPS、帧时间、帧数、内存条、FPS/帧时间/粒子历史图表）、世界（位置、区块、生物群系、目标、实体、区块/可见/三角形、粒子、时间、种子）和渲染器（后端、渲染器字符串）。常规高度下使用完整布局，短视口或最小 HUD 下使用紧凑摘要，并提供单块最小摘要。
 
 ## 桌面集成与控制
@@ -228,6 +235,8 @@ UiTheme midnight = ui.registerTheme("samplemod:midnight", UiTheme.DARK.withId("s
 - `UiRoundedRenderingTest` — 圆角填充与描边保持在主题与缩放下的边界内、活动裁剪矩形裁剪，以及选中列表行角部单次混合。
 - `InventoryModelTest`、`InventoryScreenViewTest`、`InventoryLocalizationTest` 和 `UiOverlayTest` — 物品栏模型、框架与 `UiOverlayComposer` 叠加层测试，覆盖物品栏模型/合成语义以及暂停/调试覆盖。`InventoryTestSupport` 持有共享的基础模组测试夹具和宿主辅助方法。模型测试覆盖槽位布局/点击/合成/装备语义；视图测试覆盖渲染、拖拽/右键拖拽分发、搜索/排序/过滤、配方书搜索/分类过滤、多页分页和点击填充、翻页保留滚动位置、分页栏可见与边界焦点回退，以及 589x1237/640x360/1920x1080 渲染；本地化测试验证每个基础物品和方块都具有本地化 zh_cn 名称，无 ASCII 残留或原始标识符。
 - `UiInputMappingTest`（`desktop`，1 项）— GLFW↔UI 按键映射和默认按键绑定往返；`ClientOptionsTest`（3 项）覆盖所有 `--screen` 取值、`--theme/--ui-scale auto/--language`、`--resize-test` 和 `--no-config`；`ClientSettingsStoreTest`（1 项）覆盖持久化往返和损坏/缺失文件回退。
+
+最终验证证据位于 `.work/theme-final-verify/`:`:desktop:runClient` 以 `--backend opengl --width 960 --height 540 --frames 5 --seed 42 --screen settings` 在最终 22 模组构建上渲染 5 帧设置界面并通过(`Loaded 22 mod(s)`, `screen=SETTINGS`, `Rendered 5 frames`, 截图 `opengl-settings.png`);OpenGL 与 Vulkan 各完成 3 帧冒烟(22 模组、640x360、seed 42),完整结果见 [`testing.md`](testing.md) 与 [`android.md`](android.md)。
 
 桌面冒烟测试存储在 `.work/ui-overhaul/` 下，覆盖 960x540、1280x720 以及（选定界面）1920x1080，并涵盖 OpenGL、Vulkan 和 GLES/ANGLE 暂存环境：
 

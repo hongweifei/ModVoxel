@@ -4,7 +4,7 @@ ModVoxel 将 GPU 无关的客户端渲染、游戏玩法和 UI 模型与平台/�
 
 | 模块 | 依赖 | 内容 |
 | --- | --- | --- |
-| `client-core` | `api`, `engine`, `render-api`（`app` 与 `mods:base` 仅用于测试；不包含 LWJGL、GLFW、AWT/ImageIO 或桌面类） | 语义化程序化图集，带动态水/熔岩/自定义液体材质条带与粒子精灵，属性驱动的方块形状，缓存/贪心/液体区块网格生成器，异步区块调度器，目标选取与破坏进度，Unicode 系统字体文本渲染（`dev.modvoxel.client.text`）以及 UI 模型/渲染器和原始 5x7 ASCII 位图字体回退，结构数组类型化粒子，物理玩家身体，昼夜与逐液体水下环境，`SceneRenderer`，`ClientRenderDevice` 契约以及共享 GLES 3.0 着色器资源。 |
+| `client-core` | `api`, `engine`, `render-api`（`app` 与共享 `mods:kit`/22 个可加载内置模组 jar 仅用于测试；不包含 LWJGL、GLFW、AWT/ImageIO 或桌面类） | 语义化程序化图集，带动态水/熔岩/自定义液体材质条带与粒子精灵，属性驱动的方块形状，缓存/贪心/液体区块网格生成器，异步区块调度器，目标选取与破坏进度，Unicode 系统字体文本渲染（`dev.modvoxel.client.text`）以及 UI 模型/渲染器和原始 5x7 ASCII 位图字体回退，结构数组类型化粒子，物理玩家身体，昼夜与逐液体水下环境，`SceneRenderer`，`ClientRenderDevice` 契约以及共享 GLES 3.0 着色器资源。 |
 | `desktop` | `client-core`, `render-api`, `api`, `engine`, `app`, LWJGL 3.4.3 | GLFW 窗口/输入，桌面玩家控制器，物品栏/调试/暂停接线，演示/水下展示，基准测试模式，OpenGL 3.3、OpenGL ES 3.0（EGL/ANGLE）和 Vulkan 后端，桌面着色器，截图写入器和帧循环。 |
 
 Android GLES 客户端直接在 GLES 上实现 `ClientRenderDevice` 并从触摸输入提供 `SceneState`，从而复用 `client-core`。`ClientRenderDevice.FrameSession` 的 `setUnderwater`、`setWaterAnimation`、`setLiquidMaterials` 以及其余方法均为显式接口方法，由桌面 GL/GLES/Vulkan 与 Android GLES 实现分别实现。
@@ -170,11 +170,11 @@ Android 源码编译与单元测试包含在最终干净构建验证中；完整
 
 ## 当前验证
 
-最终干净构建与冒烟日志位于 `.work/pr-deps-verify/`；完整构建与测试计数见 [`testing.md`](testing.md)。
+最终干净构建与冒烟日志位于 `.work/theme-final-verify/`；完整构建与测试计数见 [`testing.md`](testing.md)。最终 `client-core` 147 项、`desktop` 22 项测试全部通过，构建加载 22 个可加载内容包并冻结注册表。
 
-- OpenGL 3.3：`opengl-smoke.log` / `opengl-smoke.png` — 640x360、种子 42 下 3 帧捕获通过。
-- Vulkan：`vulkan-smoke.log` / `vulkan-smoke.png` — 640x360、种子 42 下 3 帧捕获通过。
-- 设置界面：`settings-smoke.log` / `opengl-settings.png` — 960x540、5 帧捕获通过。
+- OpenGL 3.3：`opengl-smoke.log` / `opengl-smoke.png` — 640x360、种子 42、22 模组下 3 帧捕获通过。
+- Vulkan：`vulkan-smoke.log` / `vulkan-smoke.png` — 640x360、种子 42、22 模组下 3 帧捕获通过。
+- 设置界面：`settings-smoke.log` / `opengl-settings.png` — 960x540、22 模组下 5 帧捕获通过（`screen=SETTINGS`）。
 - 着色器契约：`WaterShaderContractTest` 与 `WaterShaderResourcesTest` 验证 GL/GLES/Vulkan 地形片元着色器的图块局部双线性采样、静态 `flowUv` 足迹 LOD、远端图块平均色与连续时间相位。
 
 ## 液体材质扩展指南（面向未来）

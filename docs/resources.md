@@ -6,9 +6,9 @@
 
 - 核心运行时资源位于各模块的 `modules/<module>/src/main/resources/modvoxel/<path>`，逻辑位置为 `modvoxel:<path>`；客户端、桌面、联机与渲染核心共享 `modvoxel` 命名空间。
 - 模组资源位于模组 JAR 或解压目录根部的 `<modId>/<path>`，逻辑位置为 `<modId>:<path>`。内置内容模组使用 `modvoxel.<id>` 命名空间，数据表位于 `modvoxel.<id>/data/`。
-- 模组描述符固定为模组 JAR 或解压目录根部的 `modvoxel.mod.json`。内置内容模组在源码中各自提供 `modvoxel.mod.json`，由加载器直接读取；Android 构建将这些根描述符汇总为生成资源 `assets/modvoxel/bundled-mods.json`。
+- 模组描述符固定为模组 JAR 或解压目录根部的 `modvoxel.mod.json`。22 个可加载内置内容包（`base` + 21 个内容家族主题包）各自提供 `modvoxel.mod.json`，`mods:kit` 为共享库且无描述符；Android 构建将这些根描述符汇总为生成资源 `assets/modvoxel/bundled-mods.json`，并受 `ContentProfile` 与 `ContentOwnership` 约束。
 - `api` 模块的产品版本资源由 `GenerateVersionResourceTask` 生成到 `modules/api/build/generated/version-resources/modvoxel/version.properties`，再进入核心类路径供 `modvoxel:version.properties` 读取；内容来自根 `gradle.properties` 的 `modvoxel.version`，当前为 `0.1.0`。
-- Android 的 `syncGlesShaders` 任务将 `modules/client-core/src/main/resources/modvoxel/shaders/gles` 复制到 APK 资产目录 `assets/modvoxel/shaders/gles`；`generateBundledModsResource` 任务将八个内置模组的根描述符按依赖顺序汇总为 `assets/modvoxel/bundled-mods.json`。
+- Android 的 `syncGlesShaders` 任务将 `modules/client-core/src/main/resources/modvoxel/shaders/gles` 复制到 APK 资产目录 `assets/modvoxel/shaders/gles`；`generateBundledModsResource` 任务将 active profile 选中的 22 个可加载模组根描述符按依赖顺序汇总为 `assets/modvoxel/bundled-mods.json`。
 - 测试资源位于模块的 `src/test/resources`，测试夹具资源位于 `src/testFixtures/resources`，与主资源使用同一套验证规则。
 
 `ResourceLocation` 校验规则：
@@ -67,7 +67,7 @@
 
 ### 3.1 构建期 `ValidateResourcesTask`
 
-`build-logic/modvoxel-conventions` 提供 `ValidateResourcesTask`，在每个 Java 与 Android 模块注册 `validateResources` 并接入 `check` 与 `build`；根任务 `./gradlew validateResources` 遍历所有模块的 `src/main/resources`、`src/test/resources` 与 `src/testFixtures/resources`，汇总错误后以失败文件路径列表快速失败。当前 **19 个模块**通过验证。规则如下：
+`build-logic/modvoxel-conventions` 提供 `ValidateResourcesTask`，在每个 Java 与 Android 模块注册 `validateResources` 并接入 `check` 与 `build`；根任务 `./gradlew validateResources` 遍历所有模块的 `src/main/resources`、`src/test/resources` 与 `src/testFixtures/resources`，汇总错误后以失败文件路径列表快速失败。当前 **33 个模块**通过验证。规则如下：
 
 - **JSON**：严格 UTF-8 解码；允许文件开头可选的 UTF-8 BOM；使用严格 `JsonReader` 递归遍历，空文档、语法错误、重复对象键与尾随内容均拒绝。重复键按对象作用域检查，错误消息包含文件路径、读取器位置与 JSON 指针字段路径（例如 `/outer/key`）；构建期不执行具体资源的业务 schema 校验。
 - **TSV**：严格 UTF-8 解码；允许文件开头可选的 UTF-8 BOM，拒绝内容内再次出现的 BOM；接受 LF、CRLF 与 CR 行结束符；空白行以及以 `#` 开头的行跳过；数据行至少包含两个制表符分隔字段，所有数据行列数必须与首行数据一致；首列键非空且唯一；显式空字段用于表达可选列的未设置值，非空字段不得仅含空白且不得包含首尾空白。仅含空行或注释的文件作为空表通过。错误包含文件路径与行号。
@@ -85,17 +85,17 @@
 - **桌面默认配置**：`ClientDefaults` 通过 `ClientResources` 读取 `modvoxel:config/client-defaults.tsv`，严格校验七列表格 `key	type	default	min	max	allowed	auto`、作用域（`setting.`/`cli.`/`window.`）、类型、范围、枚举与 `auto` 值；`setting.uiScale` 声明 `1.0..3.0` 与 `auto = 0.0`。
 - **联机默认配置**：`ServerDefaults` 通过 `ResourceManager` 读取 `modvoxel:network/server-defaults.json`，使用 `StrictJson` 校验唯一的 11 个字段；缺失、尾随、重复键、未知字段、类型与范围错误快速失败。
 - **模组数据与形状表**：模组使用 `ModContext.resources()` 读取 `modvoxel.<id>/data/*.tsv`；`mods:kit` 的 `ResourceTsv` 要求固定列数、非空字段、无首尾空白、唯一首列，并以带位置和行号的 `ResourceException` 拒绝错误。`ShapeTable` 严格读取 `modvoxel.kit:data/shapes.tsv`（9 列、连续盒体序号与坐标范围），提供 20 个声明式命名形状。
-- **Android bundled 模组**：`GenerateBundledModsResourceTask` 校验八个根描述符的版本、未知字段、重复 id、依赖存在性与顺序，生成 `assets/modvoxel/bundled-mods.json`；`BundledMods` 从该资源读取预加载描述符列表并严格校验 JSON、字节上限、字段、版本、依赖顺序与重复 id，Java 代码中不保存八份描述符副本。
+- **Android bundled 模组**：`GenerateBundledModsResourceTask` 校验 22 个可加载包根描述符的版本、未知字段、重复 id、依赖存在性与顺序，生成 `assets/modvoxel/bundled-mods.json`（10,672 B）；`BundledMods` 从该资源读取预加载描述符列表并结合 `ContentProfile` 校验 JSON、字节上限、字段、版本、依赖顺序、重复 id 与 profile 包集合，Java 代码中不保存描述符副本。`content/ownership/26.4.1.tsv` 由 `verifyThemeOwnership` 校验，运行期由 `ContentOwnership` 校验注册表路径归属。
 
 ## 4. 当前资源统计与清单
 
 当前仓库资源核对结果：
 
-- `modules/**/src/main/resources/**`：**121 个文件、448,537 B**（TSV 53、JSON 42、vert 8、frag 8、SPV 8、TXT 2）。
-- `modules/**/src/test/resources/**`：**1 个文件、11 B**；合计主资源与测试资源 **122 个文件、448,548 B**。
-- 8 个内置内容模组：**53 个文件、120,040 B**（含 8 个根描述符与数据表）；`mods:kit` 另有 `shapes.tsv` **1,725 B**。
-- Android 生成资源：`bundled-mods.json` **3,738 B**（8 个模组）。
-- 最终 APK 资源条目：**105 个、426,806 B**，包括 `bundled-mods.json`、8 个 GLES 着色器、46 个模组 TSV、23 个 UI/图标/字形资源与 `modvoxel/version.properties`。
+- `modules/**/src/main/resources/**`：**162 个文件、464,708 B**（JSON 56、TSV 80、frag 8、vert 8、spv 8、txt 2）。
+- `modules/**/src/test/resources/**`：**1 个文件、11 B**；合计主资源与测试资源 **163 个文件、464,719 B**。
+- 模组资源：**95 个文件、137,936 B**；其中 22 个内容模组 **94 个文件、136,211 B**（22 个根描述符 + 73 个数据表 TSV，含 `base` + 21 个内容家族主题包），`mods:kit` 的 `shapes.tsv` **1 个文件、1,725 B**。
+- Android 生成资源：`bundled-mods.json` **10,672 B**（22 个模组，受 `ContentProfile` 约束）。
+- 最终 APK 资源条目：**134 个、587,135 B**，包括 `bundled-mods.json`、8 个 GLES 着色器、73 个模组数据 TSV、23 个 UI/图标/字形资源以及 `modvoxel/version.properties`（`0.1.0`）。
 
 ### 4.1 `client-core`（49 文件）
 
@@ -116,25 +116,39 @@
 - `modvoxel/shaders/vulkan/`：`terrain.vert.spv`、`terrain.frag.spv`、`hud.vert.spv`、`hud.frag.spv`、`overlay.vert.spv`、`overlay.frag.spv`、`text.vert.spv`、`text.frag.spv`。
 - Vulkan GLSL 源文件位于 `modules/desktop/shaders/vulkan`，由 `modules/desktop/tools/compile-shaders.sh` 生成 SPIR-V 资源。
 
-### 4.3 内置内容模组（53 文件）
+### 4.3 内置内容模组（95 文件，22 内容包 + kit）
 
-八个内置模组的描述符位于各自 `modules/mods/<name>/src/main/resources/modvoxel.mod.json`：`base`、`color`、`copper`、`deepfreeze`、`stone`、`tools`、`wood`、`worldgen`。数据表位于自身命名空间：
+22 个可加载内容包在各自 `modules/mods/<name>/src/main/resources/modvoxel.mod.json` 提供描述符；数据表位于 `modvoxel.<id>/data/`。各模块资源文件数如下（含根描述符，数据表均为 TSV）：
 
-- `mods/base`（18 文件）：`modvoxel.base/data/expanded/` 的 `armor.tsv`、`biomes.tsv`、`cooking.tsv`、`items.tsv`、`ores.tsv`、`tools.tsv`；`modvoxel.base/data/parity/` 的 `biomes.tsv`、`block_entities.tsv`、`blocks.tsv`、`cooking.tsv`、`effects.tsv`、`enchantments.tsv`、`entities.tsv`、`items.tsv`、`menus.tsv`、`particles.tsv`、`sounds.tsv`；根描述符 `modvoxel.mod.json`。
-- `mods/color`（4 文件）：`modvoxel.color/data/color_blocks.tsv`、`colors.tsv`、`tag_names.tsv`；根描述符 `modvoxel.mod.json`。
-- `mods/copper`（4 文件）：`modvoxel.copper/data/block_kinds.tsv`、`oxidation_stages.tsv`、`waxed_suffixes.tsv`；根描述符 `modvoxel.mod.json`。
-- `mods/deepfreeze`（7 文件）：`modvoxel.deepfreeze/data/biomes.tsv`、`entities.tsv`、`jukebox_songs.tsv`、`recipes.tsv`、`stonecutting.tsv`、`sulfur_archetypes.tsv`；根描述符 `modvoxel.mod.json`。
-- `mods/stone`（7 文件）：`modvoxel.stone/data/blackstone_families.tsv`、`deepslate_families.tsv`、`granite_families.tsv`、`ores.tsv`、`sandstone_families.tsv`、`stone_families.tsv`；根描述符 `modvoxel.mod.json`。
-- `mods/tools`（6 文件）：`modvoxel.tools/data/armor_sets.tsv`、`cooking.tsv`、`flowers.tsv`、`items.tsv`、`tool_sets.tsv`；根描述符 `modvoxel.mod.json`。
-- `mods/wood`（3 文件）：`modvoxel.wood/data/poplar_leaves.tsv`、`woods.tsv`；根描述符 `modvoxel.mod.json`。
-- `mods/worldgen`（4 文件）：`modvoxel.worldgen/data/biomes.tsv`、`block_behavior_sets.tsv`、`ores.tsv`；根描述符 `modvoxel.mod.json`。
-- `mods/kit`（1 文件）：`modvoxel.kit/data/shapes.tsv`（1,725 B，20 个声明式命名形状）。
+- `mods/base`（12 文件）：`modvoxel.base/data/parity/` 下 `biomes.tsv`、`block_entities.tsv`、`blocks.tsv`、`cooking.tsv`、`effects.tsv`、`enchantments.tsv`、`entities.tsv`、`items.tsv`、`menus.tsv`、`particles.tsv`、`sounds.tsv`；根描述符。
+- `mods/color`（6 文件）：`color_blocks.tsv`、`colors.tsv`、`migrated_blocks.tsv`、`migrated_items.tsv`、`tag_names.tsv`；根描述符。
+- `mods/copper`（4 文件）：`block_kinds.tsv`、`oxidation_stages.tsv`、`waxed_suffixes.tsv`；根描述符。
+- `mods/wood`（5 文件）：`migrated_blocks.tsv`、`migrated_items.tsv`、`poplar_leaves.tsv`、`woods.tsv`；根描述符。
+- `mods/stone`（3 文件）：`granite_families.tsv`、`stone_families.tsv`；根描述符。
+- `mods/deepslate`（4 文件）：`deepslate_families.tsv`、`migrated_blocks.tsv`、`migrated_items.tsv`；根描述符。
+- `mods/tuff`（2 文件）：`blocks.tsv`；根描述符。
+- `mods/dripstone`（2 文件）：`blocks.tsv`；根描述符。
+- `mods/nether_stone`（4 文件）：`blackstone_families.tsv`、`migrated_blocks.tsv`、`migrated_items.tsv`；根描述符。
+- `mods/sandstone`（2 文件）：`sandstone_families.tsv`；根描述符。
+- `mods/ocean_blocks`（2 文件）：`blocks.tsv`；根描述符。
+- `mods/end_blocks`（4 文件）：`blocks.tsv`、`migrated_blocks.tsv`、`migrated_items.tsv`；根描述符。
+- `mods/amethyst`（2 文件）：`blocks.tsv`；根描述符。
+- `mods/sculk`（5 文件）：`block_entities.tsv`、`blocks.tsv`、`migrated_blocks.tsv`、`migrated_items.tsv`；根描述符。
+- `mods/earth`（2 文件）：`blocks.tsv`；根描述符。
+- `mods/minerals`（4 文件）：`migrated_blocks.tsv`、`migrated_items.tsv`、`ores.tsv`；根描述符。
+- `mods/equipment`（4 文件）：`items.tsv`、`migrated_blocks.tsv`、`migrated_items.tsv`；根描述符。
+- `mods/farming`（5 文件）：`cooking.tsv`、`items.tsv`、`migrated_blocks.tsv`、`migrated_items.tsv`；根描述符。
+- `mods/flora`（4 文件）：`flowers.tsv`、`migrated_blocks.tsv`、`migrated_items.tsv`；根描述符。
+- `mods/workstations`（6 文件）：`block_entities.tsv`、`blocks.tsv`、`menus.tsv`、`migrated_blocks.tsv`、`migrated_items.tsv`；根描述符。
+- `mods/biomes`（2 文件）：`biomes.tsv`；根描述符。
+- `mods/deepfreeze`（10 文件）：`biomes.tsv`、`entities.tsv`、`jukebox_songs.tsv`、`particles.tsv`、`potions.tsv`、`progress.tsv`、`recipes.tsv`、`stonecutting.tsv`、`sulfur_archetypes.tsv`；根描述符。
+- `mods/kit`（1 文件，无描述符）：`modvoxel.kit/data/shapes.tsv`（1,725 B，20 个声明式命名形状）。
 
 ### 4.4 其他模块、生成资源与测试资源
 
 - `network`：`modules/network/src/main/resources/modvoxel/network/server-defaults.json`。
 - `api` 生成资源：`modules/api/build/generated/version-resources/modvoxel/version.properties`（`modvoxel:version.properties`，内容为 `version=0.1.0`）。
-- Android 生成资源：`modules/android/build/generated/bundled-mod-assets/modvoxel/bundled-mods.json`（打包为 `assets/modvoxel/bundled-mods.json`，8 个模组）。
+- Android 生成资源：`modules/android/build/generated/bundled-mod-assets/modvoxel/bundled-mods.json`（打包为 `assets/modvoxel/bundled-mods.json`，10,672 B，22 个可加载模组）。
 - 测试资源：`modules/loader/src/test/resources/modvoxel/test-core.txt`（11 B）；`src/testFixtures/resources` 当前无文件。
 
 ## 5. 代码与资源边界
@@ -161,4 +175,4 @@
 ./gradlew :client-core:test :desktop:test :network:test :loader:test :android:testDebugUnitTest
 ```
 
-最终验证结果记录在 [`testing.md`](testing.md)：`./gradlew clean build verifyVersionMetadata validateResources` 通过，232 个可执行任务（223 executed、9 up-to-date）、323 项测试全部通过、19 个模块资源校验通过。关键资源测试覆盖：`ValidateResourcesTaskTest`（5）、`RuntimeVersionTest`（5）、`ClasspathResourceManagerTest`（5）、`ModResourceManagerTest`（2）、`UiJsonTest`（5）、`UiResourceCatalogTest`（10）、`UiGlyphsTest`（4）、`IconPaletteDataTest`（4）、`UiTsvTableTest`（2）、`AudioResourceTest`（5）、`ClientDefaultsTest`（2）、`ServerDefaultsTest`（1）、`ResourceTableTest`（2）、`ResourceTsvTest`（3）、`ShapeTableTest`（2）与 `BundledModsTest`（3）。证据位于 `.work/pr-deps-verify/`。
+最终验证结果记录在 [`testing.md`](testing.md)：`./gradlew clean build verifyContentPacks verifyThemeOwnership verifyVersionMetadata --console=plain` 通过，344 个可执行任务（335 executed、9 up-to-date）、356 项测试全部通过、33 个模块资源校验通过。关键资源测试覆盖：`ValidateResourcesTaskTest`（5）、`RuntimeVersionTest`（5）、`ClasspathResourceManagerTest`（5）、`ModResourceManagerTest`（2）、`UiJsonTest`（5）、`UiResourceCatalogTest`（10）、`UiGlyphsTest`（4）、`IconPaletteDataTest`（4）、`UiTsvTableTest`（2）、`AudioResourceTest`（5）、`ClientDefaultsTest`（2）、`ServerDefaultsTest`（1）、`ResourceTableTest`（2）、`ResourceTsvTest`（3）、`ShapeTableTest`（2）与 `BundledModsTest`（3）。证据位于 `.work/theme-final-verify/`。

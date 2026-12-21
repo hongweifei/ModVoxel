@@ -18,14 +18,28 @@ Android 客户端依赖以下共享模块：
 | `:client-core` | `SceneRenderer`、`ChunkRenderer`、`ProceduralAtlas`、`LiquidAppearance`、`LiquidViewState`、`BlockVisuals`、`HudBuilder`、共享 `UiHost` UI 框架、文本渲染以及共享 GLES 300 着色器 |
 | `:app` | `GameRuntime` 的加载/刻/保存门面与 `RuntimeOptions` |
 | `:mods:kit` | 共享内容编写套件（ContentCatalog/Shapes/BaseBlockShapes/ContentIds） |
-| `:mods:base` | 作为预加载模组编译进 APK 的核心内容模组 |
-| `:mods:deepfreeze` | Deep Freeze 内容、Frostbite 与唱片机模组 |
-| `:mods:worldgen` | 主世界生物群系、地物与方块行为模组 |
-| `:mods:color` | 十六色系模组 |
-| `:mods:copper` | 铜氧化/涂蜡系列模组 |
-| `:mods:wood` | 木质系列模组 |
-| `:mods:stone` | 石质/土壤/矿物系列模组 |
-| `:mods:tools` | 工具、护甲、作物、食物与工作站模组 |
+| `:mods:base` | 作为预加载模组编译进 APK 的 CORE 基础包（`partial`，含占位基线） |
+| `:mods:color` | 十六色家族内容包（`partial`） |
+| `:mods:copper` | 铜材料/氧化/打蜡与铜装饰内容包（`partial`） |
+| `:mods:wood` | 13 个木材家族内容包（`partial`） |
+| `:mods:stone` | 基础石材与砌体内容包（`partial`） |
+| `:mods:deepslate` | 深板岩内容包（`partial`） |
+| `:mods:tuff` | 凝灰岩内容包（`partial`） |
+| `:mods:dripstone` | 滴水石内容包（`partial`） |
+| `:mods:nether_stone` | 黑石/玄武岩/下界合金等材料内容包（`partial`） |
+| `:mods:sandstone` | 砂岩内容包（`partial`） |
+| `:mods:ocean_blocks` | 海洋建筑方块内容包（`partial`） |
+| `:mods:end_blocks` | 末地建筑方块内容包（`partial`） |
+| `:mods:amethyst` | 紫水晶内容包（`partial`） |
+| `:mods:sculk` | 幽匿方块内容包（`partial`） |
+| `:mods:earth` | 土壤/沉积/泥砖内容包（`partial`） |
+| `:mods:minerals` | 矿物与资源链内容包（`partial`） |
+| `:mods:equipment` | 工具/盔甲/装备内容包（`partial`） |
+| `:mods:farming` | 作物/食物/烹饪内容包（`partial`） |
+| `:mods:flora` | 野生植物/花卉/水生植物内容包（`partial`） |
+| `:mods:workstations` | 工作站/容器/实用方块内容包（`partial`） |
+| `:mods:biomes` | 主世界群系与气候群系源内容包（`partial`） |
+| `:mods:deepfreeze` | Deep Freeze 内容包（`partial`） |
 
 当 `modules/android/build.gradle.kts` 存在时，根 `settings.gradle.kts` 会自动包含 `:android`。Java
 25 用于编译和单元测试。`gradle.properties` 为 AGP 9.5 / JDK 25 设置
@@ -47,8 +61,8 @@ Java 源码按职责组织：根包 `dev.modvoxel.android` 包含
 `syncGlesShaders` Gradle 任务将
 `modules/client-core/src/main/resources/modvoxel/shaders/gles` 中的每个文件复制到生成的 Android 资源
 `assets/modvoxel/shaders/gles` 下。`GameShaders` 通过 `AssetManager` 加载这些文件，并将 `SceneShaders` 传给
-`SceneRenderer`。`generateBundledModsResource` 任务将八个内置内容模组的根描述符按依赖顺序汇总为
-`assets/modvoxel/bundled-mods.json`，作为 `BundledMods` 的唯一描述符来源。Android 模块直接复用共享着色器内容与生成的内置模组描述符。
+`SceneRenderer`。`generateBundledModsResource` 任务将 active profile 选中的 22 个可加载模组根描述符按依赖顺序汇总为
+`assets/modvoxel/bundled-mods.json`（10,672 B），作为 `BundledMods` 的唯一描述符来源，并由 `ContentProfile` 校验包集合。Android 模块直接复用共享着色器内容与生成的内置模组描述符。
 
 ## 2. 构建与安装
 
@@ -606,16 +620,20 @@ GL 资源重建后仍保留；`ChunkRenderer` 会在新上下文上重新上传�
 
 ## 6. 模组加载与内容
 
-全部八个内置内容模组（`modvoxel.base`、`modvoxel.deepfreeze`、`modvoxel.worldgen`、
-`modvoxel.color`、`modvoxel.copper`、`modvoxel.wood`、`modvoxel.stone`、`modvoxel.tools`）以及
-共享 `mods:kit` 库都作为普通依赖编译进 APK。`generateBundledModsResource` 从八个模组的
-`modvoxel.mod.json` 生成 `assets/modvoxel/bundled-mods.json`（用于校验版本、依赖顺序、
-重复 id 与未知字段），`BundledMods` 从该资源读取预加载 `ModDescriptor` 列表（按依赖顺序），
-并将每个 `PreloadedModSource` 包装在轻量 `ModSource` 适配器中，使 origin 报告不调用
-Android 启动类加载器不支持的 `ClassLoader.getName()`。描述符的唯一来源是生成资源，
-Java 代码中不保存八份元数据副本。八个内容模组共提供 53 个资源文件（120,040 B），
-`mods:kit` 另提供 `modvoxel.kit/data/shapes.tsv`（1,725 B）。`AndroidMods` 首先返回
-所有内置源，为运行时包保留所有内置模组 ID，然后追加在 `files/mods` 中发现的运行时包。
+22 个可加载内置内容包（`modvoxel.base` 与 21 个内容家族主题包：`color`、`copper`、`wood`、
+`stone`、`deepslate`、`tuff`、`dripstone`、`nether_stone`、`sandstone`、`ocean_blocks`、
+`end_blocks`、`amethyst`、`sculk`、`earth`、`minerals`、`equipment`、`farming`、`flora`、
+`workstations`、`biomes`、`deepfreeze`）以及共享 `mods:kit` 库都作为普通依赖编译进 APK。
+当前 23 包 profile 的 `status` 为 `migration`，`base` 为 `partial`、`kit` 为 `complete`、21 个
+主题包全部为 `partial`。`generateBundledModsResource` 从 22 个模组的
+`modvoxel.mod.json` 生成 `assets/modvoxel/bundled-mods.json`（10,672 B；校验版本、依赖顺序、
+重复 id、未知字段与 `ContentProfile` 包集合），`BundledMods` 从该资源读取预加载
+`ModDescriptor` 列表（按依赖顺序），并将每个 `PreloadedModSource` 包装在轻量 `ModSource` 适配器中，
+使 origin 报告不调用 Android 启动类加载器不支持的 `ClassLoader.getName()`。描述符的唯一来源是
+生成资源，Java 代码中不保存元数据副本。22 个内容包共提供 94 个资源文件（136,211 B，含 22 个
+根描述符与 73 个数据表 TSV），`mods:kit` 另提供 `modvoxel.kit/data/shapes.tsv`（1,725 B）。
+`AndroidMods` 首先返回所有内置源，为运行时包保留所有内置模组 ID，然后追加在 `files/mods` 中
+发现的运行时包。
 
 `AndroidModLogFactory` 将 `ModLog` 级别映射到 `ModVoxel` 标签下的
 `android.util.Log`；共享模块不需要使用 `System.Logger`。app 入口点
@@ -631,11 +649,12 @@ Java 代码中不保存八份元数据副本。八个内容模组共提供 53 �
 并指出包名与原因。被接受的包按 SHA-256 内容寻址存放在
 `code_cache/mods/<id>-<fingerprint>`，并在 `code_cache/mods-opt` 下为每个版本建立
 优化的 dex 目录；每次加载尝试都会打开新的 `DexClassLoader`，其父加载器是宿主
-应用加载器。跨八个内容模组（`base`、`color`、`copper`、`deepfreeze`、`stone`、`tools`、
-`wood`、`worldgen`）及共享 `mods:kit` 库的内置内容集合（与桌面共享）包含
-水与熔岩流体以及 `lava`/`obsidian` 内容。当前合并注册统计、路径匹配覆盖率与各系列
-表格维护在 [`content-parity-26.4.1.md`](content-parity-26.4.1.md) 中。APK 加载全部八个
-内容模组及 `mods:kit` 库，并从注册表记录实时注册总量，从不使用硬编码常量。
+应用加载器。跨 22 个可加载内容包（`base` 与 21 个内容家族主题包）及共享 `mods:kit` 库的内置内容集合
+（与桌面共享）包含水与熔岩流体以及 `lava`/`obsidian` 内容。当前合并注册统计、路径匹配覆盖率与各系列
+表格维护在 [`content-parity-26.4.1.md`](content-parity-26.4.1.md) 中，完整主题目录与归属规则见
+[`content-themes.md`](content-themes.md)。APK 加载全部 22 个可加载内容包及 `mods:kit` 库，
+`BundledMods` 与 `ContentProfile`/`ContentOwnership` 运行期校验已接入；运行时从注册表记录实时
+注册总量，不使用硬编码内容常量。
 
 ## 7. 验证证据
 
@@ -645,9 +664,9 @@ Java 代码中不保存八份元数据副本。八个内容模组共提供 53 �
 
 | 检查项 | 结果 |
 | --- | --- |
-| `./gradlew clean build verifyVersionMetadata validateResources`（JDK 25，Gradle 9.9.4） | `BUILD SUCCESSFUL`；**232 个可执行任务**（223 executed、9 up-to-date）；**323 项测试**，0 失败 / 0 错误 / 0 跳过；Android **28 项测试**，0 失败；Android lint **0 错误 / 7 警告**；**19 个模块资源校验通过**；clean debug APK `modules/android/build/outputs/apk/debug/android-debug.apk`：**2,007,144 字节**，SHA-256 `d4a3fcf0ab105b0c1f75918d5c445348aeb05a472552708f3a1e17187afd3e2c`；未签名 release APK **1,371,313 字节**，SHA-256 `6a3dd938e49376373866817d0aaf07d1dcea0f30f32669bc7e16c0b1e439168c` |
-| `./gradlew :android:testDebugUnitTest :android:lint :android:assembleDebug`（JDK 25，Gradle 9.9.4） | `BUILD SUCCESSFUL`；Android **28 项测试**，0 失败；lint **0 错误 / 7 警告**；clean debug APK **2,007,144 字节**，SHA-256 `d4a3fcf0ab105b0c1f75918d5c445348aeb05a472552708f3a1e17187afd3e2c` |
-| `./gradlew :app:test`（增量运行时入口） | `BUILD SUCCESSFUL`；`GameRuntimeTest` 的测试包含在完整 app 套件中（app 共 3 项测试） |
+| `./gradlew clean build verifyContentPacks verifyThemeOwnership verifyVersionMetadata --console=plain`（JDK 25，Gradle 9.9.4） | `BUILD SUCCESSFUL`；**344 个可执行任务**（335 executed、9 up-to-date）；**356 项测试**，0 失败 / 0 错误 / 0 跳过；Android **28 项测试**，0 失败；Android lint **0 错误 / 7 警告**；**33 个模块资源校验通过**；clean debug APK `modules/android/build/outputs/apk/debug/android-debug.apk`：**2,060,960 字节**，SHA-256 `4ca0d1477e571cd441436028249c6425cd442b264f407b6e5dab9837ab769f11`；未签名 release APK **1,406,419 字节**，SHA-256 `f8a26636a4668e8f1bf63c2d73674a4b477a6e193fe1a86dffcaf29a7a6915ab` |
+| `./gradlew :android:testDebugUnitTest :android:lint :android:assembleDebug`（JDK 25，Gradle 9.9.4） | `BUILD SUCCESSFUL`；Android **28 项测试**，0 失败；lint **0 错误 / 7 警告**；clean debug APK **2,060,960 字节**，SHA-256 `4ca0d1477e571cd441436028249c6425cd442b264f407b6e5dab9837ab769f11` |
+| `./gradlew :app:test`（增量运行时入口） | `BUILD SUCCESSFUL`；`AppCommandLineTest`（1）、`ContentOwnershipTest`（1）与 `GameRuntimeTest`（3）共 **5 项测试**，包含 profile 与 ownership 运行期校验 |
 
 Android 测试类：`BundledModsTest`（3）、`AndroidAudioBackendTest`（1）、
 `AndroidAudioPerformanceTest`（1）、`AndroidPlayerTest`（4）、`DayNightClockTest`（1）、
@@ -662,11 +681,11 @@ Android 测试类：`BundledModsTest`（3）、`AndroidAudioBackendTest`（1）�
 当前 clean debug APK（versionCode `1`，versionName `0.1.0`，内嵌 `modvoxel/version.properties` 为 `0.1.0`）：
 
 - 路径：`modules/android/build/outputs/apk/debug/android-debug.apk`
-- 大小：`2,007,144` 字节
-- SHA-256：`d4a3fcf0ab105b0c1f75918d5c445348aeb05a472552708f3a1e17187afd3e2c`
-- Debug 签名；**未签名 release APK：** `modules/android/build/outputs/apk/release/android-release-unsigned.apk` — **1,371,313 字节**，SHA-256 `6a3dd938e49376373866817d0aaf07d1dcea0f30f32669bc7e16c0b1e439168c`；versionCode `1`、versionName `0.1.0`、内嵌 `modvoxel/version.properties` 为 `0.1.0`。
-- 复现：`./gradlew clean build verifyVersionMetadata validateResources`（JDK 25，Gradle 9.9.4；证据位于 `.work/pr-deps-verify/`）；（28 项 Android 测试，0 失败，lint 0 错误 / 7 警告）。
-- 组成：debug APK 含 25 个 DEX 文件，未签名 release APK 含 2 个 DEX 文件（`unzip -l`，已在当前 APK 上验证）；归档包含 105 个资源条目（426,806 B），其中包括 `assets/modvoxel/bundled-mods.json`（3,738 B，8 个模组）、`assets/modvoxel/shaders/gles/` 与 `modvoxel/shaders/gles/` 下的八个共享着色器资源、46 个模组 TSV、23 个 UI/图标/字形资源以及 `modvoxel/version.properties`（`0.1.0`）。全部八个内置内容模组及 `mods:kit` 类均已打包；内置模组描述符的唯一来源是 `generateBundledModsResource` 生成的 `assets/modvoxel/bundled-mods.json`，Java 代码中不保存描述符副本。
+- 大小：`2,060,960` 字节
+- SHA-256：`4ca0d1477e571cd441436028249c6425cd442b264f407b6e5dab9837ab769f11`
+- Debug 签名；**未签名 release APK：** `modules/android/build/outputs/apk/release/android-release-unsigned.apk` — **1,406,419 字节**，SHA-256 `f8a26636a4668e8f1bf63c2d73674a4b477a6e193fe1a86dffcaf29a7a6915ab`；versionCode `1`、versionName `0.1.0`、内嵌 `modvoxel/version.properties` 为 `0.1.0`。
+- 复现：`./gradlew clean build verifyContentPacks verifyThemeOwnership verifyVersionMetadata --console=plain`（JDK 25，Gradle 9.9.4；证据位于 `.work/theme-final-verify/`）；（28 项 Android 测试，0 失败，lint 0 错误 / 7 警告）。
+- 组成：debug APK 含 25 个 DEX 文件，未签名 release APK 含 2 个 DEX 文件（`unzip -l`，已在当前 APK 上验证）；归档包含 134 个资源条目（587,135 B），其中包括 `assets/modvoxel/bundled-mods.json`（10,672 B，22 个模组）、`assets/modvoxel/shaders/gles/` 与 `modvoxel/shaders/gles/` 下的八个共享着色器资源、73 个模组数据 TSV、23 个 UI/图标/字形资源以及 `modvoxel/version.properties`（`0.1.0`）。全部 22 个可加载内容包及 `mods:kit` 类均已打包；内置模组描述符的唯一来源是 `generateBundledModsResource` 生成的 `assets/modvoxel/bundled-mods.json`，Java 代码中不保存描述符副本，`BundledMods` 结合 `ContentProfile` 与 `ContentOwnership` 校验包集合与归属。
 
 `clean` 构建是规范的打包结果，APK 包含所有必需的 Android、基础模组、文本/IME、
 通用液体、共享 UI 与性能类，已通过 `dexdump` / `unzip -l` 检查。
@@ -684,16 +703,16 @@ uses-gl-es: '0x30000'
 
 `dexdump`/DEX 字符串检查确认 APK 包含 `dev.modvoxel.mods.base.BaseMod`、Android 客户端类
 （`MainActivity`、`AndroidModLogFactory`、`AndroidGlesPipeline`、`AndroidQualityGovernor`）
-以及共享 UI/文本/液体类。`unzip -l` 确认 105 个资源条目（426,806 B）：
-`assets/modvoxel/bundled-mods.json`（3,738 B，8 个模组）、`assets/modvoxel/shaders/gles/` 与
+以及共享 UI/文本/液体类。`unzip -l` 确认 134 个资源条目（587,135 B）：
+`assets/modvoxel/bundled-mods.json`（10,672 B，22 个模组）、`assets/modvoxel/shaders/gles/` 与
 `modvoxel/shaders/gles/` 下的八个共享着色器资源（`terrain`、`hud`、`overlay` 和 `text`
-顶点/片段阶段）、46 个模组 TSV、23 个 UI/图标/字形资源以及 `modvoxel/version.properties`
+顶点/片段阶段）、73 个模组数据 TSV、23 个 UI/图标/字形资源以及 `modvoxel/version.properties`
 （`0.1.0`）。`aapt2 dump badging` 确认包名、API 级别、可启动 Activity、
 `uses-gl-es: '0x30000'` 以及可选触摸屏特性。
 
 ### 性能基准测试结果
 
-以下为 API 35 `airlink-api35` x86_64 AVD 上的参考基准记录，使用 `-gpu swiftshader_indirect`，默认视口 2560x1600、预设 `high`（渲染距离 6、渲染缩放 1.0、原生渲染）、30 帧预热 / 240 帧测量；原始日志位于 `.work/android-perf-max/`。最终构建内容规模为 8 个内置内容模组、1314 个方块、1694 个物品、984 个配方；当前 clean APK 与最终构建/测试结果记录在上方以及 `docs/testing.md` 中。
+以下为 API 35 `airlink-api35` x86_64 AVD 上的参考基准记录，使用 `-gpu swiftshader_indirect`，默认视口 2560x1600、预设 `high`（渲染距离 6、渲染缩放 1.0、原生渲染）、30 帧预热 / 240 帧测量；原始日志位于 `.work/android-perf-max/`。最终构建内容规模为 22 个可加载内容包、1314 个方块、1691 个物品、1079 个配方；当前 clean APK 与最终构建/测试结果记录在上方以及 `docs/testing.md` 中。
 
 | 配置 | FPS avg / p50 / p95 / max | 帧时间 ms avg / p50 / p95 / max | 场景 avg | 交换余量 avg | 分配 B/frame | 内容 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -811,14 +830,14 @@ OpenGL ES 3.1 translator），证据位于 `.work/android-resize/`。以下验�
   `final-save.log` 和 `final-cold-restart.log`，位于 `.work/android-resize/` 下。
 - 无窗口模拟器进程在 `swiftshader_indirect` 下仍偶发以宿主状态 `0xC0000005`
   退出；最终尺寸/UI 检查在新的 `-gpu host` 启动上完成。
-- 最终 clean 验证（`.work/pr-deps-verify/`）：`./gradlew clean build verifyVersionMetadata validateResources`（JDK 25，Gradle 9.9.4）完成
-  **232 个可执行任务**（223 executed、9 up-to-date）、**323 项测试**、0 失败 / 0 错误 / 0 跳过，
-  Android **28 项测试**、0 失败，Android lint **0 错误 / 7 警告**，19 个模块资源校验通过。
-  当前 clean debug APK 为 **2,007,144 字节**，SHA-256
-  `d4a3fcf0ab105b0c1f75918d5c445348aeb05a472552708f3a1e17187afd3e2c`；未签名 release APK 为
-  **1,371,313 字节**，SHA-256 `6a3dd938e49376373866817d0aaf07d1dcea0f30f32669bc7e16c0b1e439168c`。
-  两者均打包全部八个内容模组及 `mods:kit`，versionCode `1`、versionName `0.1.0`、内嵌
-  `modvoxel/version.properties` 为 `0.1.0`，并各包含 105 个资源条目（426,806 B）；证据位于 `.work/pr-deps-verify/`。
+- 最终 clean 验证（`.work/theme-final-verify/`）：`./gradlew clean build verifyContentPacks verifyThemeOwnership verifyVersionMetadata --console=plain`（JDK 25，Gradle 9.9.4）完成
+  **344 个可执行任务**（335 executed、9 up-to-date）、**356 项测试**、0 失败 / 0 错误 / 0 跳过，
+  Android **28 项测试**、0 失败，Android lint **0 错误 / 7 警告**，33 个模块资源校验通过。
+  当前 clean debug APK 为 **2,060,960 字节**，SHA-256
+  `4ca0d1477e571cd441436028249c6425cd442b264f407b6e5dab9837ab769f11`；未签名 release APK 为
+  **1,406,419 字节**，SHA-256 `f8a26636a4668e8f1bf63c2d73674a4b477a6e193fe1a86dffcaf29a7a6915ab`。
+  两者均打包全部 22 个可加载内容包及 `mods:kit`，versionCode `1`、versionName `0.1.0`、内嵌
+  `modvoxel/version.properties` 为 `0.1.0`，并各包含 134 个资源条目（587,135 B）；证据位于 `.work/theme-final-verify/`。
 - 完整软键盘告示牌编辑器会话、实体 Android 设备以及强制同进程 EGL
   上下文丢失仍未实际演练；共享告示牌编辑器和上下文哨兵重建代码
   仍在，单元/模拟器覆盖情况如下所述。
@@ -829,7 +848,7 @@ High -> Medium -> Low -> Auto -> High 并打开暂停/物品栏单独验证（`:
 
 当前运行时验证记录（`logcat -s ModVoxel:V AndroidRuntime:E`）：
 
-- 最终 clean APK 加载全部八个内置内容模组加 `mods:kit` 并报告实时注册表
+- 最终 clean APK 加载全部 22 个可加载内容包加 `mods:kit` 并报告实时注册表
   总量；规范内容数量/覆盖率快照见
   [`content-parity-26.4.1.md`](content-parity-26.4.1.md)。
 - GL 初始化：`OpenGL ES 3.0 (OpenGL ES 3.0 SwiftShader 4.0.0.1)`，渲染器
@@ -881,7 +900,7 @@ High -> Medium -> Low -> Auto -> High 并打开暂停/物品栏单独验证（`:
 
 #### 已在模拟器验证 vs. 仅单元测试
 
-- 已在模拟器端到端验证：模块/运行时加载（全部 8 个内置内容模组及 `mods:kit`，含运行时模组包验证）、注册表
+- 已在模拟器端到端验证：模块/运行时加载（全部 22 个可加载内容包及 `mods:kit`，含运行时模组包验证）、注册表
   统计与液体元数据、GLES 渲染、加载界面/后台启动、地形、通用
   水/熔岩动画帧、水/熔岩水下雾/色调、HUD 生命/氧气条、方块破坏
   粒子、共享 `UiHost` 暂停/物品栏/合成/装备/配方书触控交互、

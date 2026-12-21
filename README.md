@@ -11,7 +11,7 @@
 
 ModVoxel 是一个用 Java 25 独立开发、模组优先的体素游戏与运行时，目标覆盖 Minecraft Java Edition 26.4.1 的特性面，同时让引擎内核只认识内容类型，全部方块、物品、配方、战利品表、生物群系、维度、实体类型与玩法行为都由模组通过公共 API 提供。
 
-当前处于 **0.1.0** 开发阶段，尚未正式发布；项目长期保持 0.1 系列，待与目标版本完整对齐后再正式发布 0.1。项目采用语义化版本管理，版本来源、分支与标签规则、未来发布流程以及远程协作策略见 [`docs/versioning.md`](docs/versioning.md)。26.4.1 完整对齐仍在推进；当前内容注册计数、路径匹配覆盖率与逐家族状态只以 [`docs/content-parity-26.4.1.md`](docs/content-parity-26.4.1.md) 为准，已知功能与平台缺口见 [`docs/gaps.md`](docs/gaps.md)。
+当前处于 **0.1.0** 开发阶段，尚未正式发布；项目长期保持 0.1 系列，待与目标版本完整对齐后再正式发布 0.1。项目采用语义化版本管理，版本来源、分支与标签规则、未来发布流程以及远程协作策略见 [`docs/versioning.md`](docs/versioning.md)。26.4.1 目标 profile 当前状态为 `migration`：23 个包由 CORE `mods:base`（`partial`）、LIBRARY `mods:kit`（`complete`）与 21 个 `THEME` 内容家族包（全部 `partial`，当前迁移工作集）组成；完整主题目录、三层维度、逐项实现状态、缺口与归属规则以 [`docs/content-themes.md`](docs/content-themes.md) 为唯一来源。当前内容注册计数、路径匹配覆盖率与逐家族状态只以 [`docs/content-parity-26.4.1.md`](docs/content-parity-26.4.1.md) 为准，已知功能与平台缺口见 [`docs/gaps.md`](docs/gaps.md)。
 
 ## 核心亮点
 
@@ -20,8 +20,8 @@ ModVoxel 是一个用 Java 25 独立开发、模组优先的体素游戏与运�
 - **Android 客户端**：基于 OpenGL ES 3.0，复用共享 UI、图集、玩家身体、液体处理与程序化音频代码，支持质量预设与预加载的内置/运行时模组包；构建需要 Android SDK 37。
 - **原创联机协议 v1**：`network` 提供专用服务端与客户端，使用协议 `modvoxel:main` 版本 1，包含内容指纹登录、权威背包/装备/生存状态、容器交互、实体同步、区块/玩家/聊天/保活流程与 `.players` 侧车持久化；当前支持协议 v1，与 Mojang 协议互不兼容。
 - **共享 UI、输入法、音频与液体管线**：平台无关的 `client-core` 提供共享 `UiHost` 屏幕栈、主题/布局/本地化、Unicode 文本与输入法所有权、程序化声音合成与混音、通用液体材质/动画/渲染契约，桌面与 Android 共同使用。
-- **8 个内置内容模组**：`mods:base`、`mods:deepfreeze`、`mods:worldgen`、`mods:color`、`mods:copper`、`mods:wood`、`mods:stone`、`mods:tools` 通过公共 API 提供内置内容；`mods:kit` 是共享内容编写工具包，以共享库形式供内容模组复用。
-- **统一资源系统**：核心与模组资源统一通过 `ResourceManager`/`ClientResources`/`ModContext.resources()` 读取，严格 JSON/TSV 解析与 `./gradlew validateResources` 校验覆盖 19 个模块。当前主资源为 121 个文件（448,537 B：53 TSV、42 JSON、8 vert、8 frag、8 SPV、2 TXT），包含音频配置、UI 主题/布局/字体/43 字形/图标调色板与 1,035 个颜色字面量、视觉/液体/粒子参数、着色器、联机默认配置与八个内置模组的资源表；Android 生成 `assets/modvoxel/bundled-mods.json` 汇总八个模组描述符。详细约定与清单见 [`docs/resources.md`](docs/resources.md)。
+- **23 包内容架构与迁移工作集**：`mods:base` 提供核心 starter、公共注册词汇、初始世界基础与官方路径占位基线（`partial`）；`mods:kit` 是共享内容编写工具包与共享库（`complete`）；21 个内容家族包（`color`、`copper`、`wood`、`stone`、`deepslate`、`tuff`、`dripstone`、`nether_stone`、`sandstone`、`ocean_blocks`、`end_blocks`、`amethyst`、`sculk`、`earth`、`minerals`、`equipment`、`farming`、`flora`、`workstations`、`biomes`、`deepfreeze`）全部 `partial`，组成当前迁移工作集。机器归属表 `content/ownership/26.4.1.tsv` 共 2997 条（block 1311、item 1686）：主题归属 2398 条（block 1153、item 1245），核心占位 599 条（block 158、item 441，owner 为 `modvoxel.base`）。`verifyThemeOwnership`、`verifyContentPacks`、`verifyVersionMetadata` 与运行期 `ContentOwnership`/`ContentProfile` 校验已接入构建、app 与 Android。完整主题目录、迁移范围、缺口与归属规则见 [`docs/content-themes.md`](docs/content-themes.md)；未建包玩法与系统主题保留在目录与缺口清单中，21 个包不构成完整主题集合。
+- **统一资源系统**：核心与模组资源统一通过 `ResourceManager`/`ClientResources`/`ModContext.resources()` 读取，严格 JSON/TSV 解析与 `./gradlew validateResources` 校验覆盖各模块资源。当前主资源为 **162 个文件、464,708 B**（TSV 80、JSON 56、vert 8、frag 8、SPV 8、TXT 2），测试资源 1 个文件 11 B，合计 **163 个文件、464,719 B**；模组资源 **95 个文件、137,936 B**（22 个内容模组 94 个文件 136,211 B，`mods:kit` 1 个文件 1,725 B）。资源包含音频配置、UI 主题/布局/字体/43 字形/图标调色板与 1,035 个颜色字面量、视觉/液体/粒子参数、着色器、联机默认配置与内容模组资源表；Android 生成 `assets/modvoxel/bundled-mods.json`（22 个可加载模组，10,672 B）汇总当前 profile 选中的内置包描述符。详细约定与清单见 [`docs/resources.md`](docs/resources.md)。
 
 ## 截图画廊
 
@@ -60,18 +60,18 @@ ModVoxel 是一个用 Java 25 独立开发、模组优先的体素游戏与运�
 ### 构建与测试
 
 ```bash
- # 完整构建、版本元数据与资源校验（Java 25 工具链；最终验证 232 个可执行任务、323 项测试）
-./gradlew clean build verifyVersionMetadata validateResources
+# 完整构建、版本/内容包/归属校验与资源校验（Java 25 工具链；最终验证 344 个可执行任务、356 项测试）
+./gradlew clean build verifyContentPacks verifyThemeOwnership verifyVersionMetadata --console=plain
 
-# 单独校验各模块资源（JSON/TSV/PNG/SVG/SPIR-V；19 个模块）
+# 单独校验各模块资源（JSON/TSV/PNG/SVG/SPIR-V）
 ./gradlew validateResources
 
  # 聚焦客户端、桌面端与联机测试
 ./gradlew :client-core:test :desktop:test
 ./gradlew :network:test
 
-# 内置模组与运行时集成测试
-./gradlew :mods:kit:test :mods:base:test :mods:deepfreeze:test :mods:worldgen:test :app:test :tools:test
+# 内置核心包、代表主题包与运行时集成测试
+./gradlew :mods:kit:test :mods:base:test :mods:biomes:test :mods:deepfreeze:test :app:test :tools:test
 
 # Android 单元测试与调试 APK（需要 Android SDK 37 和 ANDROID_HOME）
 ./gradlew :app:test :android:testDebugUnitTest :android:assembleDebug
@@ -82,7 +82,7 @@ gradle build
 
 测试工作区和启动准备目录位于被 Git 忽略的根 `.work/` 目录，构建输出写入各模块的 `build/` 目录。测试矩阵、证据位置与基准测试说明见 [`docs/testing.md`](docs/testing.md)；内置模组的测试由各自模块维护，`mods:base` 通过共享 `testFixtures` 测试夹具提供跨模组集成与性能测试。
 
-最终干净构建（JDK 25，Gradle 9.9.4）通过：232 个可执行任务（223 executed、9 up-to-date）、323 项测试（0 失败/错误/跳过）、19 个模块资源校验通过、Android lint 0 错误 / 7 警告；Android 调试 APK 与未签名发布 APK 的数据、资源条目与校验和见 [`docs/android.md`](docs/android.md)，构建证据位于 `.work/pr-deps-verify/`。
+最终干净构建（JDK 25，Gradle 9.9.4）通过：`./gradlew clean build verifyContentPacks verifyThemeOwnership verifyVersionMetadata --console=plain` 成功；**344 个可执行任务**（335 executed、9 up-to-date）、**356 项测试**（0 失败 / 0 错误 / 0 跳过）、**33 个模块资源校验通过**、Android lint 0 错误 / 7 警告；最终注册表含 blocks 1314、items 1691、recipes 1079、loot 1209。Android 调试 APK 与未签名发布 APK 的数据、资源条目与校验和见 [`docs/android.md`](docs/android.md)，构建与冒烟证据位于 `.work/theme-final-verify/`。
 
 ### 运行桌面客户端
 
@@ -125,36 +125,51 @@ Android 端的构建、包结构、GLES 渲染、操作方式、模组加载与�
 
 ## 模块
 
-所有 Gradle 模块都位于 `modules/` 下，`settings.gradle.kts` 将稳定的 Gradle 项目路径映射到对应的 `modules/...` 目录；`build-logic/` 提供共享约定插件。模块边界、依赖策略与扩展点见 [`docs/architecture.md`](docs/architecture.md)。
+所有 Gradle 模块都位于 `modules/` 下，`settings.gradle.kts` 将稳定的 Gradle 项目路径映射到对应的 `modules/...` 目录；`build-logic/` 提供共享约定插件。模块边界、依赖策略与扩展点见 [`docs/architecture.md`](docs/architecture.md)。下表包含当前 23 个内容包模块（`mods:base`、`mods:kit` 与 21 个内容家族包）。`content/packs/*.json` 中 `mods:base` 为 `partial`、`mods:kit` 为 `complete`、21 个内容家族包均为 `partial`，共同属于 26.4.1 `migration` 工作集；各包范围、originUpdates、归属计数与剩余缺口以 [`docs/content-themes.md`](docs/content-themes.md) 为准。
 
-| Gradle 项目 | 路径 | 角色 |
-| --- | --- | --- |
-| `build-logic` | `build-logic/` | 共享 Gradle 约定：Java 25 工具链、测试配置与工作目录、`ValidateResourcesTask` 资源校验、内置模组暂存、版本资源生成与 Android GLES 着色器同步任务 |
-| `api` | `modules/api` | 公共模组 API：资源位置、语义版本与约束、类型化注册表/标签、事件总线、模组描述符/上下文、内容与声音契约 |
-| `loader` | `modules/loader` | 模组发现、`modvoxel.mod.json` 解析、依赖解析、类加载器隔离/共享、初始化顺序与日志接线 |
-| `engine` | `modules/engine` | 确定性模拟内核：区块与世界生成流水线、物理/碰撞、实体/AI/战斗、方块实体、流体、合成/战利品与 MVXW v1 存储 |
-| `render-api` | `modules/render-api` | 后端无关渲染契约：设备、表面/帧、管线、网格、纹理、相机/视锥与着色器源 |
-| `client-core` | `modules/client-core` | 平台无关客户端：程序化图集/视觉、网格构建、粒子、目标选取、玩家身体、Unicode 文本/UI 框架与程序化音频运行时 |
-| `desktop` | `modules/desktop` | GLFW/LWJGL 桌面客户端，支持 OpenGL 3.3、OpenGL ES 3.0、Vulkan 与 Java Sound |
-| `android` | `modules/android` | Android GLES 3.0 客户端，使用 `AudioTrack`，复用共享 UI/图集/玩家代码并支持预加载内置与运行时模组 |
-| `network` | `modules/network` | 独立开发的专用服务器与客户端（`modvoxel:main` 协议版本 1） |
-| `app` | `modules/app` | `GameRuntime` 启动门面、`RuntimeOptions` 与无头 `Main` |
-| `tools` | `modules/tools` | 无头 CLI：内置内容演示与注册表/模组信息查询 |
-| `mods:kit` | `modules/mods/kit` | 共享内容编写工具包（目录、形状、ID）；以共享库形式复用 |
-| `mods:base` | `modules/mods/base` | 核心内容模组：基础内容、流体、共享类型/工厂、初始维度与世界生成，以及官方路径内容补齐 |
-| `mods:deepfreeze` | `modules/mods/deepfreeze` | Deep Freeze 内容、`Frostbite`/`ice_ball`、冻结效果、唱片机/唱片箱与寒冷生物群系 |
-| `mods:worldgen` | `modules/mods/worldgen` | 主世界生物群系、确定性洞穴/矿脉、沙漠仙人掌与通用方块行为 |
-| `mods:color` | `modules/mods/color` | 十六色系家族、染料、配方、战利品与标签 |
-| `mods:copper` | `modules/mods/copper` | 铜氧化/涂蜡家族与配方 |
-| `mods:wood` | `modules/mods/wood` | 主世界/下界/竹/杨木木质家族 |
-| `mods:stone` | `modules/mods/stone` | 石头、深板岩、凝灰岩、黑石、玄武岩、砂岩、海晶石、紫珀、紫水晶、幽匿、矿物与土壤家族 |
-| `mods:tools` | `modules/mods/tools` | 工具、盔甲、食物、作物、植物与工作站内容 |
+| Gradle 项目 | 路径 | 状态 | 角色 |
+| --- | --- | --- | --- |
+| `build-logic` | `build-logic/` | 构建逻辑 | 共享 Gradle 约定：Java 25 工具链、测试配置与工作目录、`ValidateResourcesTask` 资源校验、内置模组暂存、版本资源生成与 Android GLES 着色器同步任务 |
+| `api` | `modules/api` | 核心 | 公共模组 API：资源位置、语义版本与约束、类型化注册表/标签、事件总线、模组描述符/上下文、内容与声音契约 |
+| `loader` | `modules/loader` | 核心 | 模组发现、`modvoxel.mod.json` 解析、依赖解析、类加载器隔离/共享、初始化顺序与日志接线 |
+| `engine` | `modules/engine` | 核心 | 确定性模拟内核：区块与世界生成流水线、物理/碰撞、实体/AI/战斗、方块实体、流体、合成/战利品与 MVXW v1 存储 |
+| `render-api` | `modules/render-api` | 核心 | 后端无关渲染契约：设备、表面/帧、管线、网格、纹理、相机/视锥与着色器源 |
+| `client-core` | `modules/client-core` | 核心 | 平台无关客户端：程序化图集/视觉、网格构建、粒子、目标选取、玩家身体、Unicode 文本/UI 框架与程序化音频运行时 |
+| `desktop` | `modules/desktop` | 平台 | GLFW/LWJGL 桌面客户端，支持 OpenGL 3.3、OpenGL ES 3.0、Vulkan 与 Java Sound |
+| `android` | `modules/android` | 平台 | Android GLES 3.0 客户端，使用 `AudioTrack`，复用共享 UI/图集/玩家代码并支持预加载内置与运行时模组 |
+| `network` | `modules/network` | 核心 | 独立开发的专用服务器与客户端（`modvoxel:main` 协议版本 1） |
+| `app` | `modules/app` | 核心 | `GameRuntime` 启动门面、`RuntimeOptions` 与无头 `Main` |
+| `tools` | `modules/tools` | 工具 | 无头 CLI：内置内容演示与注册表/模组信息查询 |
+| `mods:kit` | `modules/mods/kit` | `complete`（LIBRARY） | 共享内容编写工具包（目录、形状、ID、迁移辅助）与共享库；不注册主题内容 |
+| `mods:base` | `modules/mods/base` | `partial`（CORE） | 核心基础包：starter、流体、共享类型/工厂、初始维度与世界基础，以及官方 Parity 注册占位基线 |
+| `mods:color` | `modules/mods/color` | `partial`（THEME） | 十六色染色、建筑与装饰家族 |
+| `mods:copper` | `modules/mods/copper` | `partial`（THEME） | 铜材料、氧化/打蜡与铜建筑装饰内容 |
+| `mods:wood` | `modules/mods/wood` | `partial`（THEME） | 木材、树木与木制建筑/家具内容（船/运输船待迁移） |
+| `mods:stone` | `modules/mods/stone` | `partial`（THEME） | 基础石材与砌体内容 |
+| `mods:deepslate` | `modules/mods/deepslate` | `partial`（THEME） | 深板岩建筑与洞穴石材内容 |
+| `mods:tuff` | `modules/mods/tuff` | `partial`（THEME） | 凝灰岩建筑内容 |
+| `mods:dripstone` | `modules/mods/dripstone` | `partial`（THEME） | 滴水石与洞穴石质内容 |
+| `mods:nether_stone` | `modules/mods/nether_stone` | `partial`（THEME） | 黑石/玄武岩/下界合金等下界岩石内容 |
+| `mods:sandstone` | `modules/mods/sandstone` | `partial`（THEME） | 砂岩建筑内容 |
+| `mods:ocean_blocks` | `modules/mods/ocean_blocks` | `partial`（THEME） | 海晶石/海绵/海晶灯等海洋建筑内容 |
+| `mods:end_blocks` | `modules/mods/end_blocks` | `partial`（THEME） | 紫珀等末地建筑内容 |
+| `mods:amethyst` | `modules/mods/amethyst` | `partial`（THEME） | 紫水晶方块与遮光玻璃内容 |
+| `mods:sculk` | `modules/mods/sculk` | `partial`（THEME） | 幽匿方块内容 |
+| `mods:earth` | `modules/mods/earth` | `partial`（THEME） | 土壤、沉积物与泥砖内容 |
+| `mods:minerals` | `modules/mods/minerals` | `partial`（THEME） | 主世界矿物、材料与矿物块内容 |
+| `mods:equipment` | `modules/mods/equipment` | `partial`（THEME） | 工具、武器、盔甲与附魔定义内容 |
+| `mods:farming` | `modules/mods/farming` | `partial`（THEME） | 农业、作物、食物与烹饪内容 |
+| `mods:flora` | `modules/mods/flora` | `partial`（THEME） | 野生植物、花卉与植物内容 |
+| `mods:workstations` | `modules/mods/workstations` | `partial`（THEME） | 工作站、容器与实用方块内容 |
+| `mods:biomes` | `modules/mods/biomes` | `partial`（THEME） | 主世界群系定义与气候群系源内容 |
+| `mods:deepfreeze` | `modules/mods/deepfreeze` | `partial`（THEME） | Deep Freeze 内容：冷主题方块、生物/效果、唱片机与冰冻特征 |
 
 ## 文档索引
 
 | 文档 | 内容 |
 | --- | --- |
-| [`docs/architecture.md`](docs/architecture.md) | 跨模块架构：模块边界、依赖策略、模组/内容流水线、客户端/渲染/UI/音频适配、联机与构建资源约定 |
+| [`docs/architecture.md`](docs/architecture.md) | 跨模块架构：模块边界、依赖策略、核心/主题包/共享库与 profile 架构、模组/内容流水线、客户端/渲染/UI/音频适配、联机与构建资源约定 |
+| [`docs/content-themes.md`](docs/content-themes.md) | **完整主题目录与归属规则唯一来源**：三层维度、1.0.0–26.4.1 时间线、内容家族/更新主题/系统主题目录、当前实现状态、23 包迁移 profile（base `partial`、kit `complete`、21 主题 `partial`）、21 个工作集范围与归属计数、缺口、占位规则、26.4.1/未来 complete profile 与独立 SemVer |
 | [`docs/resources.md`](docs/resources.md) | 资源目录约定、`ResourceManager`/`ClientResources` 契约、来源顺序、严格格式校验、当前资源清单与代码边界 |
 | [`docs/desktop.md`](docs/desktop.md) | 桌面端包布局、会话拆分、线程与生命周期、CLI 参数、操作方式与边界 |
 | [`docs/gameplay.md`](docs/gameplay.md) | 引擎/玩法运行时、内容模组、世界生成、流体、碰撞/物理、存档格式、测试与缺口 |

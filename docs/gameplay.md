@@ -254,10 +254,11 @@
   避免为每个事件分配迭代器。已调度方块 tick、方块实体和实体的 tick 快照复用缓冲区；
   `FluidSimulation` 的待处理位置使用原始开放寻址坐标存储；基础随机 tick 行为在
   `IdentityHashMap` 中缓存每个方块的元数据。
-- 世界生成热路径变更：`ClimateBiomeSource` 将所有生物群系标识符预计算为
+- 世界生成热路径变更：`mods:biomes` 的 `ClimateBiomeSource` 将所有生物群系标识符预计算为
   常量，每个注册表解析一次 `Biome` 条目，并按工作线程/种子/区块缓存选中的 16x16 生物群系数组，
   使地表、装饰和特征阶段共享一次气候计算。
-  `FrozenWorldFeatures` 缓存已解析的仙人掌/矿石/石头状态以及沙漠生物群系引用，并使用静态标识符、ResourceLocations 和偏移表，消除基础世界生成中的每区块 `ResourceLocation`
+  `mods:deepfreeze` 的 `DeepFreezeFeatures` 缓存已解析的冷暖生物群系与冰/石状态，
+  `mods:kit` 的 `OreVeinFeature` 缓存矿脉目标方块；特征阶段使用静态标识符、ResourceLocations 和偏移表，消除基础世界生成中的每区块 `ResourceLocation`
   正则校验、`Optional` 键查找和偏移数组分配。
 - 当前性能验证由共享主机上的单线程基准工具执行，分配量保持稳定，耗时随主机负载波动；工作负载规模与当前内容注册计数保持一致。
 
@@ -272,8 +273,8 @@
  `BlockHooksTest` 覆盖事件复用和区段资格统计。
 
  区块生成行使用确定性 `ChunkGenerationPerformanceTest` 测试工具，覆盖
- 预热的 13x13 区块网格（169 个区块，种子 4242），启用基础生物群系选择、地表、树木、
- 洞穴、矿石和沙漠仙人掌。预热共享模组实例，一次性标识符和
+ 预热的 13x13 区块网格（169 个区块，种子 4242），启用主世界气候生物群系选择、地表、树木、
+ 冷暖洞穴、矿脉与沙漠仙人掌特征。预热共享模组实例，一次性标识符和
  生物群系表缓存不计入测量循环。当前设计通过预计算标识符与
  生物群系表缓存避免按列气候重算和按区块的 `ResourceLocation` 校验。同一测试还对
  `World.snapshotLoadedChunk` 计时 20 轮
@@ -306,7 +307,7 @@
   不进行每次调用的 `Class.cast`。
 - `ChunkSection` 在相等比较前检查调色板身份；`Block`/`BlockProperty` 对属性和值索引使用身份映射；
   `TerrainShape` 缓存每区块表面高度（地形、地表
-  和装饰阶段共享一次处理）；`OverworldBlockBehaviors` 预计算作物/树苗目标
+  和装饰阶段共享一次处理）；`mods:kit` 的 `BlockBehaviorEngine` 预计算作物/树苗目标
   状态，并对同方块年龄更新跳过支撑重扫。`ModClassLoader` 在各模组加载器之间缓存共享 API
   和 kit 类；一致性生物运行时使用身份集合和原始
   漫游目标。
@@ -324,35 +325,33 @@ step、流体转换和方块实体 tick 事件，状态变更分发使用池化�
   `World.biomeAt(x, z)` 重新计算该列的确定性生物群系。
 - `SurfaceStage` 和 `DecorationStage` 读取选中列的生物群系，用于地表/地下方块
   以及每个生物群系的树干/树叶/密度。树木会被裁剪到正在生成的区块内。
-- `ClimateBiomeSource`（`mods:base`）根据种子和列坐标使用三个确定性值噪声场：
+- `ClimateBiomeSource`（`mods:biomes`）根据种子和列坐标使用三个确定性值噪声场：
   温度 `[-1, 1]`、湿度 `[0, 1]` 和大陆度 `[-1, 1]`。分段气候表
-  在已注册的官方路径生物群系中进行选择；起始
-  维度的回退默认生物群系是 `modvoxel.base:meadow`，而 `cold_peaks` 和 `ice_caves`
-  由 `mods:deepfreeze` 注册，其余 33 个生物群系由 `mods:worldgen` 注册。选择使用
-  预计算的生物群系标识符，以及按注册表、种子和区块坐标键控的每工作线程 16x16 区块生物群系缓存；
-  选择结果与未缓存计算完全相同。
-- 已注册生物群系包含所有官方路径以及自定义 `cold_peaks`（当前计数见
-  [`content-parity-26.4.1.md`](content-parity-26.4.1.md)），包括：
-  plains、forest、taiga、meadow、snowy_plains、snowy_taiga、snowy_slopes、frozen_peaks、
+  在已注册的主世界生物群系中进行选择；起始维度默认生物群系为 `modvoxel.biomes:meadow`，
+  `cold_peaks` 与 `ice_caves` 由 `mods:deepfreeze` 注册；`BiomesContent` 将气候源注册在
+  `modvoxel.base:starter` 键并供 `mods:base` 的 `starter` 维度使用。选择使用预计算的
+  生物群系标识符与每工作线程 16x16 区块生物群系缓存，选择结果与未缓存计算一致。
+- 最终注册表包含 69 个生物群系（`mods:biomes` 提供主世界群系数据与 `modvoxel.base:starter`
+  气候源，`mods:deepfreeze` 提供 `cold_peaks`/`ice_caves`，`mods:base` 提供默认维度与基础群系），
+  涵盖 plains、forest、taiga、meadow、snowy_plains、snowy_taiga、snowy_slopes、frozen_peaks、
   jagged_peaks、grove、snowy_beach、ice_spikes、old_growth_pine_taiga、birch_forest、
   old_growth_birch_forest、dark_forest、flower_forest、pale_garden、windswept_hills、cherry_grove、
   swamp、mangrove_swamp、desert、badlands、savanna、savanna_plateau、jungle、bamboo_jungle、
   sparse_jungle、beach、river、ocean、warm_ocean、frozen_ocean、stony_shore、lush_caves、
-  dripstone_caves、`cold_peaks` 和 `ice_caves`。
+  dripstone_caves、sulfur_caves、the_end、the_void、`cold_peaks`、`ice_caves` 等全部数据条目
+  （完整计数见 [`content-parity-26.4.1.md`](content-parity-26.4.1.md)）。
 - 生物群系地表使用已注册的官方方块：grass_block/dirt、sand/sandstone、red_sand/
   terracotta、mud/dirt、gravel/stone、snow_block/packed_ice/stone、moss_block/stone、
   dripstone_block/stone；生物群系树木使用已注册的 oak/spruce/birch/dark_oak/jungle/acacia/
-  cherry/mangrove/pale_oak 原木与树叶家族。
-- `mods:worldgen` 的 `FrozenWorldFeatures` 在 `ChunkGeneratedEvent` 上确定性生成：
-  - 寒冷列（温度 ≤ 0.15）获得一个冰洞椭球体，包含浮冰/方解石外壳、
-    冰锥链、冰晶、脆弱冰裂缝和冰川矿石矿囊；温暖列获得
-    普通石头洞穴空腔。
-  - 8 种石头矿石变体（煤、铁、铜、金、钻石、红石、青金石、绿宝石的 `*_ore` 与
-    `deepslate_*_ore`）以 2×2 矿脉生成于世界 Y 4..18，对应的深板岩变体生成于 Y -54..-13，
+  cherry/mangrove/pale_oak/poplar 等原木与树叶家族。
+- 通用主世界方块行为由 `mods:kit` 的 `BlockBehaviorEngine` 提供，`mods:base` 初始化时注册监听器；
+  矿脉特征由 `mods:kit` 的 `OreVeinFeature` 提供：
+  - `mods:minerals` 在 `ChunkGeneratedEvent` 上按 7 组主世界矿与 `mods:copper` 的铜矿对生成
+    2×2 矿脉（共 8 种石头/深板岩矿对），石头矿脉位于世界 Y 4..18，深板岩矿脉位于 Y -54..-13，
     替换基础石头。
-  - 沙漠列在沙质地表上方获得确定性的仙人掌特征。
-- 现有的 Deep Freeze 冰锥生长/支撑/坠落与脆冰开裂行为与新通用行为监听器一起保持
-  启用。
+  - `mods:deepfreeze` 的 `DeepFreezeFeatures` 在 `ChunkGeneratedEvent` 上确定性生成寒冷列冰洞
+    （浮冰/方解石外壳、冰锥链、冰晶、脆冰裂缝和冰川矿石矿囊）与温暖列普通石头洞穴空腔，并处理
+    冰锥生长/支撑/坠落与脆冰开裂行为；`mods:flora` 的 `FloraFeatures` 在沙漠生物群系地表上方确定性生成仙人掌。
 
 ## 11. 世界存档格式版本 1
 
@@ -366,53 +365,54 @@ step、流体转换和方块实体 tick 事件，状态变更分发使用池化�
 
 ## 12. 随附内容模组（`mods:*`）
 
-`modules/mods/` 包含八个独立内容模组以及共享的 `mods:kit` 库：
+`modules/mods/` 包含 CORE `mods:base`、LIBRARY `mods:kit` 与 21 个 THEME 内容家族包，
+共 23 个包（22 个可加载模组描述符 + 无描述符的 kit）；`content/targets/26.4.1.json` 当前状态为
+`migration`，`base: partial`、`kit: complete`、21 个主题全部 `partial`。每包 `kind`/`status`/
+`contentScopes`/`originUpdates`/`requires` 记录在 `content/packs/*.json`，逐路径归属记录在
+`content/ownership/26.4.1.tsv`（2997 条：block 1311、item 1686；theme 2398、placeholder 599）；
+完整主题边界、迁移范围、缺口与依赖见 [`content-themes.md`](content-themes.md)。
 
-| 模组 id | 模块 | 归属 |
-| --- | --- | --- |
-| `modvoxel.base` | `mods:base` | 初始方块/物品、水/岩浆流体/标签与反应、共享方块实体类型/工厂、矿石/材料/食物/铁铜装备、箱子/熔炉/砂砾、`lava`/`obsidian`、起始维度、`modvoxel:biome_source/starter`、共享标签词汇表。 |
-| `modvoxel.deepfreeze` | `mods:deepfreeze` | Deep Freeze 冰/方解石/雪家族、唱片机/唱片箱与播放列表、Frostbite/ice_ball、冻结效果、`cold_peaks`/`ice_caves` 生物群系、Deep Freeze 切石配方。依赖 `modvoxel.base`。 |
-| `modvoxel.worldgen` | `mods:worldgen` | 33 个官方路径生物群系、地下洞穴/冰洞、8 种矿石矿脉变体、沙漠仙人掌和通用主世界方块行为。依赖所有内容模组。 |
-| `modvoxel.color` | `mods:color` | 16 色家族与染料。依赖 `modvoxel.base`。 |
-| `modvoxel.copper` | `mods:copper` | 96 方块铜氧化/涂蜡家族。依赖 `modvoxel.base`。 |
-| `modvoxel.wood` | `mods:wood` | 13 个木材家族（包括 poplar）。依赖 `modvoxel.base`。 |
-| `modvoxel.stone` | `mods:stone` | 石头/深板岩/凝灰岩/黑石/玄武岩/砂岩/海晶石/紫珀/紫水晶/幽匿/矿物/土壤家族。依赖 `modvoxel.base`、`modvoxel.color`。 |
-| `modvoxel.tools` | `mods:tools` | 工具/盔甲、物品、食物、作物、植物和工作站。依赖 `modvoxel.base`、`modvoxel.color`、`modvoxel.stone`、`modvoxel.deepfreeze`。 |
+- **`mods:base`（CORE，`partial`）**：starter（air/water/lava/stick/string、自检实体/效果/音效/方块实体）、
+  水/熔岩流体与反应、共享方块实体类型/工厂、官方路径占位表、`starter` 维度、共享标签词汇表与
+  默认群系注册。
+- **`mods:kit`（LIBRARY，`complete`）**：共享内容目录、`ContentCatalog`、`Shape`/`FamilySupport`、
+  迁移辅助、`BlockBehaviorEngine`、`OreVeinFeature`、`ResourceTsv`/`ShapeTable` 等；不注册内容。
+- **21 个 THEME 内容家族包**：`color`、`copper`、`wood`、`stone`、`deepslate`、`tuff`、`dripstone`、
+  `nether_stone`、`sandstone`、`ocean_blocks`、`end_blocks`、`amethyst`、`sculk`、`earth`、`minerals`、
+  `equipment`、`farming`、`flora`、`workstations`、`biomes`、`deepfreeze`。各包的 `originUpdates`、
+  归属计数与缺口见 `docs/content-themes.md` 第 3.5 节；`biomes` 提供 69 个生物群系中的主世界群系
+  数据与气候源，`deepfreeze` 提供 Deep Freeze 冰/雪/方解石/灵魂页岩、Frostbite/ice_ball、冻结、
+  `cold_peaks`/`ice_caves` 与唱片机播放列表等。
 
-每个模组都在自己的描述符 id 命名空间中注册方块、物品、配方、战利品表、生物群系和实体；
-共享标签词汇表以及 `modvoxel:biome_source/starter` /
-`starter` 维度 id 保留在 `modvoxel.base` 中。`mods:kit` 提供通过 `ModClassLoader`
-暴露的共享形状/目录辅助设施，模组之间不直接引用类。
+每个可加载包都在自己的描述符 id 命名空间中注册方块、物品、配方、战利品表、生物群系和实体；
+共享标签词汇表、`modvoxel.base:starter` 维度与 `BiomeSource.REGISTRY_TYPE` 的
+`modvoxel.base:starter` 气候源保留在公共基线上，`modvoxel.base` 同时作为未迁移官方路径的占位
+owner。`mods:kit` 通过 `ModClassLoader` 共享工具类，模组之间不直接引用内部类。
 
 内置内容的数据表位于各模组自身的资源命名空间 `modvoxel.<id>/data/` 下，通过
 `ModContext.resources()` 与 `ResourceTsv`（或各模组的表加载器）在初始化阶段严格读取并缓存为
 不可变记录；读取要求严格 UTF-8、固定列数、非空字段、无首尾空白与唯一首列，缺失或格式错误
-立即抛出携带资源位置与行号的 `ResourceException`。各模组的表分布如下：
+立即抛出携带资源位置与行号的 `ResourceException`。完整资源文件清单见 [`resources.md`](resources.md)；
+主要数据表包括：
 
-- `modvoxel.base:data/expanded/*.tsv` 与 `data/parity/*.tsv`：扩展内容与官方路径家族的方块、物品、
-  食物、工具、盔甲、生物群系、方块实体、效果、附魔、实体、菜单、粒子与声音配置模板。
-- `modvoxel.deepfreeze:data/*.tsv`：生物群系、实体、唱片机曲目、配方模板、切石、硫磺立方体原型。
-- `modvoxel.color:data/*.tsv`：颜色方块模板、颜色键值、标签名称。
-- `modvoxel.copper:data/*.tsv`：铜阶段方块模板、氧化阶段、蜡化前后缀。
-- `modvoxel.stone:data/*.tsv`：黑石、深板岩、花岗岩、砂岩与石质家族成员模板。
-- `modvoxel.tools:data/*.tsv`：装甲套装、工具套装、物品、花卉与烹饪表。
-- `modvoxel.wood:data/*.tsv`：木材家族与杨木树叶表。
-- `modvoxel.worldgen:data/*.tsv`：生物群系、方块行为集与矿石矿脉表。
+- `modvoxel.base:data/parity/*.tsv`：未迁移占位基线（blocks 155、items 433、block_entities 26、
+  entities 160、effects 40、enchantments 43、menus 11、particles 127、sounds 2049 行）。
+- `modvoxel.biomes:data/biomes.tsv`：主世界群系参数；`modvoxel.deepfreeze:data/*.tsv`：生物群系、
+  实体、唱片机曲目、粒子、药水、进度、配方、切石与硫磺立方体原型。
+- 内容家族表：`color`（color_blocks/colors/migrated_*/tag_names）、`copper`（block_kinds/
+  oxidation_stages/waxed_suffixes）、`wood`（woods/poplar_leaves/migrated_*）、`stone`/
+  `deepslate`/`nether_stone`/`sandstone` 等家族模板、`flora`/`farming`/`equipment`/`workstations`/
+  `minerals` 等数据表；完整逐模块文件列表见 [`resources.md`](resources.md) 4.3 节。
 - `modvoxel.kit:data/shapes.tsv`：`ShapeTable` 使用的 20 个声明式命名形状（9 列，按形状分组连续
   盒体并校验序号与坐标范围），供 `BaseBlockShapes` 的命名形状查询。
 
-当前合并注册计数、路径匹配覆盖率和按家族统计表维护在
-[`content-parity-26.4.1.md`](content-parity-26.4.1.md) 中。`ParityContent`
-在 `modvoxel.base` 中注册剩余的官方路径标识符，带有家族形状设置、
-自身战利品表、台阶/楼梯/墙配方和下界烹饪配方，以及通用的敌对/被动
-实体目标、效果、附魔、菜单、粒子、声音事件和方块实体
-类型/工厂。基础/应用测试断言合并注册表总数（1314 方块、1694 物品、984 配方、1206 战利品表）。
-当前自定义注册项包括方块 `disc_chest`、`glacial_ore`、`soulshale`，物品 `beetroots`、`carrots`、
-`disc_chest`、`frosted_ice`、`glacial_ore`、`lava`、`potatoes`、`soulshale`，实体 `drift_cube`，
-状态效果 `steady_step`，附魔 `sure_grip`，粒子 `ember_mote`，声音事件 `block_break`、`block_place`，
-菜单 `inventory`，生物群系 `cold_peaks`，方块实体类型 `bed`、`cache`、`disc_chest` 与维度 `starter`；
-定义、调校、战利品、配方和模型/纹理均为原创数据。结构、进度、伤害类型、药水与游戏规则注册表
-仍属内容对齐缺口。
+最终注册表计数为 **blocks 1314、items 1691、recipes 1079、loot 1209、biomes 69、block entities 52、
+entities 164、effects 42、enchantments 44、sounds 2051、particles 129、menus 27、dimensions 1、
+fluids 2**；详细家族计数、路径匹配覆盖与缺口见 [`content-parity-26.4.1.md`](content-parity-26.4.1.md)。
+`mods:base` 的 `ParityContent` 保持占位注册基线，主题包按自身命名空间注册已迁移内容；
+43 个官方附魔保留在 base 共享占位，`equipment` 另有自定义 `sure_grip`。归属表由
+`verifyThemeOwnership`、`ContentOwnership`（app 与 Android）校验。结构、进度、伤害类型、药水与
+游戏规则注册表仍属未建系统主题与内容对齐缺口。
 
 - **木材家族（13）**：oak、spruce、birch、jungle、acacia、dark_oak、mangrove、cherry、
   pale_oak、crimson、warped、bamboo 和 poplar。每个家族都有官方路径的原木/菌柄/菌核或
@@ -486,21 +486,19 @@ step、流体转换和方块实体 tick 事件，状态变更分发使用池化�
   委托给音频工作者的 `SoundRegistry`。当前计数见
   [`content-parity-26.4.1.md`](content-parity-26.4.1.md)。
 - **测试**：`mods:base` 的集成 `testFixtures` 测试夹具（`BaseTestHarness`）按依赖顺序初始化全部
-  八个内置内容模组，并断言合并注册表总数与关键配方。
-  行为测试按模块归属：
-  `mods:base` 包含 `ParityContentTest`、`ExpandedContentTest`、`OverworldContentTest`、
-  `BaseCollisionShapeTest`、`ResourceTableTest`（2 项）、`FluidSystemTest`（3 项）、
-  `WaterFluidTest`（3 项）、`EnginePerformanceTest`、`ChunkGenerationPerformanceTest` 和
-  `RandomTickPerformanceTest`（共 15 项）；`mods:deepfreeze` 包含 `DeepFreezeContentTest`（2 项）、
-  `DeepFreezeTablesTest`（2 项）、`FrostbiteGameplayTest`（2 项）和 `JukeboxPlaylistTest`（1 项），
-  共 7 项；`mods:worldgen` 包含 `FrozenFeaturesTest`（2 项）、`OverworldBehaviorTest`（2 项）、
-  `OverworldBiomeTest`（1 项）和 `ExpandedWorldgenTest`（1 项），共 6 项；`mods:kit` 包含
-  `BaseBlockShapeTest`（2 项）、`ResourceTsvTest`（3 项）与 `ShapeTableTest`（2 项），共 7 项。
-  这些测试共同覆盖形状/标签/战利品一致性、资源表解析与失败诊断、存档往返、生物群系选择、洞穴、
-  矿石矿脉、树木/行为钩子以及可复现的 tick/实体/AI/碰撞/流体/配方/战利品/查询/区块基准；
-  `tools` 中的 `StartupPerformanceTest` 测量加载全部八个随附
-  内容模组 jar 时的冷/热加载器启动。加载器测试还验证 `ModClassLoader` 共享 `dev.modvoxel.mods.kit.*`
-  同时隔离模组类。
+  22 个可加载内容包，并断言最终合并注册表总数与关键配方。行为测试按模块归属：
+  `mods:base` 共 18 项，包含 `ParityContentTest`、`ExpandedContentTest`、`OverworldContentTest`、
+  `BaseCollisionShapeTest`、`ResourceTableTest`、`FluidSystemTest`、`WaterFluidTest`、
+  `EnginePerformanceTest`、`ChunkGenerationPerformanceTest` 与 `RandomTickPerformanceTest`；
+  `mods:deepfreeze` 共 9 项，包含 `DeepFreezeContentTest`、`DeepFreezeTablesTest`、
+  `FrostbiteGameplayTest`、`FrozenFeaturesTest` 与 `JukeboxPlaylistTest`；`mods:biomes` 共 3 项；
+  `mods:kit` 共 7 项（`BaseBlockShapeTest`、`ResourceTsvTest`、`ShapeTableTest`）；其余 19 个主题包
+  各 1 项注册/归属测试。`app` 共 5 项（含 `ContentOwnershipTest` 运行期归属校验与 `GameRuntimeTest`
+  的 profile/注册表断言），`tools` 中的 `StartupPerformanceTest` 测量加载全部 22 个可加载模组
+  jar 时的冷/热加载器启动。这些测试共同覆盖形状/标签/战利品一致性、资源表解析与失败诊断、
+  存档往返、生物群系选择、洞穴、矿石矿脉、行为钩子以及可复现的 tick/实体/AI/碰撞/流体/配方/
+  战利品/查询/区块基准；加载器测试还验证 `ModClassLoader` 共享 `dev.modvoxel.mods.kit.*`
+  同时隔离模组类。完整测试矩阵见 [`testing.md`](testing.md)。
 
 ## 13. 碰撞形状、扫掠物理与目标选取
 

@@ -122,7 +122,8 @@ git config --get core.hooksPath   # .githooks
    ./gradlew :api:test :loader:test :engine:test :app:test :tools:test
    ./gradlew :client-core:test :desktop:test
    ./gradlew :network:test
-   ./gradlew :mods:kit:test :mods:base:test :mods:deepfreeze:test :mods:worldgen:test
+   ./gradlew :mods:kit:test :mods:base:test :mods:deepfreeze:test :mods:biomes:test
+   ./gradlew verifyContentPacks verifyThemeOwnership verifyVersionMetadata
    ./gradlew :android:testDebugUnitTest :android:lint :android:assembleDebug
    ```
    Android 需要 SDK 37 和 `ANDROID_HOME`/`ANDROID_SDK_ROOT`。保持 Android lint 零

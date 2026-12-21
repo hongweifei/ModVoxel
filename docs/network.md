@@ -141,7 +141,7 @@ varint、截断的负载、未知数据包 id、尾随字节、无效 UTF-8 和�
 | `0x0B` | `PlayerJoin` | S→C | `long playerId`、`string username`（≤64）、`double x,y,z`、`float yaw,pitch` | 有限值。 |
 | `0x0C` | `PlayerLeave` | S→C | `long playerId` | |
 | `0x0D` | `PlayerMove` | S→C | `long playerId`、`double x,y,z`、`float yaw,pitch` | 广播给除发送者外的所有人（也用于重生重置）。 |
-| `0x0E` | `ClientMove` | C→S | `double x,y,z`、`float yaw,pitch` | 有限值；`|x|,|z| <= 30,000,000`；`minY <= y < maxYExclusive`；pitch `[-90, 90]`；否则断开连接。 |
+| `0x0E` | `ClientMove` | C→S | `double x,y,z`、`float yaw,pitch` | 有限值；`\|x\|,\|z\| <= 30,000,000`；`minY <= y < maxYExclusive`；pitch `[-90, 90]`；否则断开连接。 |
 | `0x0F` | `ChatMessage` | S→C | `string sender`（≤64）、`string message`（≤256） | |
 | `0x10` | `ChatSend` | C→S | `string message`（≤256） | 非空白。 |
 | `0x11` | `InventorySnapshot` | S→C | `long revision`、`varint heldSlot`（0..8）、`varint slotCount`（1..128）、`WireSlot[slotCount]` | 登录/编辑时 36 个槽位；包含当前手持选择。 |

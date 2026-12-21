@@ -26,11 +26,39 @@ ModVoxel 的所有重要变更都记录在此文件中。
 - **网络协议 v1** — 独立开发的专用服务器与客户端（`modvoxel:main` 版本 1）
   支持内容指纹、权威容器、实体同步、物品栏/装备/生存
   流程、玩家持久化以及协议/安全限制。
-- **模块化内容** — 共享的 `mods:kit` 创作工具包与八个内置内容模组（`base`、
-  `deepfreeze`、`worldgen`、`color`、`copper`、`wood`、`stone`、`tools`），通过公共 API
-  提供方块、物品、配方、战利品表、生物群系、维度、流体、实体、状态效果与玩法行为；
-  当前内容计数与对齐覆盖率以
+- **模块化内容** — 共享的 `mods:kit` 创作工具包与 23 包内容架构（CORE `mods:base`、
+  LIBRARY `mods:kit`、21 个内容家族主题包），通过公共 API 提供方块、物品、配方、战利品表、
+  生物群系、维度、流体、实体、状态效果与玩法行为；完整主题目录与缺口见
+  [`docs/content-themes.md`](docs/content-themes.md)，当前内容计数与对齐覆盖率以
   [`docs/content-parity-26.4.1.md`](docs/content-parity-26.4.1.md) 为规范来源。
+- **主题内容家族迁移工作集** — 21 个内容家族包（`color`、`copper`、`wood`、`stone`、
+  `deepslate`、`tuff`、`dripstone`、`nether_stone`、`sandstone`、`ocean_blocks`、
+  `end_blocks`、`amethyst`、`sculk`、`earth`、`minerals`、`equipment`、`farming`、
+  `flora`、`workstations`、`biomes`、`deepfreeze`）全部以 `status: partial` 迁移，
+  共 22 个可加载模组描述符；`mods:base` 为 `partial`、`mods:kit` 为 `complete`。
+  最终注册表含 1314 个方块、1691 个物品、
+  1079 个配方（+95）、1209 个战利品表（+3）、69 个生物群系、52 个方块实体类型、
+  164 个实体类型、42 个状态效果、44 个附魔、2051 个声音事件、129 个粒子类型、
+  27 个菜单、1 个维度与 2 个流体；43 个官方附魔保留在 base 共享占位中。未建包玩法与
+  系统主题保留在完整目录与缺口清单中。
+- **23 包清单、目标 profile 与机器归属表** — 新增 `content/packs/*.json`（23 个包清单）、
+  `content/targets/26.4.1.json`（`status: migration`）、`content/ownership/26.4.1.tsv`
+  （2997 条官方路径：block 1311、item 1686；theme 2398 = block 1153 + item 1245；
+  placeholder 599 = block 158 + item 441，owner `modvoxel.base`）与
+  `content/ownership` 校验目标架构；实现 `verifyThemeOwnership`、`verifyContentPacks`、
+  `verifyVersionMetadata` 对包状态、目标 migration/complete 选择规则、版本 pin、描述符、
+  依赖环与归属表的校验；API `ContentProfile`/`ContentOwnership`、app `RuntimeBootstrap`
+  与 Android `BundledMods` 接入运行期 profile 与归属校验。
+- **最终集成验证** — `./gradlew clean build verifyContentPacks verifyThemeOwnership
+  verifyVersionMetadata --console=plain` 通过：344 个可执行任务（335 executed、
+  9 up-to-date）、356 项测试（0 失败 / 0 错误 / 0 跳过）、33 个模块资源校验通过，
+  Android lint 0 错误 / 7 警告；最终 clean debug APK 2,060,960 B（SHA-256
+  `4ca0d1477e571cd441436028249c6425cd442b264f407b6e5dab9837ab769f11`），未签名 release APK
+  1,406,419 B（SHA-256 `f8a26636a4668e8f1bf63c2d73674a4b477a6e193fe1a86dffcaf29a7a6915ab`）；
+  资源统计为 main 162 文件/464,708 B、test 1 文件/11 B、合计 163/464,719 B，模组资源 95/137,936 B；
+  `:tools:run` 演示 22 模组与 1314/1691/1079 注册表并完成存档往返，`--audio-test` 输出
+  `AUDIO-TEST OK`，OpenGL/Vulkan 3 帧与设置界面 5 帧冒烟通过；证据位于
+  `.work/theme-final-verify/`。
 - **代码组织** — 为公共包提供包文档与 `package-info.java`；
   拆分加载器/应用/工具/命令行职责；共享内容校验辅助类；清理死代码
   与重复辅助函数；补充模块边界与架构文档。
