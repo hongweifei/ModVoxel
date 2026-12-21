@@ -1,5 +1,6 @@
 package dev.modvoxel.network.server;
 
+import dev.modvoxel.api.ResourceLocation;
 import dev.modvoxel.app.GameRuntime;
 import dev.modvoxel.app.RuntimeOptions;
 import dev.modvoxel.network.client.NetworkClient;
@@ -204,7 +205,8 @@ class DedicatedServerMainTest {
             assertFalse(serverThread.isAlive(), "CLI server main did not stop on interrupt");
             assertTrue(Files.isRegularFile(saveFile), "CLI server must save the world on graceful stop");
             try (GameRuntime loaded = GameRuntime.load(
-                    RuntimeOptions.of(mods, 0L), saveFile, List.of(), null)) {
+                    RuntimeOptions.of(mods, 0L).withDimension(ResourceLocation.parse("modvoxel.base:starter")),
+                    saveFile, List.of(), null)) {
                 assertEquals(9L, loaded.world().seed());
             }
         } finally {

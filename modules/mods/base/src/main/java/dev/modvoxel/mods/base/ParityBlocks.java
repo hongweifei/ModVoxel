@@ -90,6 +90,12 @@ final class ParityBlocks {
             if (blocks.contains(location)) {
                 settings.placeableBlock(location);
             }
+            if (path.endsWith("_spawn_egg")) {
+                String entityPath = path.substring(0, path.length() - "_spawn_egg".length());
+                if (BaseMobRuntime.isImplementedSpecies(entityPath)) {
+                    settings.spawnEntity(id(entityPath));
+                }
+            }
             context.registries().register(Registries.ITEM, location, new Item(settings.build()));
         }
     }

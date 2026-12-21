@@ -70,7 +70,10 @@ public final class BundledModsFixture implements AutoCloseable {
             }
             GameRuntime runtime;
             try {
-                runtime = GameRuntime.open(RuntimeOptions.of(emptyMods, seed), sources, null);
+                runtime = GameRuntime.open(
+                        RuntimeOptions.of(emptyMods, seed)
+                                .withDimension(ResourceLocation.parse("modvoxel.base:starter")),
+                        sources, null);
             } catch (RuntimeException | Error failure) {
                 deleteTree(dir);
                 throw failure;

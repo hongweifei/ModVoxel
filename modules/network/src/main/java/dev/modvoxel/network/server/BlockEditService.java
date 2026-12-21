@@ -1,13 +1,16 @@
 package dev.modvoxel.network.server;
 
 import dev.modvoxel.api.content.BlockState;
+import dev.modvoxel.api.content.EntityType;
 import dev.modvoxel.api.content.ItemStack;
 import dev.modvoxel.api.math.BlockPos;
 import dev.modvoxel.api.math.Direction;
 import dev.modvoxel.api.registry.Registries;
+import dev.modvoxel.api.registry.Registry;
 import dev.modvoxel.app.GameRuntime;
 import dev.modvoxel.engine.action.BlockActions;
 import dev.modvoxel.engine.action.BreakResult;
+import dev.modvoxel.engine.entity.ItemDrops;
 import dev.modvoxel.engine.world.World;
 import dev.modvoxel.network.protocol.ChunkCodec;
 import dev.modvoxel.network.protocol.Packet;
@@ -127,6 +130,21 @@ final class BlockEditService {
             rejectEdit(session, sequenceId, "Block break was canceled",
                     world.getLoadedBlockState(target).orElse(current));
             return;
+        }
+        server.containers.closeAt(target, "Block broken");
+        if (!result.overflow().isEmpty()) {
+            Registry<EntityType> entityTypes = world.registries().registry(Registries.ENTITY_TYPE);
+            EntityType itemType = entityTypes.locations().stream()
+                    .filter(id -> "item".equals(id.path()))
+                    .findFirst()
+                    .flatMap(entityTypes::get)
+                    .orElse(null);
+            if (itemType != null) {
+                ItemDrops.spawnAll(world, itemType, target.center(), result.overflow(),
+                        ItemDrops.DEFAULT_PICKUP_DELAY_TICKS);
+            } else {
+                server.log("No item entity type registered for overflow drops at " + target);
+            }
         }
         BlockState newState = world.getBlockState(target);
         server.playerService.broadcastBlockChange(target, newState);

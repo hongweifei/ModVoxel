@@ -39,7 +39,8 @@ final class DemoCommand {
             throw new IllegalStateException("Failed to create demo work directory " + workDirectory, failure);
         }
         Path saveFile = workDirectory.resolve("demo-world.mvxw");
-        RuntimeOptions runtimeOptions = RuntimeOptions.of(options.modsDirectory(), 42L);
+        RuntimeOptions runtimeOptions = RuntimeOptions.of(options.modsDirectory(), 42L)
+                .withDimension(ResourceLocation.parse("modvoxel.base:starter"));
 
         ResourceLocation airId = DemoSupport.id(DemoSupport.BASE, "air");
         ResourceLocation oakLogId = DemoSupport.id(DemoSupport.WOOD, "oak_log");

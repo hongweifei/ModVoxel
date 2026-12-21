@@ -1,6 +1,7 @@
 package dev.modvoxel.tools;
 
 import com.sun.management.ThreadMXBean;
+import dev.modvoxel.api.ResourceLocation;
 import dev.modvoxel.api.registry.Registries;
 import dev.modvoxel.app.GameRuntime;
 import dev.modvoxel.app.RuntimeOptions;
@@ -23,7 +24,8 @@ class StartupPerformanceTest {
     @Test
     void measureLoaderStartupWithAllBundledMods() throws IOException {
         Path modsDirectory = prepareModsDirectory();
-        RuntimeOptions options = RuntimeOptions.of(modsDirectory, 7L);
+        RuntimeOptions options = RuntimeOptions.of(modsDirectory, 7L)
+                .withDimension(ResourceLocation.parse("modvoxel.base:starter"));
         ThreadMXBean bean = (ThreadMXBean) ManagementFactory.getThreadMXBean();
 
         long coldBefore = bean.getCurrentThreadAllocatedBytes();

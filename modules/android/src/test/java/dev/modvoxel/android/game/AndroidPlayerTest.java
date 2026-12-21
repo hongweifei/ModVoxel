@@ -106,7 +106,8 @@ class AndroidPlayerTest {
                     "test resource " + BundledMods.RESOURCE_PATH,
                     ContentProfile.load());
             this.runtime = GameRuntime.open(
-                    RuntimeOptions.of(workspace.root.resolve("mods"), 0L),
+                    RuntimeOptions.of(workspace.root.resolve("mods"), 0L)
+                            .withDimension(ResourceLocation.parse("modvoxel.base:starter")),
                     bundledMods.sources(AndroidPlayerTest.class.getClassLoader()),
                     null);
             var blocks = runtime.registries().registry(Registries.BLOCK);
@@ -180,6 +181,7 @@ class AndroidPlayerTest {
         try (Workspace workspace = Workspace.create(); Fixture fixture = new Fixture(workspace)) {
             AndroidPlayer player = fixture.player;
             ChunkRenderer chunks = fixture.chunks;
+            prepareFlatWalkLane(fixture.runtime.world(), player.feetPosition());
             player.body().setYawDegrees(-90.0f);
 
             player.applyLook(0.0f, 500.0f);
@@ -188,8 +190,8 @@ class AndroidPlayerTest {
             assertEquals(-100.0f, player.yawDegrees(), 1.0e-4f);
             player.body().setYawDegrees(-90.0f);
 
-            // 沿着平地向前行走+X 生成行停留在地面上。共享 0.6 步
-            // 高度可以清除平板/楼梯，但不能清除生成附近的一方块 -Z 地形露台。
+            // 在出生点周围铺设受控的平坦通道，隔离世界生成地形起伏，
+            // 验证沿 +X 行走保持贴地、位移、步高与速度边界。
             Vec3 beforeWalk = player.feetPosition();
             TouchSnapshot walk = new TouchSnapshot(
                     1.0f, 0.0f, 0.0f, 0.0f, false, false, false, false, -1, false, false);
@@ -197,7 +199,8 @@ class AndroidPlayerTest {
                 player.update(walk, 1.0f / 60.0f, chunks, fixture.atlas);
             }
             Vec3 afterWalk = player.feetPosition();
-            assertTrue(player.isOnGround());
+            assertTrue(player.isOnGround(), "afterWalk=" + afterWalk + " velocity="
+                    + player.velocity());
             assertTrue(afterWalk.x() > beforeWalk.x() + 2.0, "expected forward walking displacement");
             assertEquals(beforeWalk.z(), afterWalk.z(), 1.0e-4);
             // 行走时最多可腾出一步高度（0.6），并且绝不会跌倒在地形中。
@@ -424,6 +427,26 @@ class AndroidPlayerTest {
             }
         }
         return choice.block().defaultState();
+    }
+
+    private static void prepareFlatWalkLane(World world, Vec3 feet) {
+        int groundY = (int) Math.floor(feet.y() - 0.02);
+        int centerX = (int) Math.floor(feet.x());
+        int centerZ = (int) Math.floor(feet.z());
+        BlockState support = world.getBlockState(centerX, groundY, centerZ);
+        if (!support.block().settings().solid()) {
+            throw new AssertionError("spawn support block must be solid at "
+                    + centerX + "," + groundY + "," + centerZ);
+        }
+        BlockState empty = world.emptyState();
+        for (int x = centerX - 2; x <= centerX + 12; x++) {
+            for (int z = centerZ - 2; z <= centerZ + 2; z++) {
+                world.setBlockState(x, groundY, z, support);
+                for (int y = groundY + 1; y <= groundY + 6; y++) {
+                    world.setBlockState(x, y, z, empty);
+                }
+            }
+        }
     }
 
     private static void fillBasin(World world, Vec3 feet, BlockState liquid) {

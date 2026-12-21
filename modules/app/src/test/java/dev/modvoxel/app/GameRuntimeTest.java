@@ -48,6 +48,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GameRuntimeTest {
 
+    private static final ResourceLocation STARTER_DIMENSION = ResourceLocation.parse("modvoxel.base:starter");
+
     private static final class Workspace implements AutoCloseable {
         private final Path root;
 
@@ -105,7 +107,8 @@ class GameRuntimeTest {
     void waterSourceSpreadsAndFallsThroughRuntimeTicks() throws IOException {
         try (Workspace workspace = Workspace.create()) {
             Path mods = workspace.modsWithBundledJars();
-            try (GameRuntime runtime = GameRuntime.open(RuntimeOptions.of(mods, 77L), List.of(), null)) {
+            try (GameRuntime runtime = GameRuntime.open(
+                    RuntimeOptions.of(mods, 77L).withDimension(STARTER_DIMENSION), List.of(), null)) {
                 Block water = runtime.registries().registry(Registries.BLOCK)
                         .getOrThrow(ResourceLocation.parse("modvoxel.base:water"));
                 runtime.world().setBlockState(8, 200, 8, water.defaultState());
@@ -128,7 +131,7 @@ class GameRuntimeTest {
     private void bootsBaseModHeadlesslyTicksAndRoundTripsSave() throws IOException {
         try (Workspace workspace = Workspace.create()) {
             Path modsDir = workspace.modsWithBundledJars();
-            RuntimeOptions options = RuntimeOptions.of(modsDir, 77L);
+            RuntimeOptions options = RuntimeOptions.of(modsDir, 77L).withDimension(STARTER_DIMENSION);
             Path saveFile = workspace.root.resolve("runtime-world.mvxw");
             BlockPos placed = new BlockPos(8, 200, 8);
             BlockPos marker = new BlockPos(3, 201, 3);
@@ -279,7 +282,7 @@ class GameRuntimeTest {
                     preloaded.add(ModSource.preloaded(
                             ModDescriptorParser.parse(descriptorJson, jar.toString()), loader));
                 }
-                RuntimeOptions options = RuntimeOptions.of(missingModsDir, 42L);
+                RuntimeOptions options = RuntimeOptions.of(missingModsDir, 42L).withDimension(STARTER_DIMENSION);
                 try (GameRuntime runtime = GameRuntime.open(options, preloaded, loggerFactory)) {
                     ContentProfile profile = ContentProfile.load();
                     assertEquals(profile.loadablePackages().size(), runtime.mods().size());
@@ -293,7 +296,8 @@ class GameRuntimeTest {
                     runtime.save(saveFile);
                 }
                 try (GameRuntime restored = GameRuntime.load(
-                        RuntimeOptions.of(missingModsDir, 0L), saveFile, preloaded, loggerFactory)) {
+                        RuntimeOptions.of(missingModsDir, 0L).withDimension(STARTER_DIMENSION),
+                        saveFile, preloaded, loggerFactory)) {
                     assertEquals(loadedDescriptors, restored.modDescriptors());
                     assertEquals(42L, restored.world().settings().seed());
                 }
@@ -314,7 +318,8 @@ class GameRuntimeTest {
             Files.copy(jars.get(0), mods.resolve(jars.get(0).getFileName()));
             IllegalStateException failure = assertThrows(
                     IllegalStateException.class,
-                    () -> GameRuntime.open(RuntimeOptions.of(mods, 0L), List.of(), null));
+                    () -> GameRuntime.open(RuntimeOptions.of(mods, 0L).withDimension(STARTER_DIMENSION),
+                            List.of(), null));
             assertTrue(failure.getMessage().contains("missing packages"));
         }
     }
@@ -324,7 +329,8 @@ class GameRuntimeTest {
             Path missing = workspace.root.resolve("missing-mods");
             ModResolutionException failure = assertThrows(
                     ModResolutionException.class,
-                    () -> GameRuntime.open(RuntimeOptions.of(missing, 0L), List.of(), null));
+                    () -> GameRuntime.open(RuntimeOptions.of(missing, 0L).withDimension(STARTER_DIMENSION),
+                            List.of(), null));
             assertTrue(failure.getMessage().contains("No mods were discovered"));
         }
     }

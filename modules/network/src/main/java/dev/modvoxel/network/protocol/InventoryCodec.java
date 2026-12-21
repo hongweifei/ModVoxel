@@ -1,5 +1,6 @@
 package dev.modvoxel.network.protocol;
 
+import dev.modvoxel.api.content.DataComponentCodec;
 import dev.modvoxel.api.content.Item;
 import dev.modvoxel.api.content.ItemStack;
 import dev.modvoxel.api.registry.Registries;
@@ -13,7 +14,7 @@ import java.util.NoSuchElementException;
 import java.util.Objects;
 
 /**
- * 使用本地物品注册表将 {@link ItemStack} 值和完整清单与 {@link WireSlot} 条目进行转换。未知物品、过度堆叠计数和超出范围损坏是解码时的协议错误。
+ * 使用本地物品注册表将 {@link ItemStack} 值和完整清单与 {@link WireSlot} 条目进行转换。未知物品、过度堆叠计数、非法组件和超出范围伤害是解码时的协议错误。
  */
 public final class InventoryCodec {
 
@@ -33,7 +34,13 @@ public final class InventoryCodec {
         } catch (NoSuchElementException unregistered) {
             throw new ProtocolException("Cannot encode unregistered item stack", unregistered);
         }
-        return new WireSlot(key.location(), stack.count(), stack.damage());
+        try {
+            DataComponentCodec.encode(stack.components());
+        } catch (IllegalArgumentException invalid) {
+            throw new ProtocolException(
+                    "Cannot encode item stack components: " + invalid.getMessage(), invalid);
+        }
+        return new WireSlot(key.location(), stack.count(), stack.components());
     }
 
     public static List<WireSlot> toWire(RegistryAccess registries, List<ItemStack> stacks)
@@ -56,7 +63,8 @@ public final class InventoryCodec {
         Item item = items.get(wire.item()).orElseThrow(
                 () -> new ProtocolException("Unknown item id '" + wire.item() + "' in slot"));
         try {
-            return ItemStack.of(item, wire.count(), wire.damage());
+            DataComponentCodec.encode(wire.components());
+            return ItemStack.of(item, wire.count(), wire.components());
         } catch (IllegalArgumentException invalid) {
             throw new ProtocolException(
                     "Invalid slot stack for item '" + wire.item() + "': " + invalid.getMessage(), invalid);

@@ -4,6 +4,9 @@ import dev.modvoxel.api.ResourceLocation;
 import dev.modvoxel.api.content.Block;
 import dev.modvoxel.api.content.BlockEntityType;
 import dev.modvoxel.api.content.BlockState;
+import dev.modvoxel.api.content.DataComponentCodec;
+import dev.modvoxel.api.content.DataComponentMap;
+import dev.modvoxel.api.content.DataComponents;
 import dev.modvoxel.api.content.EntityType;
 import dev.modvoxel.api.content.EquipmentSlot;
 import dev.modvoxel.api.content.Item;
@@ -17,6 +20,7 @@ import dev.modvoxel.api.registry.Registry;
 import dev.modvoxel.api.registry.RegistryAccess;
 import dev.modvoxel.engine.block.BlockEntity;
 import dev.modvoxel.engine.block.ChestBlockEntity;
+import dev.modvoxel.engine.block.DataTag;
 import dev.modvoxel.engine.block.FurnaceBlockEntity;
 import dev.modvoxel.engine.entity.EffectRuntime;
 import dev.modvoxel.engine.entity.Entity;
@@ -36,12 +40,14 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 
 /**
- * 当前 MVXW 版本 1 世界格式的严格、确定性读取器。
+ * 当前 MVXW 版本 3 世界格式的严格、确定性读取器。
  *
  * <p>{@link BinaryWorldStorage} 的引擎内部合作者。当前完整的布局，包括实体，方块实体，生存场，装备和方块实体种类，被视为单一支持版本。在返回世界之前，会验证每个计数、id、变体、范围和尾随字节。</p>
  */
@@ -83,6 +89,52 @@ final class BinaryWorldReader {
                         "Save file " + file.toAbsolutePath() + " references unavailable content: "
                                 + missingContent.getMessage(),
                         missingContent);
+            }
+            long timeOfDay = input.readLong();
+            if (timeOfDay < 0 || timeOfDay >= 24_000L) {
+                throw new WorldStorageException(
+                        "Invalid time of day " + timeOfDay + " in " + file.toAbsolutePath());
+            }
+            int weatherOrdinal = input.readUnsignedByte();
+            dev.modvoxel.engine.world.WeatherState[] weatherValues =
+                    dev.modvoxel.engine.world.WeatherState.values();
+            if (weatherOrdinal >= weatherValues.length) {
+                throw new WorldStorageException(
+                        "Invalid weather state " + weatherOrdinal + " in " + file.toAbsolutePath());
+            }
+            int weatherTicks = input.readInt();
+            if (weatherTicks < 0 || weatherTicks > 1_000_000
+                    || (weatherOrdinal != 0 && weatherTicks == 0)) {
+                throw new WorldStorageException(
+                        "Invalid weather duration " + weatherTicks + " in " + file.toAbsolutePath());
+            }
+            int ruleCount = input.readInt();
+            if (ruleCount < 0 || ruleCount > BinaryWorldFormat.MAX_GAME_RULES) {
+                throw new WorldStorageException(
+                        "Invalid game rule count " + ruleCount + " in " + file.toAbsolutePath());
+            }
+            Map<String, String> rules = new java.util.LinkedHashMap<>();
+            for (int ruleIndex = 0; ruleIndex < ruleCount; ruleIndex++) {
+                String name = input.readUTF();
+                String value = input.readUTF();
+                if (name.length() > BinaryWorldFormat.MAX_GAME_RULE_NAME_LENGTH
+                        || value.length() > BinaryWorldFormat.MAX_GAME_RULE_VALUE_LENGTH) {
+                    throw new WorldStorageException(
+                            "Game rule entry too long in " + file.toAbsolutePath());
+                }
+                if (rules.put(name, value) != null) {
+                    throw new WorldStorageException(
+                            "Duplicate game rule '" + name + "' in " + file.toAbsolutePath());
+                }
+            }
+            try {
+                world.gameRules().restore(rules);
+                world.setTimeOfDay(timeOfDay);
+                world.setWeather(weatherValues[weatherOrdinal], weatherTicks);
+            } catch (IllegalArgumentException invalid) {
+                throw new WorldStorageException(
+                        "Invalid world game rule, time or weather in " + file.toAbsolutePath() + ": "
+                                + invalid.getMessage(), invalid);
             }
             Registry<Block> blocks = registries.registry(Registries.BLOCK);
             int chunkCount = input.readInt();
@@ -263,22 +315,12 @@ final class BinaryWorldReader {
             int itemAge = 0;
             int itemPickupDelay = 0;
             if (entityKind == 1) {
-                ResourceLocation itemId = parseLocation(input.readUTF(), "item entity item id", file);
-                int count = input.readInt();
-                int damage = input.readInt();
+                itemStack = readStack(input, items, "item entity stack", file, where);
                 itemAge = input.readInt();
                 itemPickupDelay = input.readInt();
                 if (itemAge < 0 || itemPickupDelay < 0) {
                     throw new WorldStorageException(
                             "Invalid item entity age or pickup delay in " + where);
-                }
-                Item item = items.get(itemId).orElseThrow(() -> new WorldStorageException(
-                        "Unregistered item '" + itemId + "' for item entity in " + where));
-                try {
-                    itemStack = ItemStack.of(item, count, damage);
-                } catch (IllegalArgumentException invalid) {
-                    throw new WorldStorageException(
-                            "Invalid item entity stack in " + where + ": " + invalid.getMessage(), invalid);
                 }
             }
             int foodLevel = input.readInt();
@@ -316,23 +358,36 @@ final class BinaryWorldReader {
                     throw new WorldStorageException("Duplicate equipment slot " + slot + " in " + where);
                 }
                 seenSlots[slot.ordinal()] = true;
-                ResourceLocation itemId = parseLocation(input.readUTF(), "equipment item id", file);
-                int count = input.readInt();
-                int damage = input.readInt();
-                Item item = items.get(itemId).orElseThrow(() -> new WorldStorageException(
-                        "Unregistered equipment item '" + itemId + "' in " + where));
-                ItemStack stack;
-                try {
-                    stack = ItemStack.of(item, count, damage);
-                } catch (IllegalArgumentException invalid) {
-                    throw new WorldStorageException(
-                            "Invalid equipment stack in " + where + ": " + invalid.getMessage(), invalid);
-                }
+                ItemStack stack = readStack(
+                        input, items, "equipment stack for slot " + slot, file, where);
                 if (!Equipment.canEquip(world, slot, stack)) {
                     throw new WorldStorageException(
-                            "Item '" + itemId + "' is not allowed in equipment slot " + slot + " in " + where);
+                            "Equipment stack is not allowed in equipment slot " + slot + " in " + where);
                 }
                 equipmentEntries.add(new EquipmentEntry(slot, stack));
+            }
+
+            int targetEntityId = input.readInt();
+            if (targetEntityId < -1) {
+                throw new WorldStorageException("Invalid target entity id " + targetEntityId + " in " + where);
+            }
+            int dataCount = input.readInt();
+            if (dataCount < 0 || dataCount > BinaryWorldFormat.MAX_DATA_ENTRIES_PER_ENTITY) {
+                throw new WorldStorageException("Invalid entity data count " + dataCount + " in " + where);
+            }
+            Map<String, DataTag> entityData = new LinkedHashMap<>();
+            for (int dataIndex = 0; dataIndex < dataCount; dataIndex++) {
+                String key = input.readUTF();
+                try {
+                    Entity.validateDataKey(key);
+                } catch (IllegalArgumentException invalid) {
+                    throw new WorldStorageException(
+                            "Invalid entity data key '" + key + "' in " + where, invalid);
+                }
+                if (entityData.containsKey(key)) {
+                    throw new WorldStorageException("Duplicate entity data key '" + key + "' in " + where);
+                }
+                entityData.put(key, DataTagCodec.read(input, key, where));
             }
 
             Entity entity;
@@ -341,7 +396,7 @@ final class BinaryWorldReader {
                 itemEntity.setAge(itemAge);
                 entity = itemEntity;
             } else {
-                entity = new Entity(id, type, position);
+                entity = world.instantiateEntity(id, type, position);
             }
             entity.setVelocity(velocity);
             entity.setYaw(yaw);
@@ -360,6 +415,10 @@ final class BinaryWorldReader {
             entity.setAirSupply(airSupply);
             for (EquipmentEntry entry : equipmentEntries) {
                 entity.setEquipment(entry.slot(), entry.stack());
+            }
+            entity.setTargetEntityId(targetEntityId);
+            for (Map.Entry<String, DataTag> entry : entityData.entrySet()) {
+                entity.putData(entry.getKey(), entry.getValue());
             }
             try {
                 world.loadEntity(entity);
@@ -452,18 +511,9 @@ final class BinaryWorldReader {
                     continue;
                 }
                 int slotIndex = slot;
-                ResourceLocation itemId = parseLocation(input.readUTF(), "item id", file);
-                int count = input.readInt();
-                int damage = input.readInt();
-                Item item = items.get(itemId).orElseThrow(() -> new WorldStorageException(
-                        "Unregistered item '" + itemId + "' in inventory slot " + slotIndex + " of " + where));
-                try {
-                    blockEntity.inventoryOrThrow().setStack(slot, ItemStack.of(item, count, damage));
-                } catch (IllegalArgumentException invalid) {
-                    throw new WorldStorageException(
-                            "Invalid item stack in slot " + slotIndex + " of " + where + ": " + invalid.getMessage(),
-                            invalid);
-                }
+                ItemStack stack = readStack(
+                        input, items, "inventory item stack in slot " + slotIndex, file, where);
+                blockEntity.inventoryOrThrow().setStack(slot, stack);
             }
             try {
                 world.setBlockEntity(blockEntity);
@@ -478,6 +528,38 @@ final class BinaryWorldReader {
             return new Vec3(x, y, z);
         } catch (IllegalArgumentException invalid) {
             throw new WorldStorageException("Invalid " + role + " in " + where + ": " + invalid.getMessage(), invalid);
+        }
+    }
+
+    private static ItemStack readStack(
+            DataInputStream input,
+            Registry<Item> items,
+            String role,
+            Path file,
+            String where) throws IOException {
+        ResourceLocation itemId = parseLocation(input.readUTF(), role + " item id", file);
+        int count = input.readInt();
+        int componentLength = input.readInt();
+        if (componentLength < 0 || componentLength > DataComponents.MAX_ENCODED_BYTES) {
+            throw new WorldStorageException(
+                    "Invalid " + role + " data component length " + componentLength + " in " + where);
+        }
+        byte[] encoded = new byte[componentLength];
+        input.readFully(encoded);
+        DataComponentMap components;
+        try {
+            components = DataComponentCodec.decode(encoded);
+        } catch (IllegalArgumentException invalid) {
+            throw new WorldStorageException(
+                    "Invalid " + role + " data components in " + where + ": " + invalid.getMessage(), invalid);
+        }
+        Item item = items.get(itemId).orElseThrow(() -> new WorldStorageException(
+                "Unregistered item '" + itemId + "' in " + where));
+        try {
+            return ItemStack.of(item, count, components);
+        } catch (IllegalArgumentException invalid) {
+            throw new WorldStorageException(
+                    "Invalid " + role + " in " + where + ": " + invalid.getMessage(), invalid);
         }
     }
 

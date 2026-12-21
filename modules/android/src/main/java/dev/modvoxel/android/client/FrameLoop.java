@@ -137,6 +137,10 @@ final class FrameLoop {
                 if (signTarget != null) {
                     ui.openSignEditor(signTarget);
                 }
+                BlockPos workstationTarget = player.pollWorkstationOpenRequest();
+                if (workstationTarget != null) {
+                    ui.inventory.openWorkstation(workstationTarget);
+                }
             }
             if (!ui.pauseOpen() && !ui.signEditor.isOpen()) {
                 player.particles().update(advance.deltaSeconds(), this::solidAt);

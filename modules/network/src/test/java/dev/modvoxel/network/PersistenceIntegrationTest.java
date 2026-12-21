@@ -3,6 +3,8 @@ package dev.modvoxel.network;
 import dev.modvoxel.api.ResourceLocation;
 import dev.modvoxel.api.content.Block;
 import dev.modvoxel.api.content.BlockState;
+import dev.modvoxel.api.content.DataComponentValue;
+import dev.modvoxel.api.content.DataComponents;
 import dev.modvoxel.api.content.EquipmentSlot;
 import dev.modvoxel.api.content.Item;
 import dev.modvoxel.api.content.ItemStack;
@@ -122,6 +124,13 @@ class PersistenceIntegrationTest extends NetworkIntegrationTestBase {
             SurvivalState expectedSurvival = new SurvivalState(13.5, 15, 7.5f, 2.0f, 300, false);
             alice.await(snapshot -> snapshot.survival().equals(expectedSurvival), Duration.ofSeconds(10));
 
+            ItemStack boundStone = ItemStack.of(serverStone, 3)
+                    .withComponent(DataComponents.CUSTOM_NAME, "Bound Stone")
+                    .withComponent(DataComponents.SIGN_TEXT, List.of("North", "South"))
+                    .withComponent(DataComponents.CUSTOM_DATA, new DataComponentValue.MapValue(Map.of(
+                            "origin", new DataComponentValue.StringValue("persist"))));
+            setServerSlotAndAwait(server, alice, aliceId, 3, boundStone);
+
             // 将石头放入箱子中。
             setServerSlotAndAwait(server, alice, aliceId, 2, ItemStack.of(serverStone, 5));
             alice.openContainer(chestPos);
@@ -176,6 +185,15 @@ class PersistenceIntegrationTest extends NetworkIntegrationTestBase {
                         itemDescriptor(clientRegistries(), aliceState.inventory().get(0)));
                 assertEquals("modvoxel.equipment:iron_chestplate|1|0",
                         itemDescriptor(clientRegistries(), aliceState.equipment().get(EquipmentSlot.CHEST)));
+                ItemStack restoredBoundStone = aliceState.inventory().get(3);
+                assertEquals(3, restoredBoundStone.count());
+                assertEquals("Bound Stone", restoredBoundStone
+                        .getComponent(DataComponents.CUSTOM_NAME).orElseThrow());
+                assertEquals(List.of("North", "South"), restoredBoundStone
+                        .getComponent(DataComponents.SIGN_TEXT).orElseThrow());
+                assertEquals(new DataComponentValue.MapValue(Map.of(
+                                "origin", new DataComponentValue.StringValue("persist"))),
+                        restoredBoundStone.getComponent(DataComponents.CUSTOM_DATA).orElseThrow());
                 long alice2Id = aliceState.playerId();
                 PlayerSnapshot restoredAlice = restarted.playerSnapshot(alice2Id);
                 assertEquals(12.5, restoredAlice.x());
@@ -281,6 +299,20 @@ class PersistenceIntegrationTest extends NetworkIntegrationTestBase {
         assertTrue(versionFailure.getMessage().contains("Unsupported player data version"),
                 versionFailure.getMessage());
         unsupported.close();
+
+        // 旧版本 2 的 sidecar 同样被严格拒绝。
+        try (var out = new java.io.DataOutputStream(Files.newOutputStream(corruptSidecar))) {
+            out.writeInt(0x4D56504C);
+            out.writeInt(2);
+            out.writeInt(0);
+            out.write(new byte[32]);
+        }
+        DedicatedServer oldVersion = new DedicatedServer(corruptConfig, message -> {
+        });
+        IOException oldVersionFailure = assertThrows(IOException.class, oldVersion::start);
+        assertTrue(oldVersionFailure.getMessage().contains("Unsupported player data version 2"),
+                oldVersionFailure.getMessage());
+        oldVersion.close();
     }
 
 }

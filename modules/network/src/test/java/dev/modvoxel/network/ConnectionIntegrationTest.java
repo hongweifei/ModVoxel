@@ -288,7 +288,8 @@ class ConnectionIntegrationTest extends NetworkIntegrationTestBase {
             bob = null;
             assertTrue(Files.isRegularFile(saveFile), "server must save the world on stop");
             try (GameRuntime loaded = GameRuntime.load(
-                    RuntimeOptions.of(modsDir, 0L), saveFile, List.of(), null)) {
+                    RuntimeOptions.of(modsDir, 0L).withDimension(ResourceLocation.parse("modvoxel.base:starter")),
+                    saveFile, List.of(), null)) {
                 BlockState restored = loaded.world().getBlockState(persisted);
                 ResourceLocation restoredId = loaded.registries().registry(Registries.BLOCK)
                         .keyOfOrThrow(restored.block()).location();

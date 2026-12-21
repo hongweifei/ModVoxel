@@ -37,11 +37,20 @@ final class EntityMeshGeometry {
         EntitySettings settings = entity.type().settings();
         float w = (float) settings.width();
         float h = (float) settings.height();
+        boolean baby = hasFlag(entity, "baby");
+        if (baby) {
+            w *= 0.5f;
+            h *= 0.5f;
+        }
         EntityCategory category = settings.category();
         boolean dead = entity.isDead();
         boolean flashing = entity.invulnerabilityTicks() > 0 || dead;
         boolean freezing = hasFlag(entity, "freezing") || hasFlag(entity, "shaking");
+        boolean fusing = hasFlag(entity, "creeper_fuse");
         float baseEmission = path.contains("ice_ball") || path.contains("ball") ? 0.45f : 0.0f;
+        if (fusing) {
+            baseEmission = Math.max(baseEmission, 0.45f + 0.2f * (float) Math.sin((tick + entity.id()) * 2.1));
+        }
         if (itemEntity) {
             baseEmission = 0.08f;
         }
@@ -80,13 +89,24 @@ final class EntityMeshGeometry {
             float halfW = w * 0.32f;
             float height = h * 0.72f;
             scratchBoxes.add(new BoxSpec(-halfW, h * 0.12f, -halfW, halfW, h * 0.12f + height, halfW, false));
-        } else if (category == EntityCategory.HOSTILE || h >= 1.2f || path.contains("frostbite")) {
-            buildHumanoid(w, h, swing, bob, attacking, scratchBoxes);
-        } else if (w <= 0.45f && h <= 0.45f) {
-            float halfW = w * 0.35f;
-            scratchBoxes.add(new BoxSpec(-halfW, h * 0.15f, -halfW, halfW, h * 0.85f, halfW, false));
         } else {
-            buildQuadruped(w, h, swing, bob, scratchBoxes);
+            switch (path) {
+                case "cod", "salmon", "tropical_fish", "pufferfish" -> buildFish(w, h, swing, scratchBoxes);
+                case "squid" -> buildSquid(w, h, swing, scratchBoxes);
+                case "bat" -> buildBat(w, h, swing, scratchBoxes);
+                case "spider" -> buildSpider(w, h, swing, scratchBoxes);
+                case "creeper" -> buildCreeper(w, h, swing, scratchBoxes);
+                default -> {
+                    if (category == EntityCategory.HOSTILE || h >= 1.2f || path.contains("frostbite")) {
+                        buildHumanoid(w, h, swing, bob, attacking, scratchBoxes);
+                    } else if (w <= 0.45f && h <= 0.45f) {
+                        float halfW = w * 0.35f;
+                        scratchBoxes.add(new BoxSpec(-halfW, h * 0.15f, -halfW, halfW, h * 0.85f, halfW, false));
+                    } else {
+                        buildQuadruped(w, h, swing, bob, scratchBoxes);
+                    }
+                }
+            }
         }
 
         TerrainVertexSink sink = dead ? translucent : opaque;
@@ -157,8 +177,40 @@ final class EntityMeshGeometry {
         boxes.add(new BoxSpec(-w * 0.22f, h * 0.52f + bob, w * 0.26f, w * 0.22f, h * 0.95f + bob, w * 0.42f, false));
         boxes.add(new BoxSpec(-w * 0.26f, 0.0f, w * 0.08f + swing, -w * 0.10f, h * 0.38f, w * 0.24f + swing, false));
         boxes.add(new BoxSpec(w * 0.10f, 0.0f, w * 0.08f - swing, w * 0.26f, h * 0.38f, w * 0.24f - swing, false));
-        boxes.add(new BoxSpec(-w * 0.26f, 0.0f, -w * 0.24f - swing, -w * 0.10f, h * 0.38f, -w * 0.08f - swing, false));
+        boxes.add(new BoxSpec(-w * 0.26f, 0.0f, -w * 0.24f - swing, -w * 0.10f, h * 0.38f, w * 0.08f - swing, false));
         boxes.add(new BoxSpec(w * 0.10f, 0.0f, -w * 0.24f + swing, w * 0.26f, h * 0.38f, -w * 0.08f + swing, false));
+    }
+
+    private static void buildFish(float w, float h, float swing, List<BoxSpec> boxes) {
+        boxes.add(new BoxSpec(-w * 0.20f, h * 0.30f, -w * 0.38f, w * 0.20f, h * 0.66f, w * 0.28f, false));
+        boxes.add(new BoxSpec(-w * 0.10f, h * 0.38f, w * 0.28f + swing, w * 0.10f, h * 0.62f, w * 0.48f + swing, false));
+    }
+
+    private static void buildSquid(float w, float h, float swing, List<BoxSpec> boxes) {
+        boxes.add(new BoxSpec(-w * 0.24f, h * 0.35f, -w * 0.20f, w * 0.24f, h * 0.85f, w * 0.20f, false));
+        boxes.add(new BoxSpec(-w * 0.28f, h * 0.05f, -w * 0.20f + swing, w * 0.28f, h * 0.38f, w * 0.20f - swing, false));
+    }
+
+    private static void buildBat(float w, float h, float swing, List<BoxSpec> boxes) {
+        boxes.add(new BoxSpec(-w * 0.18f, h * 0.35f, -w * 0.22f, w * 0.18f, h * 0.72f, w * 0.22f, false));
+        boxes.add(new BoxSpec(-w * 0.48f, h * 0.42f, -w * 0.08f + swing, -w * 0.18f, h * 0.62f, w * 0.08f + swing, false));
+        boxes.add(new BoxSpec(w * 0.18f, h * 0.42f, -w * 0.08f - swing, w * 0.48f, h * 0.62f, w * 0.08f - swing, false));
+    }
+
+    private static void buildSpider(float w, float h, float swing, List<BoxSpec> boxes) {
+        boxes.add(new BoxSpec(-w * 0.28f, h * 0.22f, -w * 0.30f, w * 0.28f, h * 0.56f, w * 0.18f, false));
+        boxes.add(new BoxSpec(-w * 0.20f, h * 0.20f, w * 0.22f, w * 0.20f, h * 0.52f, w * 0.44f, true));
+        boxes.add(new BoxSpec(-w * 0.46f, 0.0f, -w * 0.18f + swing, -w * 0.26f, h * 0.34f, w * 0.04f + swing, false));
+        boxes.add(new BoxSpec(w * 0.26f, 0.0f, -w * 0.18f - swing, w * 0.46f, h * 0.34f, w * 0.04f - swing, false));
+        boxes.add(new BoxSpec(-w * 0.46f, 0.0f, -w * 0.40f - swing, -w * 0.26f, h * 0.34f, -w * 0.18f - swing, false));
+        boxes.add(new BoxSpec(w * 0.26f, 0.0f, -w * 0.40f + swing, w * 0.46f, h * 0.34f, -w * 0.18f + swing, false));
+    }
+
+    private static void buildCreeper(float w, float h, float swing, List<BoxSpec> boxes) {
+        boxes.add(new BoxSpec(-w * 0.26f, h * 0.22f, -w * 0.18f, w * 0.26f, h * 0.72f, w * 0.18f, false));
+        boxes.add(new BoxSpec(-w * 0.22f, h * 0.72f, -w * 0.18f, w * 0.22f, h * 0.96f, w * 0.18f, true));
+        boxes.add(new BoxSpec(-w * 0.24f, 0.0f, -w * 0.16f + swing, -w * 0.06f, h * 0.26f, w * 0.16f + swing, false));
+        boxes.add(new BoxSpec(w * 0.06f, 0.0f, -w * 0.16f - swing, w * 0.24f, h * 0.26f, w * 0.16f - swing, false));
     }
 
     private static void emitFace(

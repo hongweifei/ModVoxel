@@ -14,6 +14,8 @@ import dev.modvoxel.client.ui.ChatModel;
 import dev.modvoxel.client.ui.ChatScreen;
 import dev.modvoxel.client.ui.ContainerModel;
 import dev.modvoxel.client.ui.ContainerScreen;
+import dev.modvoxel.engine.menu.MenuOpenException;
+import dev.modvoxel.engine.menu.WorkstationMenu;
 import dev.modvoxel.client.ui.DeathScreen;
 import dev.modvoxel.client.ui.IconGalleryScreen;
 import dev.modvoxel.client.ui.InventoryScreenView;
@@ -317,46 +319,24 @@ final class ScreenRouter {
     }
 
     void openContainerScreen(BlockPos position, BlockEntity entity) {
-        Registry<Item> items = ctx.runtime.registries().registry(Registries.ITEM);
-        ContainerModel.Kind kind;
-        String titleKey;
-        Supplier<ContainerModel.FurnaceProgress> progress = null;
-        if (entity instanceof ChestBlockEntity) {
-            kind = ContainerModel.Kind.CHEST;
-            titleKey = "container.chest";
-        } else if (entity instanceof FurnaceBlockEntity furnace) {
-            kind = ContainerModel.Kind.FURNACE;
-            titleKey = "container.furnace";
-            progress = () -> {
-                int cookTotal = 0;
-                ItemStack input = furnace.inventoryOrThrow().getStack(FurnaceBlockEntity.SLOT_INPUT);
-                if (!input.isEmpty()) {
-                    CookingResult recipe = ctx.runtime.world().recipes()
-                            .findCooking(input, CookingMethod.SMELTING).orElse(null);
-                    if (recipe != null) {
-                        cookTotal = recipe.cookTicks();
-                    }
-                }
-                return new ContainerModel.FurnaceProgress(
-                        furnace.burnTimeRemaining(), furnace.burnTimeTotal(),
-                        furnace.cookProgress(), cookTotal);
-            };
-        } else if (entity.hasInventory()) {
-            kind = ContainerModel.Kind.GENERIC;
-            titleKey = "container.title";
-        } else {
+        openContainerScreen(position);
+    }
+
+    void openContainerScreen(BlockPos position) {
+        String subtitle = ctx.uiHost.strings().format("container.position",
+                position.x(), position.y(), position.z());
+        WorkstationMenu menu;
+        try {
+            menu = WorkstationMenu.open(ctx.runtime.world(), position);
+        } catch (MenuOpenException failure) {
             ctx.ui.beginOverlayCursor();
-            String subtitle = ctx.uiHost.strings().format("container.position",
-                    position.x(), position.y(), position.z());
             ctx.uiHost.push(new ContainerScreen("container.title", subtitle, null));
             return;
         }
-        ContainerModel model = new ContainerModel(kind, entity.inventoryOrThrow(),
-                ctx.player.inventory(), items, progress);
-        String subtitle = ctx.uiHost.strings().format("container.position",
-                position.x(), position.y(), position.z());
+        Registry<Item> items = ctx.runtime.registries().registry(Registries.ITEM);
+        ContainerModel model = new ContainerModel(menu, ctx.player.inventory(), items);
         ctx.ui.beginOverlayCursor();
-        ctx.uiHost.push(new ContainerScreen(titleKey, subtitle, model, ctx.atlas, null));
+        ctx.uiHost.push(new ContainerScreen(menu.type().titleKey(), subtitle, model, ctx.atlas, null));
     }
 
     private void openContainerDemo(boolean furnace) {

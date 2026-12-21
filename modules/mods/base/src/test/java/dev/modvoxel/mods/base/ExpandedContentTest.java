@@ -270,7 +270,7 @@ class ExpandedContentTest {
                 furnace.inventoryOrThrow().getStack(FurnaceBlockEntity.SLOT_OUTPUT).item());
         assertEquals(1400, furnace.burnTimeRemaining());
 
-        Entity entity = new Entity(1, harness.registries.registry(Registries.ENTITY_TYPE)
+        Entity entity = new Entity(world.allocateEntityId(), harness.registries.registry(Registries.ENTITY_TYPE)
                 .getOrThrow(harness.id("drift_cube")), new Vec3(0.0, 110.0, 0.0));
         world.addEntity(entity);
         assertTrue(Equipment.equip(world, entity, EquipmentSlot.CHEST,

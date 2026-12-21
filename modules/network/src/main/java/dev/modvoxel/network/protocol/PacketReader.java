@@ -1,6 +1,8 @@
 package dev.modvoxel.network.protocol;
 
 import dev.modvoxel.api.ResourceLocation;
+import dev.modvoxel.api.content.DataComponentCodec;
+import dev.modvoxel.api.content.DataComponentMap;
 import dev.modvoxel.api.math.BlockPos;
 
 import java.nio.ByteBuffer;
@@ -223,14 +225,27 @@ public final class PacketReader {
         }
         ResourceLocation item = readResourceLocation();
         int count = readVarInt();
-        int damage = readVarInt();
         if (count < 1) {
             throw new ProtocolException("Slot count must be positive, got " + count);
         }
-        if (damage < 0) {
-            throw new ProtocolException("Slot damage must not be negative, got " + damage);
+        int componentLength = readVarInt();
+        if (componentLength < 0 || componentLength > Protocol.MAX_SLOT_COMPONENT_BYTES) {
+            throw new ProtocolException(
+                    "Slot component payload length " + componentLength + " outside [0, "
+                            + Protocol.MAX_SLOT_COMPONENT_BYTES + "]");
         }
-        return new WireSlot(item, count, damage);
+        byte[] encoded = readBytes(componentLength);
+        DataComponentMap components;
+        try {
+            components = DataComponentCodec.decode(encoded);
+        } catch (IllegalArgumentException invalid) {
+            throw new ProtocolException("Invalid slot components: " + invalid.getMessage(), invalid);
+        }
+        try {
+            return new WireSlot(item, count, components);
+        } catch (IllegalArgumentException invalid) {
+            throw new ProtocolException("Invalid slot: " + invalid.getMessage(), invalid);
+        }
     }
 
     /** 当仍有未读的有效负载字节时抛出。 */

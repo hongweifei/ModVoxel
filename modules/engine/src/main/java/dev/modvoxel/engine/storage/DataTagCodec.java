@@ -20,6 +20,11 @@ final class DataTagCodec {
 
     static void write(DataOutputStream output, DataTag tag, String key, BlockPos position)
             throws IOException {
+        write(output, tag, key, "Block entity at " + position);
+    }
+
+    static void write(DataOutputStream output, DataTag tag, String key, String where)
+            throws IOException {
         Objects.requireNonNull(tag, "tag");
         output.writeByte(tag.type().wireId());
         switch (tag) {
@@ -33,13 +38,13 @@ final class DataTagCodec {
             case DataTag.BooleanTag value -> output.writeBoolean(value.value());
             case DataTag.ByteArrayTag value -> {
                 byte[] array = value.value();
-                checkArrayLength(array.length, key, position);
+                checkArrayLength(array.length, key, where);
                 output.writeInt(array.length);
                 output.write(array);
             }
             case DataTag.IntArrayTag value -> {
                 int[] array = value.value();
-                checkArrayLength(array.length, key, position);
+                checkArrayLength(array.length, key, where);
                 output.writeInt(array.length);
                 for (int element : array) {
                     output.writeInt(element);
@@ -47,7 +52,7 @@ final class DataTagCodec {
             }
             case DataTag.LongArrayTag value -> {
                 long[] array = value.value();
-                checkArrayLength(array.length, key, position);
+                checkArrayLength(array.length, key, where);
                 output.writeInt(array.length);
                 for (long element : array) {
                     output.writeLong(element);
@@ -56,10 +61,10 @@ final class DataTagCodec {
         }
     }
 
-    private static void checkArrayLength(int length, String key, BlockPos position) {
+    private static void checkArrayLength(int length, String key, String where) {
         if (length > BinaryWorldFormat.MAX_ARRAY_LENGTH) {
             throw new WorldStorageException(
-                    "Block entity at " + position + " tag '" + key + "' exceeds maximum array length "
+                    where + " tag '" + key + "' exceeds maximum array length "
                             + BinaryWorldFormat.MAX_ARRAY_LENGTH);
         }
     }

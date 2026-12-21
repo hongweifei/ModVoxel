@@ -15,6 +15,7 @@ final class BiomesContent {
     static void register(ModContext context) {
         ContentCatalog catalog = new ContentCatalog(context);
         OverworldBiomes.register(catalog);
+        WorldgenContent.register(context);
         context.registries().register(BiomeSource.REGISTRY_TYPE,
                 ResourceLocation.of(ContentIds.BASE, "starter"), new ClimateBiomeSource());
     }

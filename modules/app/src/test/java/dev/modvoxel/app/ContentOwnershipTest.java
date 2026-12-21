@@ -44,7 +44,9 @@ class ContentOwnershipTest {
             Path source = Path.of(entry);
             Files.copy(source, mods.resolve(source.getFileName()));
         }
-        try (GameRuntime runtime = GameRuntime.open(RuntimeOptions.of(mods, 0L), List.of(), null)) {
+        try (GameRuntime runtime = GameRuntime.open(
+                RuntimeOptions.of(mods, 0L).withDimension(ResourceLocation.parse("modvoxel.base:starter")),
+                List.of(), null)) {
             ownership.validate(profile, runtime.registries());
             assertTrue(runtime.registries().registry(Registries.BLOCK)
                     .contains(ResourceLocation.of("modvoxel.wood", "oak_log")));

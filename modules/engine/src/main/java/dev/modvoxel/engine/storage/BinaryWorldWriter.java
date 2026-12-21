@@ -4,6 +4,7 @@ import dev.modvoxel.api.ResourceLocation;
 import dev.modvoxel.api.content.Block;
 import dev.modvoxel.api.content.BlockEntityType;
 import dev.modvoxel.api.content.BlockState;
+import dev.modvoxel.api.content.DataComponentCodec;
 import dev.modvoxel.api.content.EntityType;
 import dev.modvoxel.api.content.EquipmentSlot;
 import dev.modvoxel.api.content.Item;
@@ -17,6 +18,7 @@ import dev.modvoxel.engine.block.BlockEntity;
 import dev.modvoxel.engine.block.DataTag;
 import dev.modvoxel.engine.entity.Entity;
 import dev.modvoxel.engine.entity.ItemEntity;
+import dev.modvoxel.engine.block.DataTag;
 import dev.modvoxel.engine.entity.MobEffectInstance;
 import dev.modvoxel.engine.world.ChunkColumn;
 import dev.modvoxel.engine.world.ChunkSection;
@@ -34,7 +36,7 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * 当前 MVXW 版本 1 世界格式的确定性序列化器。
+ * 当前 MVXW 版本 3 世界格式的确定性序列化器。
  *
  * <p>{@link BinaryWorldStorage} 的引擎内部合作者。区块、实体和方块实体以稳定的排序顺序写入，因此等于世界会生成字节相同的文件。</p>
  */
@@ -87,6 +89,18 @@ final class BinaryWorldWriter {
             output.writeInt(BinaryWorldFormat.FORMAT_VERSION);
             output.writeUTF(world.settings().dimensionId().toString());
             output.writeLong(world.settings().seed());
+            output.writeLong(world.timeOfDay());
+            output.writeByte(world.weather().ordinal());
+            output.writeInt(world.weatherTicksRemaining());
+            Map<String, String> rules = new java.util.TreeMap<>(world.gameRules().snapshot());
+            if (rules.size() > BinaryWorldFormat.MAX_GAME_RULES) {
+                throw new WorldStorageException("Too many game rules: " + rules.size());
+            }
+            output.writeInt(rules.size());
+            for (Map.Entry<String, String> rule : rules.entrySet()) {
+                output.writeUTF(rule.getKey());
+                output.writeUTF(rule.getValue());
+            }
             output.writeInt(chunks.size());
             for (ChunkColumn chunk : chunks) {
                 output.writeInt(chunk.chunkX());
@@ -180,13 +194,7 @@ final class BinaryWorldWriter {
             output.writeByte(entityKind);
             if (entityKind == 1) {
                 ItemEntity itemEntity = (ItemEntity) entity;
-                ItemStack stack = itemEntity.stack();
-                RegistryKey<Item> itemKey = items.keyOf(stack.item()).orElseThrow(() ->
-                        new WorldStorageException("Cannot save item entity id " + entity.id()
-                                + ": its item is not registered in '" + Registries.ITEM.id() + "'"));
-                output.writeUTF(itemKey.location().toString());
-                output.writeInt(stack.count());
-                output.writeInt(stack.damage());
+                writeStack(output, itemEntity.stack(), items, "item entity id " + entity.id());
                 output.writeInt(itemEntity.age());
                 output.writeInt(itemEntity.pickupDelay());
             }
@@ -207,14 +215,19 @@ final class BinaryWorldWriter {
                 if (stack.isEmpty()) {
                     continue;
                 }
-                RegistryKey<Item> itemKey = items.keyOf(stack.item()).orElseThrow(() ->
-                        new WorldStorageException("Cannot save entity id " + entity.id()
-                                + " equipment slot " + slot + ": item is not registered in '"
-                                + Registries.ITEM.id() + "'"));
                 output.writeUTF(slot.name());
-                output.writeUTF(itemKey.location().toString());
-                output.writeInt(stack.count());
-                output.writeInt(stack.damage());
+                writeStack(output, stack, items, "entity id " + entity.id() + " equipment slot " + slot);
+            }
+
+            output.writeInt(entity.targetEntityId());
+            Map<String, DataTag> data = entity.dataSnapshot();
+            List<String> dataKeys = new ArrayList<>(data.keySet());
+            dataKeys.sort(Comparator.naturalOrder());
+            output.writeInt(dataKeys.size());
+            String where = "Entity id " + entity.id();
+            for (String key : dataKeys) {
+                output.writeUTF(key);
+                DataTagCodec.write(output, data.get(key), key, where);
             }
         }
     }
@@ -263,18 +276,32 @@ final class BinaryWorldWriter {
                         output.writeBoolean(false);
                         continue;
                     }
-                    RegistryKey<Item> itemKey = items.keyOf(stack.item()).orElseThrow(() ->
-                            new WorldStorageException("Cannot save block entity at " + blockEntity.position()
-                                    + " slot " + slotIndex + ": item is not registered in '"
-                                    + Registries.ITEM.id() + "'"));
                     output.writeBoolean(true);
-                    output.writeUTF(itemKey.location().toString());
-                    output.writeInt(stack.count());
-                    output.writeInt(stack.damage());
+                    writeStack(output, stack, items,
+                            "block entity at " + blockEntity.position() + " slot " + slotIndex);
                 }
             } else {
                 output.writeInt(0);
             }
         }
+    }
+
+    private static void writeStack(
+            DataOutputStream output, ItemStack stack, Registry<Item> items, String context)
+            throws IOException {
+        RegistryKey<Item> itemKey = items.keyOf(stack.item()).orElseThrow(() ->
+                new WorldStorageException("Cannot save " + context
+                        + ": its item is not registered in '" + Registries.ITEM.id() + "'"));
+        output.writeUTF(itemKey.location().toString());
+        output.writeInt(stack.count());
+        byte[] components;
+        try {
+            components = DataComponentCodec.encode(stack.components());
+        } catch (IllegalArgumentException invalid) {
+            throw new WorldStorageException(
+                    "Cannot save " + context + " data components: " + invalid.getMessage(), invalid);
+        }
+        output.writeInt(components.length);
+        output.write(components);
     }
 }

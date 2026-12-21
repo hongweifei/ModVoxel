@@ -47,7 +47,7 @@ class ParityContentTest {
         assertEquals(1314, harness.registries.registry(Registries.BLOCK).size());
         assertEquals(1691, harness.registries.registry(Registries.ITEM).size());
         assertEquals(1079, harness.recipes.size());
-        assertEquals(1209, harness.registries.registry(Registries.LOOT_TABLE).size());
+        assertEquals(1214, harness.registries.registry(Registries.LOOT_TABLE).size());
         assertEquals(69, harness.registries.registry(Registries.BIOME).size());
         assertEquals(164, harness.registries.registry(Registries.ENTITY_TYPE).size());
         assertEquals(42, harness.registries.registry(Registries.MOB_EFFECT).size());

@@ -1,5 +1,7 @@
 package dev.modvoxel.app;
 
+import dev.modvoxel.api.ResourceLocation;
+
 import java.util.List;
 
 /**
@@ -16,10 +18,11 @@ public final class Main {
             return;
         }
         AppCommandLine.Arguments arguments = AppCommandLine.parse(args);
-        RuntimeOptions options = RuntimeOptions.of(arguments.modsDirectory(), arguments.seed());
-        if (arguments.dimension() != null) {
-            options = options.withDimension(arguments.dimension());
-        }
+        ResourceLocation dimension = arguments.dimension() != null
+                ? arguments.dimension()
+                : ResourceLocation.parse("modvoxel.base:starter");
+        RuntimeOptions options = RuntimeOptions.of(arguments.modsDirectory(), arguments.seed())
+                .withDimension(dimension);
         try (GameRuntime runtime = GameRuntime.open(options, List.of(), null)) {
             long tick = runtime.tick(arguments.ticks());
             if (arguments.save() != null) {

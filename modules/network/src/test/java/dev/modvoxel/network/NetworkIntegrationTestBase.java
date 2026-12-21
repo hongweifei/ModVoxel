@@ -3,6 +3,7 @@ package dev.modvoxel.network;
 import dev.modvoxel.api.ResourceLocation;
 import dev.modvoxel.api.content.Block;
 import dev.modvoxel.api.content.BlockState;
+import dev.modvoxel.api.content.DataComponentCodec;
 import dev.modvoxel.api.content.EquipmentSlot;
 import dev.modvoxel.api.content.Item;
 import dev.modvoxel.api.content.ItemStack;
@@ -109,7 +110,9 @@ abstract class NetworkIntegrationTestBase {
             Path source = Path.of(jar);
             Files.copy(source, modsDir.resolve(source.getFileName()));
         }
-        clientRuntime = GameRuntime.open(RuntimeOptions.of(modsDir, 77L), List.of(), null);
+        clientRuntime = GameRuntime.open(
+                RuntimeOptions.of(modsDir, 77L).withDimension(ResourceLocation.parse("modvoxel.base:starter")),
+                List.of(), null);
         serverFingerprint = ContentFingerprint.compute(clientRuntime.registries());
     }
 
@@ -262,7 +265,12 @@ abstract class NetworkIntegrationTestBase {
             return "empty";
         }
         ResourceLocation id = registries.registry(Registries.ITEM).keyOfOrThrow(stack.item()).location();
-        return id + "|" + stack.count() + "|" + stack.damage();
+        String descriptor = id + "|" + stack.count() + "|" + stack.damage();
+        if (!stack.components().isEmpty()) {
+            descriptor += "|" + java.util.HexFormat.of().formatHex(
+                    DataComponentCodec.encode(stack.components()));
+        }
+        return descriptor;
     }
 
     static void assertInventoryInSync(DedicatedServer server, NetworkClient client, long playerId)

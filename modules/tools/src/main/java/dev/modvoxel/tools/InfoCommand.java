@@ -1,5 +1,6 @@
 package dev.modvoxel.tools;
 
+import dev.modvoxel.api.ResourceLocation;
 import dev.modvoxel.api.registry.Registries;
 import dev.modvoxel.api.registry.RegistryAccess;
 import dev.modvoxel.api.registry.RegistryType;
@@ -19,7 +20,9 @@ final class InfoCommand {
 
     static void run(ToolOptions.Info options) {
         try (GameRuntime runtime = GameRuntime.open(
-                RuntimeOptions.of(options.modsDirectory(), 0L), List.of(), null)) {
+                RuntimeOptions.of(options.modsDirectory(), 0L)
+                        .withDimension(ResourceLocation.parse("modvoxel.base:starter")),
+                List.of(), null)) {
             System.out.println("Mods (" + runtime.mods().size() + "):");
             for (ModContainer mod : runtime.mods().mods()) {
                 System.out.printf("  %s %s [%s] %s%n",

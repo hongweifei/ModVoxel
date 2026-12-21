@@ -1,5 +1,6 @@
 package dev.modvoxel.engine;
 
+import dev.modvoxel.api.content.DataComponents;
 import dev.modvoxel.api.content.ItemStack;
 import dev.modvoxel.engine.inventory.Inventory;
 import org.junit.jupiter.api.Test;
@@ -18,6 +19,7 @@ class InventoryTest {
         splitAndRemoveReturnTakenStacksAndUpdateSlots();
         unstackableToolsOccupySeparateSlots();
         validatesSlotsAndClears();
+        componentBearingStacksOnlyMergeWithIdenticalComponents();
     }
 
     void insertMergesIntoExistingStacksBeforeUsingEmptySlots() {
@@ -84,6 +86,38 @@ class InventoryTest {
         assertEquals(0, inventory.findSlot(ItemStack.of(content.pickaxeItem, 1)));
         ItemStack overflow = inventory.insert(ItemStack.of(content.pickaxeItem, 1));
         assertEquals(1, overflow.count());
+    }
+
+    void componentBearingStacksOnlyMergeWithIdenticalComponents() {
+        TestContent content = TestContent.create();
+        Inventory inventory = new Inventory(2);
+        ItemStack namedA = ItemStack.of(content.stoneItem, 10)
+                .withComponent(DataComponents.CUSTOM_NAME, "Batch A");
+        assertEquals(ItemStack.EMPTY, inventory.insert(namedA));
+        assertEquals(ItemStack.EMPTY, inventory.insert(
+                ItemStack.of(content.stoneItem, 5).withComponent(DataComponents.CUSTOM_NAME, "Batch A")));
+        assertEquals(15, inventory.getStack(0).count());
+        assertEquals("Batch A", inventory.getStack(0)
+                .getComponent(DataComponents.CUSTOM_NAME).orElseThrow());
+
+        ItemStack namedB = ItemStack.of(content.stoneItem, 7)
+                .withComponent(DataComponents.CUSTOM_NAME, "Batch B");
+        assertEquals(ItemStack.EMPTY, inventory.insert(namedB));
+        assertEquals(7, inventory.getStack(1).count());
+        assertEquals("Batch B", inventory.getStack(1)
+                .getComponent(DataComponents.CUSTOM_NAME).orElseThrow());
+        assertEquals(1, inventory.findSlot(ItemStack.of(content.stoneItem, 1)
+                .withComponent(DataComponents.CUSTOM_NAME, "Batch B")));
+        assertEquals(0, inventory.findSlot(ItemStack.of(content.stoneItem, 1)
+                .withComponent(DataComponents.CUSTOM_NAME, "Batch A")));
+        assertEquals(-1, inventory.findSlot(ItemStack.of(content.stoneItem, 1)));
+
+        ItemStack split = inventory.split(0, 4);
+        assertEquals(4, split.count());
+        assertEquals("Batch A", split.getComponent(DataComponents.CUSTOM_NAME).orElseThrow());
+        assertEquals(11, inventory.getStack(0).count());
+        assertEquals("Batch A", inventory.getStack(0)
+                .getComponent(DataComponents.CUSTOM_NAME).orElseThrow());
     }
 
     void validatesSlotsAndClears() {

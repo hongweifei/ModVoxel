@@ -5,7 +5,8 @@ package dev.modvoxel.network.protocol;
  */
 public enum UseItemAction {
     START(0),
-    STOP(1);
+    STOP(1),
+    THROW(2);
 
     private final int wireId;
 
@@ -21,6 +22,7 @@ public enum UseItemAction {
         return switch (wireId) {
             case 0 -> START;
             case 1 -> STOP;
+            case 2 -> THROW;
             default -> throw new ProtocolException("Unknown use-item action " + wireId);
         };
     }

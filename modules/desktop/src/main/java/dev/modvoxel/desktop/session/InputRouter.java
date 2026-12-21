@@ -13,9 +13,8 @@ import dev.modvoxel.desktop.input.InputState;
 import dev.modvoxel.desktop.input.UiInputMapping;
 import dev.modvoxel.desktop.player.PlayerController;
 import dev.modvoxel.engine.block.BlockEntity;
-import dev.modvoxel.engine.block.ChestBlockEntity;
-import dev.modvoxel.engine.block.FurnaceBlockEntity;
 import dev.modvoxel.engine.block.SignBlockEntity;
+import dev.modvoxel.engine.menu.WorkstationMenu;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
@@ -108,10 +107,8 @@ final class InputRouter {
                     input.clearTextEvents();
                     return;
                 }
-                if (entity.isPresent() && (entity.get() instanceof ChestBlockEntity
-                        || entity.get() instanceof FurnaceBlockEntity
-                        || entity.get().hasInventory())) {
-                    ctx.screens.openContainerScreen(hit.block(), entity.get());
+                if (WorkstationMenu.isWorkstationBlock(ctx.runtime.world(), hit.block())) {
+                    ctx.screens.openContainerScreen(hit.block());
                     input.clearKeyPresses();
                     input.clearKeyRepeats();
                     input.clearTextEvents();

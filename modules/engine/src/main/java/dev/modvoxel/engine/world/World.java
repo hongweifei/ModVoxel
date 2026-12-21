@@ -7,8 +7,11 @@ import dev.modvoxel.api.content.BlockEntityType;
 import dev.modvoxel.api.content.BlockState;
 import dev.modvoxel.api.content.Dimension;
 import dev.modvoxel.api.content.DimensionSettings;
+import dev.modvoxel.api.content.EntityType;
 import dev.modvoxel.api.content.Fluid;
 import dev.modvoxel.api.event.EventBus;
+import dev.modvoxel.api.gameplay.DamageKind;
+import dev.modvoxel.api.gameplay.DamageSource;
 import dev.modvoxel.api.math.BlockPos;
 import dev.modvoxel.api.math.Direction;
 import dev.modvoxel.api.registry.Registries;
@@ -17,14 +20,22 @@ import dev.modvoxel.api.registry.RegistryAccess;
 import dev.modvoxel.api.registry.RegistryKey;
 import dev.modvoxel.engine.block.BlockEntity;
 import dev.modvoxel.engine.block.BlockEntityFactory;
+import dev.modvoxel.engine.combat.Combat;
 import dev.modvoxel.engine.crafting.RecipeManager;
 import dev.modvoxel.engine.entity.Entity;
+import dev.modvoxel.engine.entity.EntityFactory;
+import dev.modvoxel.engine.entity.EntityLoadedEvent;
 import dev.modvoxel.engine.entity.EntitySpawnEvent;
+import dev.modvoxel.engine.experience.ExperienceOrbEntity;
 import dev.modvoxel.engine.fluid.FluidState;
 import dev.modvoxel.engine.worldgen.BiomeSource;
 import dev.modvoxel.engine.worldgen.WorldGenerationPipeline;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Optional;
@@ -61,7 +72,11 @@ public final class World {
     private WorldRandomTicks randomTicks;
     private final ConcurrentLinkedQueue<ChunkColumn> pendingChunkLoadEvents = new ConcurrentLinkedQueue<>();
     private final WorldScheduledTicks scheduledTicks = new WorldScheduledTicks();
+    private final GameRules gameRules;
     private long currentTick;
+    private long timeOfDay;
+    private WeatherState weather = WeatherState.CLEAR;
+    private int weatherTicksRemaining;
     private RecipeManager recipes;
 
     /**
@@ -110,6 +125,7 @@ public final class World {
         this.biomeSource = registries.registry(BiomeSource.REGISTRY_TYPE)
                 .get(settings.dimensionId())
                 .orElse(null);
+        this.gameRules = new GameRules(this);
         this.eventDispatch = new WorldEventDispatch(this, events);
         this.chunkStore = new WorldChunkStore(this, sectionCount, minY, emptyState);
         this.entityStore = new WorldEntityStore(this);
@@ -257,6 +273,43 @@ public final class World {
     /** 通过 {@link #tick(long)} 驱动的已完成逻辑刻的数量。 */
     public long currentTick() {
         return currentTick;
+    }
+
+    /** 本世界持久化的游戏规则集合。 */
+    public GameRules gameRules() {
+        return gameRules;
+    }
+
+    /** 0..23999 范围内的当前一天时间刻。 */
+    public long timeOfDay() {
+        return timeOfDay;
+    }
+
+    /** 直接设置一天时间刻（规范到 [0, 24000)）。 */
+    public void setTimeOfDay(long timeOfDay) {
+        this.timeOfDay = Math.floorMod(timeOfDay, 24_000L);
+    }
+
+    public WeatherState weather() {
+        return weather;
+    }
+
+    public int weatherTicksRemaining() {
+        return weatherTicksRemaining;
+    }
+
+    /** 设置天气与持续时间；CLEAR 会立即清除持续时间。 */
+    public void setWeather(WeatherState state, int durationTicks) {
+        Objects.requireNonNull(state, "state");
+        if (durationTicks < 0 || durationTicks > 1_000_000) {
+            throw new IllegalArgumentException(
+                    "Weather duration must be in [0, 1000000], got " + durationTicks);
+        }
+        if (state != WeatherState.CLEAR && durationTicks <= 0) {
+            throw new IllegalArgumentException("Non-clear weather duration must be positive");
+        }
+        this.weather = state;
+        this.weatherTicksRemaining = state == WeatherState.CLEAR ? 0 : durationTicks;
     }
 
     /** 按加载顺序返回加载的区块的不可变快照。 */
@@ -441,6 +494,50 @@ public final class World {
     }
 
     /**
+     * 按实体类型构造实体而不加入世界。优先查询类型位置对应的 {@link EntityFactory}，否则创建基础
+     * {@link Entity}。调用者必须使用 {@link #allocateEntityId()} 或存档 id。
+     */
+    public Entity instantiateEntity(int id, EntityType type, dev.modvoxel.api.math.Vec3 position) {
+        Objects.requireNonNull(type, "type");
+        Objects.requireNonNull(position, "position");
+        Registry<EntityType> entityTypes = registries.registry(Registries.ENTITY_TYPE);
+        RegistryKey<EntityType> key = entityTypes.keyOf(type).orElse(null);
+        if (key != null) {
+            EntityFactory factory = registries.registry(EntityFactory.REGISTRY_TYPE)
+                    .get(key.location())
+                    .orElse(null);
+            if (factory != null) {
+                Entity created = factory.create(id, type, position);
+                if (created == null) {
+                    throw new IllegalStateException(
+                            "Entity factory for '" + key.location() + "' returned null");
+                }
+                return created;
+            }
+        }
+        if (key != null && "experience_orb".equals(key.location().path())) {
+            return new ExperienceOrbEntity(id, type, position);
+        }
+        return new Entity(id, type, position);
+    }
+
+    /**
+     * 分配 id、按工厂构造实体并加入世界，发布可取消的 {@link EntitySpawnEvent}。
+     *
+     * @return 新实体；生成被取消时为空
+     */
+    public Optional<Entity> spawnEntity(EntityType type, dev.modvoxel.api.math.Vec3 position) {
+        Objects.requireNonNull(type, "type");
+        Objects.requireNonNull(position, "position");
+        int id = allocateEntityId();
+        Entity entity = instantiateEntity(id, type, position);
+        if (!addEntity(entity)) {
+            return Optional.empty();
+        }
+        return Optional.of(entity);
+    }
+
+    /**
      * 将实体添加到世界，发布可取消的 {@link EntitySpawnEvent}。
      *
      * @return 如果添加了实体，则为 true；false 当监听器取消生成时
@@ -457,6 +554,7 @@ public final class World {
      */
     public void loadEntity(Entity entity) {
         entityStore.loadEntity(entity);
+        events.post(new EntityLoadedEvent(this, entity));
     }
 
     public Optional<Entity> removeEntity(int entityId) {
@@ -613,13 +711,55 @@ public final class World {
             throw new IllegalArgumentException(
                     "World tick must advance forward; current=" + currentTick + ", requested=" + newTick);
         }
+        long delta = newTick - currentTick;
         currentTick = newTick;
+        if (gameRules.getBoolean("doDaylightCycle")) {
+            timeOfDay = Math.floorMod(timeOfDay + delta, 24_000L);
+        }
+        if (gameRules.getBoolean("doWeatherCycle") && weatherTicksRemaining > 0) {
+            weatherTicksRemaining = Math.max(0, weatherTicksRemaining - (int) Math.min(delta, Integer.MAX_VALUE));
+            if (weatherTicksRemaining == 0) {
+                weather = WeatherState.CLEAR;
+            }
+        }
         drainPendingChunkLoadEvents();
         processScheduledBlockTicks();
         tickBlockEntities();
         tickEntities();
+        tickCramming();
         tickRandomBlocks();
         eventDispatch.postWorldTick(currentTick);
+    }
+
+    /** 按 maxEntityCramming 规则对同格过密实体施加周期性挤压伤害。 */
+    private void tickCramming() {
+        int limit = gameRules.getInt("maxEntityCramming");
+        if (limit <= 0 || currentTick % 20L != 0L || entityStore.entityCount() <= limit) {
+            return;
+        }
+        Map<Long, List<Entity>> buckets = new HashMap<>();
+        for (Entity entity : new ArrayList<>(entityStore.entities())) {
+            if (entity.isDead()) {
+                continue;
+            }
+            long x = (long) Math.floor(entity.position().x());
+            long y = (long) Math.floor(entity.position().y());
+            long z = (long) Math.floor(entity.position().z());
+            long key = (x << 42) ^ (y << 21) ^ (z & 0x1FFFFFL);
+            buckets.computeIfAbsent(key, ignored -> new ArrayList<>()).add(entity);
+        }
+        for (List<Entity> bucket : buckets.values()) {
+            if (bucket.size() <= limit) {
+                continue;
+            }
+            for (Entity victim : bucket) {
+                Combat.damage(
+                        this,
+                        victim,
+                        DamageSource.of(DamageKind.GENERIC).bypassingInvulnerability(),
+                        1.0);
+            }
+        }
     }
 
     private void drainPendingChunkLoadEvents() {

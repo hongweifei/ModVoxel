@@ -1,5 +1,6 @@
 package dev.modvoxel.client.ui;
 
+import dev.modvoxel.api.ResourceLocation;
 import dev.modvoxel.api.content.Item;
 import dev.modvoxel.api.content.ItemStack;
 import dev.modvoxel.client.ui.internal.inventory.InventoryItemSupport;
@@ -88,8 +89,8 @@ public final class ContainerScreen extends UiScreen {
     @Override
     public void onClose() {
         if (model != null) {
-            ItemStack remainder = model.returnCursorToInventory();
-            if (!remainder.isEmpty() && host() != null) {
+            List<ItemStack> overflow = model.closeAndCollectDrops();
+            if (!overflow.isEmpty() && host() != null) {
                 host().toast(host().strings().text("inv.cursor_remaining"), UiTheme.Status.WARNING);
             }
         }
@@ -162,11 +163,25 @@ public final class ContainerScreen extends UiScreen {
         if (model.kind() == ContainerModel.Kind.FURNACE) {
             content.add(buildFurnace(strings, theme, slotSize));
         } else {
-            UiGrid grid = new UiGrid(9, gap);
+            UiGrid grid = new UiGrid(model.primaryColumns(), gap);
             for (int index = 0; index < model.primarySize(); index++) {
-                grid.add(slotWidget(strings, index, true, slotSize, ""));
+                String placeholder = model.isOutputSlot(index) ? "?" : "";
+                grid.add(slotWidget(strings, index, true, slotSize, placeholder));
             }
             content.add(grid);
+            if (model.kind() == ContainerModel.Kind.STONECUTTER
+                    && !model.stonecuttingOptions().isEmpty()) {
+                content.add(buildStonecutterOptions(strings, theme));
+            }
+            if (model.kind() == ContainerModel.Kind.ENCHANTING_TABLE
+                    && !model.enchantingOffers().isEmpty()) {
+                content.add(buildEnchantingOptions(strings, theme));
+            }
+            if (model.kind() == ContainerModel.Kind.BREWING_STAND) {
+                content.add(new UiLabel("Brewing progress: " + model.brewingProgress().cookProgress()
+                        + " / " + model.brewingProgress().cookTotal(), UiTextRole.CAPTION)
+                        .tone(UiTone.MUTED));
+            }
         }
         content.add(UiSeparator.horizontal());
         content.add(new UiLabel(strings.text("container.inventory"), UiTextRole.LABEL).tone(UiTone.MUTED));
@@ -186,6 +201,68 @@ public final class ContainerScreen extends UiScreen {
             root.add(new UiItemCursorOverlay(icon, cursor.count(), drag.active()));
         }
         return root;
+    }
+
+    private UiNode buildEnchantingOptions(UiStrings strings, UiTheme theme) {
+        UiColumn column = new UiColumn(theme.spacing().xs()).crossAlign(UiAlign.STRETCH);
+        column.add(new UiLabel("Enchantments", UiTextRole.CAPTION).tone(UiTone.MUTED));
+        UiRow row = new UiRow(theme.spacing().xs()).wrap(true);
+        List<dev.modvoxel.engine.enchant.EnchantmentOffer> offers = model.enchantingOffers();
+        for (int index = 0; index < offers.size(); index++) {
+            var offer = offers.get(index);
+            boolean selected = model.selectedEnchantOffer() == index;
+            String label = offer.enchantment().path() + " " + toRoman(offer.level())
+                    + " (" + offer.cost() + " levels)";
+            final int offerIndex = index;
+            UiButton button = new UiButton(label,
+                    selected ? UiButton.Variant.PRIMARY : UiButton.Variant.SECONDARY,
+                    () -> {
+                        if (model.selectEnchantOffer(offerIndex)) {
+                            rebuild();
+                        }
+                    });
+            row.add(button);
+        }
+        column.add(row);
+        return column;
+    }
+
+    private static String toRoman(int value) {
+        int clamped = Math.max(1, value);
+        String[] numerals = {"M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"};
+        int[] numbers = {1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1};
+        StringBuilder builder = new StringBuilder();
+        for (int index = 0; index < numbers.length; index++) {
+            while (clamped >= numbers[index]) {
+                builder.append(numerals[index]);
+                clamped -= numbers[index];
+            }
+        }
+        return builder.toString();
+    }
+
+    private UiNode buildStonecutterOptions(UiStrings strings, UiTheme theme) {
+        UiColumn column = new UiColumn(theme.spacing().xs()).crossAlign(UiAlign.STRETCH);
+        column.add(new UiLabel(strings.text("container.output"), UiTextRole.CAPTION).tone(UiTone.MUTED));
+        UiRow row = new UiRow(theme.spacing().xs()).wrap(true);
+        for (dev.modvoxel.engine.crafting.StonecuttingResult option : model.stonecuttingOptions()) {
+            ItemStack result = option.result();
+            ResourceLocation resultId = model.itemId(result.item());
+            boolean selected = model.workstationMenu() != null
+                    && model.workstationMenu().selectedStonecuttingResult().map(resultId::equals).orElse(false);
+            String label = model.displayName(result.item()) + " x" + result.count();
+            UiButton button = new UiButton(
+                    label,
+                    selected ? UiButton.Variant.PRIMARY : UiButton.Variant.SECONDARY,
+                    () -> {
+                        if (model.selectStonecuttingResult(resultId)) {
+                            rebuild();
+                        }
+                    });
+            row.add(button);
+        }
+        column.add(row);
+        return column;
     }
 
     private UiNode buildFurnace(UiStrings strings, UiTheme theme, float slotSize) {

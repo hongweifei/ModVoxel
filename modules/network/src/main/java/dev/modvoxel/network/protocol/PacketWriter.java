@@ -1,5 +1,7 @@
 package dev.modvoxel.network.protocol;
 
+import dev.modvoxel.api.content.DataComponentCodec;
+
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
@@ -176,6 +178,18 @@ public final class PacketWriter {
         writeBoolean(true);
         writeResourceLocation(value.item());
         writeVarInt(value.count());
-        writeVarInt(value.damage());
+        byte[] components;
+        try {
+            components = DataComponentCodec.encode(value.components());
+        } catch (IllegalArgumentException invalid) {
+            throw new ProtocolException("Invalid slot components: " + invalid.getMessage(), invalid);
+        }
+        if (components.length > Protocol.MAX_SLOT_COMPONENT_BYTES) {
+            throw new ProtocolException(
+                    "Slot component payload length " + components.length + " exceeds limit "
+                            + Protocol.MAX_SLOT_COMPONENT_BYTES);
+        }
+        writeVarInt(components.length);
+        writeBytes(components);
     }
 }

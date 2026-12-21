@@ -1,6 +1,10 @@
 package dev.modvoxel.network.protocol;
 
 import dev.modvoxel.api.ResourceLocation;
+import dev.modvoxel.api.content.DataComponentMap;
+import dev.modvoxel.api.content.DataComponentType;
+import dev.modvoxel.api.content.DataComponentValue;
+import dev.modvoxel.api.content.DataComponents;
 import dev.modvoxel.api.content.EquipmentSlot;
 import dev.modvoxel.api.math.BlockPos;
 import org.junit.jupiter.api.Test;
@@ -11,6 +15,7 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -173,6 +178,73 @@ class PrimitiveCodecTest extends ProtocolCodecTestBase {
         assertThrows(ProtocolException.class, () -> new PacketReader(emptyPresentSlot.toByteArray()).readSlot());
     }
 
+
+    @Test
+    void slotWireComponentsRoundTripAndRejectMalformedPayloads() throws Exception {
+        DataComponentMap components = DataComponentMap.builder()
+                .put(DataComponents.CUSTOM_NAME, "Frost Stick")
+                .put(DataComponents.ENCHANTMENTS, Map.of(ResourceLocation.parse("test:sharpness"), 2))
+                .put(DataComponents.CUSTOM_DATA, new DataComponentValue.MapValue(Map.of(
+                        "uses", new DataComponentValue.IntValue(7))))
+                .build();
+        WireSlot rich = WireSlot.of(STICK, 3, components);
+        PacketWriter writer = new PacketWriter();
+        writer.writeSlot(WireSlot.EMPTY);
+        writer.writeSlot(rich);
+        PacketReader reader = new PacketReader(writer.toByteArray());
+        assertEquals(WireSlot.EMPTY, reader.readSlot());
+        WireSlot decoded = reader.readSlot();
+        assertEquals(STICK, decoded.item());
+        assertEquals(3, decoded.count());
+        assertEquals(components, decoded.components());
+        assertEquals("Frost Stick", decoded.components().get(DataComponents.CUSTOM_NAME).orElseThrow());
+        reader.requireFullyConsumed();
+
+        PacketWriter badVersion = new PacketWriter();
+        badVersion.writeBoolean(true);
+        badVersion.writeResourceLocation(STICK);
+        badVersion.writeVarInt(1);
+        badVersion.writeVarInt(1);
+        badVersion.writeByte(2);
+        ProtocolException versionFailure = assertThrows(ProtocolException.class,
+                () -> new PacketReader(badVersion.toByteArray()).readSlot());
+        assertTrue(versionFailure.getMessage().contains("Invalid slot components"));
+
+        PacketWriter oversized = new PacketWriter();
+        oversized.writeBoolean(true);
+        oversized.writeResourceLocation(STICK);
+        oversized.writeVarInt(1);
+        oversized.writeVarInt(Protocol.MAX_SLOT_COMPONENT_BYTES + 1);
+        ProtocolException sizeFailure = assertThrows(ProtocolException.class,
+                () -> new PacketReader(oversized.toByteArray()).readSlot());
+        assertTrue(sizeFailure.getMessage().contains("component payload length"));
+
+        PacketWriter truncated = new PacketWriter();
+        truncated.writeBoolean(true);
+        truncated.writeResourceLocation(STICK);
+        truncated.writeVarInt(1);
+        truncated.writeVarInt(10);
+        assertThrows(ProtocolException.class, () -> new PacketReader(truncated.toByteArray()).readSlot());
+
+        DataComponentType<Integer> unregistered = new DataComponentType<>(
+                ResourceLocation.parse("test:unregistered"),
+                Integer.class,
+                new DataComponentType.Codec<>() {
+                    @Override
+                    public DataComponentValue encode(Integer value) {
+                        return new DataComponentValue.IntValue(value);
+                    }
+
+                    @Override
+                    public Integer decode(DataComponentValue value) {
+                        return ((DataComponentValue.IntValue) value).value();
+                    }
+                });
+        WireSlot unregisteredSlot = WireSlot.of(STICK, 1, DataComponentMap.empty().with(unregistered, 1));
+        ProtocolException encodeFailure = assertThrows(ProtocolException.class,
+                () -> new PacketWriter().writeSlot(unregisteredSlot));
+        assertTrue(encodeFailure.getMessage().contains("Invalid slot components"));
+    }
 
     private void finiteWritersAndReadersRejectNonFiniteValues() throws Exception {
         assertThrows(ProtocolException.class, () -> new PacketWriter().writeFiniteDouble(Double.NaN, "x"));

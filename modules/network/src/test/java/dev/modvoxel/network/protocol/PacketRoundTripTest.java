@@ -86,6 +86,12 @@ class PacketRoundTripTest extends ProtocolCodecTestBase {
                 new Packet.ContainerClick(11L, 6L, 2, 0, ContainerClickMode.SHIFT_CLICK),
                 new Packet.ContainerReject(11L, 6L, 99, "Slot index out of range"),
                 new Packet.ContainerClose(11L, "closed"),
+                new Packet.ContainerDrag(11L, 6L, 0, List.of(0, 1, 27, 28)),
+                new Packet.ContainerDrag(11L, 6L, 1, List.of(2)),
+                new Packet.ContainerDrop(11L, 6L, -1, true),
+                new Packet.ContainerDrop(11L, 6L, 3, false),
+                new Packet.ContainerSelect(11L, 6L, ResourceLocation.parse("modvoxel.stone:stone_slab")),
+                new Packet.ContainerSwapHotbar(11L, 6L, 0, 8),
                 new Packet.EntitySpawn(5, ResourceLocation.parse("modvoxel.base:item"),
                         1.5, 64.0, -2.5, 15.0f, -5.0f, 0.1, -0.2, 0.3, 20.0, 20.0, 5,
                         WireSlot.of(STICK, 2, 0)),
@@ -150,6 +156,18 @@ class PacketRoundTripTest extends ProtocolCodecTestBase {
                 List.of(WireSlot.EMPTY), WireSlot.EMPTY));
         assertThrows(IllegalArgumentException.class, () -> new Packet.ContainerClick(
                 1L, 0L, 0, 0, ContainerClickMode.RIGHT_CLICK));
+        assertThrows(IllegalArgumentException.class, () -> new Packet.ContainerDrag(
+                1L, 0L, 2, List.of(0)));
+        assertThrows(IllegalArgumentException.class, () -> new Packet.ContainerDrag(
+                1L, 0L, 0, List.of()));
+        assertThrows(IllegalArgumentException.class, () -> new Packet.ContainerDrag(
+                1L, 0L, 0, List.of(0, 0)));
+        assertThrows(IllegalArgumentException.class, () -> new Packet.ContainerDrag(
+                1L, 0L, 0, List.of(Protocol.MAX_CONTAINER_CLICK_SLOT_WIRE)));
+        assertThrows(IllegalArgumentException.class, () -> new Packet.ContainerDrop(
+                1L, 0L, -2, false));
+        assertThrows(IllegalArgumentException.class, () -> new Packet.ContainerSwapHotbar(
+                1L, 0L, 0, Protocol.HOTBAR_SIZE));
         assertThrows(IllegalArgumentException.class, () -> new Packet.EntityRemove(-1, "x"));
         assertThrows(IllegalArgumentException.class, () -> new Packet.EntityUpdate(0, 0, 0, 0, 0, 0,
                 0, 0, 0, 1.0, 8, 0));

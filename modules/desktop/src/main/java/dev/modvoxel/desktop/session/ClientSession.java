@@ -62,7 +62,9 @@ public final class ClientSession implements AutoCloseable {
         Objects.requireNonNull(options, "options");
         long startupStart = System.nanoTime();
         GameRuntime runtime = GameRuntime.open(
-                RuntimeOptions.of(options.modsDirectory(), options.seed()), List.of(), null);
+                RuntimeOptions.of(options.modsDirectory(), options.seed())
+                        .withDimension(ResourceLocation.parse("modvoxel.base:starter")),
+                List.of(), null);
         ClientSession session = new ClientSession(options, runtime);
         try {
             session.initialize();

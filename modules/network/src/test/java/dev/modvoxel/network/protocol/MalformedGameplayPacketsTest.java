@@ -226,6 +226,51 @@ class MalformedGameplayPacketsTest extends ProtocolCodecTestBase {
             writer.writeLong(-1L);
             writer.writeString("x", 16);
         })));
+        // 新增容器动作：拖拽数量/重复槽位/按钮、丢弃槽位、选择资源位置与快捷栏范围。
+        assertThrows(ProtocolException.class, () -> PacketCodec.decodeFrame(frameWithBody(writer -> {
+            writer.writeVarInt(PacketIds.CONTAINER_DRAG);
+            writer.writeLong(1L);
+            writer.writeLong(0L);
+            writer.writeByte(0);
+            writer.writeVarInt(0);
+        })));
+        assertThrows(ProtocolException.class, () -> PacketCodec.decodeFrame(frameWithBody(writer -> {
+            writer.writeVarInt(PacketIds.CONTAINER_DRAG);
+            writer.writeLong(1L);
+            writer.writeLong(0L);
+            writer.writeByte(0);
+            writer.writeVarInt(2);
+            writer.writeVarInt(0);
+            writer.writeVarInt(0);
+        })));
+        assertThrows(ProtocolException.class, () -> PacketCodec.decodeFrame(frameWithBody(writer -> {
+            writer.writeVarInt(PacketIds.CONTAINER_DRAG);
+            writer.writeLong(1L);
+            writer.writeLong(0L);
+            writer.writeByte(2);
+            writer.writeVarInt(1);
+            writer.writeVarInt(0);
+        })));
+        assertThrows(ProtocolException.class, () -> PacketCodec.decodeFrame(frameWithBody(writer -> {
+            writer.writeVarInt(PacketIds.CONTAINER_DROP);
+            writer.writeLong(1L);
+            writer.writeLong(0L);
+            writer.writeZigZagVarInt(-2);
+            writer.writeBoolean(false);
+        })));
+        assertThrows(ProtocolException.class, () -> PacketCodec.decodeFrame(frameWithBody(writer -> {
+            writer.writeVarInt(PacketIds.CONTAINER_SELECT);
+            writer.writeLong(1L);
+            writer.writeLong(0L);
+            writer.writeString("bad location", Protocol.MAX_RESOURCE_LOCATION_LENGTH);
+        })));
+        assertThrows(ProtocolException.class, () -> PacketCodec.decodeFrame(frameWithBody(writer -> {
+            writer.writeVarInt(PacketIds.CONTAINER_SWAP_HOTBAR);
+            writer.writeLong(1L);
+            writer.writeLong(0L);
+            writer.writeVarInt(0);
+            writer.writeVarInt(Protocol.HOTBAR_SIZE);
+        })));
 
         // 实体数据包：无效标志，运行状况 > maxHealth，物品计数，负 id。
         assertThrows(ProtocolException.class, () -> PacketCodec.decodeFrame(frameWithBody(writer -> {

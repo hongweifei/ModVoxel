@@ -16,7 +16,29 @@ public record OpenContainer(
         ResourceLocation blockEntityType,
         long revision,
         List<ItemStack> slots,
-        ItemStack cursor) {
+        ItemStack cursor,
+        List<EnchantOffer> enchantOffers,
+        int selectedEnchantOffer) {
+
+    /** 单个附魔台候选附魔的客户端快照。 */
+    public record EnchantOffer(ResourceLocation enchantment, int level, int cost) {
+        public EnchantOffer {
+            Objects.requireNonNull(enchantment, "enchantment");
+            if (level < 1 || cost < 1) {
+                throw new IllegalArgumentException("offer level and cost must be positive");
+            }
+        }
+    }
+
+    public OpenContainer(
+            long containerId,
+            BlockPos position,
+            ResourceLocation blockEntityType,
+            long revision,
+            List<ItemStack> slots,
+            ItemStack cursor) {
+        this(containerId, position, blockEntityType, revision, slots, cursor, List.of(), -1);
+    }
 
     public OpenContainer {
         if (containerId <= 0) {
@@ -29,6 +51,12 @@ public record OpenContainer(
         }
         Objects.requireNonNull(slots, "slots");
         Objects.requireNonNull(cursor, "cursor");
+        Objects.requireNonNull(enchantOffers, "enchantOffers");
         slots = List.copyOf(slots);
+        enchantOffers = List.copyOf(enchantOffers);
+        if (selectedEnchantOffer < -1 || selectedEnchantOffer >= enchantOffers.size()) {
+            throw new IllegalArgumentException(
+                    "selectedEnchantOffer out of range: " + selectedEnchantOffer);
+        }
     }
 }

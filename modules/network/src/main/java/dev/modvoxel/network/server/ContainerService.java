@@ -1,14 +1,22 @@
 package dev.modvoxel.network.server;
 
 import dev.modvoxel.api.ResourceLocation;
-import dev.modvoxel.api.content.CookingMethod;
+import dev.modvoxel.api.content.BlockState;
+import dev.modvoxel.api.content.EntityType;
 import dev.modvoxel.api.content.ItemStack;
 import dev.modvoxel.api.math.BlockPos;
+import dev.modvoxel.api.math.Vec3;
 import dev.modvoxel.api.registry.Registries;
+import dev.modvoxel.api.registry.Registry;
 import dev.modvoxel.app.GameRuntime;
 import dev.modvoxel.engine.block.BlockEntity;
-import dev.modvoxel.engine.block.FurnaceBlockEntity;
-import dev.modvoxel.engine.inventory.Inventory;
+import dev.modvoxel.engine.entity.ItemDrops;
+import dev.modvoxel.engine.experience.Experience;
+import dev.modvoxel.engine.menu.ExperienceAccount;
+import dev.modvoxel.engine.menu.MenuOpenException;
+import dev.modvoxel.engine.menu.MenuSession;
+import dev.modvoxel.engine.menu.WorkstationMenu;
+import dev.modvoxel.engine.menu.WorkstationType;
 import dev.modvoxel.engine.world.World;
 import dev.modvoxel.network.protocol.ContainerClickMode;
 import dev.modvoxel.network.protocol.InventoryCodec;
@@ -19,11 +27,17 @@ import dev.modvoxel.network.protocol.WireSlot;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Supplier;
 
 /**
- * 刻-线程拥有的共享容器会话：打开/关闭、查看器、光标处理、权威修订以及箱子和熔炉的单击语义。
+ * 刻-线程拥有的服务端权威工作站菜单服务。持久容器/熔炉在位置间共享，工作台与各类
+ * 工作站菜单按玩家独立创建；每名玩家拥有自己的 {@link MenuSession} 与光标。
+ * 所有操作在修改前校验登录、存活、距离、菜单有效性、修订号与槽位范围，并在每次
+ * 成功变更后向所有观众广播槽位、向操作者广播光标与玩家库存。
  */
 final class ContainerService {
 
@@ -61,50 +75,83 @@ final class ContainerService {
             rejectOpen(session, position, "Container is out of reach");
             return;
         }
+        BlockState state = world.getLoadedBlockStateOrNull(position.x(), position.y(), position.z());
+        if (state == null) {
+            rejectOpen(session, position, "Target block is not loaded");
+            return;
+        }
         BlockEntity blockEntity = world.getBlockEntity(position).orElse(null);
-        if (blockEntity == null) {
-            rejectOpen(session, position, "No container at target");
+        WorkstationMenu menu;
+        try {
+            menu = WorkstationMenu.open(world, position);
+        } catch (MenuOpenException failure) {
+            String reason = failure.getMessage();
+            if ("Block is not a workstation".equals(reason)) {
+                reason = blockEntity == null ? "No container at target" : "Block entity is not a container";
+            }
+            rejectOpen(session, position, reason);
             return;
         }
-        Inventory inventory = blockEntity.inventory().orElse(null);
-        if (inventory == null) {
-            rejectOpen(session, position, "Block entity is not a container");
-            return;
-        }
-        if (inventory.size() > Protocol.MAX_CONTAINER_SLOTS) {
+        if (menu.inventory().size() > Protocol.MAX_CONTAINER_SLOTS) {
             rejectOpen(session, position, "Container is too large");
             return;
         }
-        ResourceLocation typeId = world.registries().registry(Registries.BLOCK_ENTITY_TYPE)
-                .keyOf(blockEntity.type()).map(key -> key.location()).orElse(null);
-        if (typeId == null) {
-            rejectOpen(session, position, "Unregistered block entity type");
-            return;
-        }
-        ContainerHandle existing = openContainers.get(position);
-        if (existing != null && existing.blockEntity != blockEntity) {
-            removeHandle(existing);
-            existing = null;
-        }
-        if (existing != null && !existing.viewers.contains(session)
-                && existing.viewers.size() >= ServerConstants.MAX_CONTAINER_VIEWERS) {
-            rejectOpen(session, position, "Container is full");
+        ResourceLocation menuType = menuTypeId(world, position, menu, blockEntity);
+        if (menuType == null) {
+            rejectOpen(session, position, "Unregistered menu type");
             return;
         }
         if (session.openContainer != null) {
             closeForPlayer(session, "Opened another container");
         }
-        ContainerHandle handle = openContainers.get(position);
-        if (handle == null || handle.blockEntity != blockEntity) {
-            handle = new ContainerHandle(nextContainerId++, position, blockEntity, typeId, inventory);
-            openContainers.put(position, handle);
+        ContainerHandle handle;
+        if (menu.persistent()) {
+            ContainerHandle existing = openContainers.get(position);
+            if (existing != null && (!existing.menu.stillValid()
+                    || existing.menu.type() != menu.type()
+                    || existing.menu.blockEntity() != menu.blockEntity())) {
+                closeViewers(existing, "Container changed");
+                openContainers.remove(position, existing);
+                existing = null;
+            }
+            if (existing != null) {
+                if (!existing.viewers.contains(session)
+                        && existing.viewers.size() >= ServerConstants.MAX_CONTAINER_VIEWERS) {
+                    rejectOpen(session, position, "Container is full");
+                    return;
+                }
+                handle = existing;
+                handle.menu.refresh();
+            } else {
+                handle = new ContainerHandle(nextContainerId++, position, menu, menuType);
+                openContainers.put(position, handle);
+            }
+        } else {
+            handle = new ContainerHandle(nextContainerId++, position, menu, menuType);
         }
         handle.viewers.add(session);
         session.openContainer = handle;
-        session.containerCursor = ItemStack.EMPTY;
+        session.menuSession = new MenuSession(handle.menu, session.inventory, new SessionExperienceAccount(session));
         if (!sendOpen(session, handle)) {
             closeForPlayer(session, "Connection lost");
         }
+    }
+
+    private ResourceLocation menuTypeId(
+            World world,
+            BlockPos position,
+            WorkstationMenu menu,
+            BlockEntity blockEntity) {
+        if (blockEntity != null) {
+            return world.registries().registry(Registries.BLOCK_ENTITY_TYPE)
+                    .keyOf(blockEntity.type())
+                    .map(key -> key.location())
+                    .orElse(null);
+        }
+        return world.registries().registry(Registries.BLOCK)
+                .keyOf(menu.world().getBlockState(position).block())
+                .map(key -> key.location())
+                .orElse(null);
     }
 
     private void rejectOpen(ClientSession session, BlockPos position, String reason) {
@@ -113,64 +160,88 @@ final class ContainerService {
 
     private boolean sendOpen(ClientSession session, ContainerHandle handle) {
         GameRuntime current = server.runtime;
-        if (current == null) {
+        if (current == null || session.menuSession == null) {
             return false;
         }
         List<WireSlot> slots;
         WireSlot cursor;
         try {
-            slots = InventoryCodec.toWire(current.registries(), handle.inventory.snapshot());
-            cursor = InventoryCodec.toWire(current.registries(), session.containerCursor);
+            slots = InventoryCodec.toWire(current.registries(), handle.menu.inventory().snapshot());
+            cursor = InventoryCodec.toWire(current.registries(), session.menuSession.cursor());
         } catch (ProtocolException failure) {
             server.log("Failed to encode container open: " + failure.getMessage());
             return false;
         }
-        return session.sendPacket(new Packet.ContainerOpen(
-                handle.id, handle.blockEntityType, handle.position, handle.inventory.size(),
+        handle.lastSnapshot = handle.menu.inventory().snapshot();
+        boolean sent = session.sendPacket(new Packet.ContainerOpen(
+                handle.id, handle.menuType, handle.position, handle.menu.inventory().size(),
                 handle.revision, slots, cursor));
-    }
-
-    private void removeHandle(ContainerHandle handle) {
-        openContainers.remove(handle.position, handle);
-        for (ClientSession viewer : new ArrayList<>(handle.viewers)) {
-            if (viewer.openContainer == handle) {
-                viewer.openContainer = null;
-                viewer.containerCursor = ItemStack.EMPTY;
-            }
+        if (sent) {
+            sendEnchantOffers(session, handle);
         }
-        handle.viewers.clear();
+        return sent;
     }
 
-    private void returnCursorToInventory(ClientSession session) {
-        ItemStack cursor = session.containerCursor;
-        if (cursor.isEmpty()) {
+    private void sendEnchantOffers(ClientSession session, ContainerHandle handle) {
+        if (handle.menu.type() != WorkstationType.ENCHANTING_TABLE) {
             return;
         }
-        List<ItemStack> before = session.inventory.snapshot();
-        ItemStack remainder = session.inventory.insert(cursor);
-        session.containerCursor = ItemStack.EMPTY;
-        if (!before.equals(session.inventory.snapshot())) {
-            session.inventoryRevision++;
-            server.playerService.sendInventorySnapshot(session);
+        List<Packet.ContainerEnchantOffers.OfferEntry> offers = new ArrayList<>();
+        for (var offer : handle.menu.enchantingOffers()) {
+            offers.add(new Packet.ContainerEnchantOffers.OfferEntry(
+                    offer.enchantment(), offer.level(), offer.cost()));
         }
-        if (!remainder.isEmpty()) {
-            server.log("Discarding " + remainder + " from cursor of "
-                    + DedicatedServer.remoteName(session) + " (inventory full)");
+        session.sendPacket(new Packet.ContainerEnchantOffers(
+                handle.id, handle.revision, offers, handle.menu.selectedEnchantOffer()));
+    }
+
+    private void closeViewers(ContainerHandle handle, String reason) {
+        for (ClientSession viewer : new ArrayList<>(handle.viewers)) {
+            closeForPlayer(viewer, reason);
         }
+    }
+
+    private void removeIfUnused(ContainerHandle handle) {
+        if (handle.viewers.isEmpty() && handle.shared()) {
+            openContainers.remove(handle.position, handle);
+        }
+    }
+
+    private void spawnDrops(World world, ClientSession session, List<ItemStack> drops) {
+        if (drops.isEmpty()) {
+            return;
+        }
+        EntityType itemType = itemEntityType(world);
+        if (itemType == null) {
+            server.log("No item entity type registered for menu drops of "
+                    + DedicatedServer.remoteName(session));
+            return;
+        }
+        Vec3 dropPosition = new Vec3(session.x, session.y + 0.5, session.z);
+        ItemDrops.spawnAll(world, itemType, dropPosition, drops,
+                ItemDrops.DEFAULT_PICKUP_DELAY_TICKS);
+    }
+
+    private static EntityType itemEntityType(World world) {
+        Registry<EntityType> types = world.registries().registry(Registries.ENTITY_TYPE);
+        for (ResourceLocation id : types.locations()) {
+            if ("item".equals(id.path())) {
+                return types.get(id).orElse(null);
+            }
+        }
+        return null;
     }
 
     void detachSilently(ClientSession session) {
         ContainerHandle handle = session.openContainer;
-        if (!session.containerCursor.isEmpty()) {
-            session.inventory.insert(session.containerCursor);
-            session.containerCursor = ItemStack.EMPTY;
+        if (session.menuSession != null) {
+            session.menuSession.detach();
+            session.menuSession = null;
         }
         if (handle != null) {
             handle.viewers.remove(session);
             session.openContainer = null;
-            if (handle.viewers.isEmpty()) {
-                openContainers.remove(handle.position, handle);
-            }
+            removeIfUnused(handle);
         }
     }
 
@@ -179,13 +250,37 @@ final class ContainerService {
         if (handle == null) {
             return;
         }
-        returnCursorToInventory(session);
+        boolean inventoryChanged = false;
+        List<ItemStack> drops = List.of();
+        if (session.menuSession != null) {
+            List<ItemStack> before = session.inventory.snapshot();
+            drops = session.menuSession.closeAndCollectDrops();
+            session.menuSession = null;
+            inventoryChanged = !before.equals(session.inventory.snapshot());
+        }
         session.openContainer = null;
         handle.viewers.remove(session);
-        if (handle.viewers.isEmpty()) {
-            openContainers.remove(handle.position, handle);
+        removeIfUnused(handle);
+        if (inventoryChanged) {
+            session.inventoryRevision++;
+            server.playerService.sendInventorySnapshot(session);
+            server.playerService.triggerInventoryAdvancements(session);
+        }
+        GameRuntime current = server.runtime;
+        if (current != null && !drops.isEmpty()) {
+            spawnDrops(current.world(), session, drops);
         }
         session.sendPacket(new Packet.ContainerClose(handle.id, reason));
+    }
+
+    /** 方块被破坏或替换时关闭该位置上的所有菜单并回写玩家光标/临时输入。 */
+    void closeAt(BlockPos position, String reason) {
+        for (ClientSession session : new ArrayList<>(server.players.values())) {
+            ContainerHandle handle = session.openContainer;
+            if (handle != null && handle.position.equals(position)) {
+                closeForPlayer(session, reason);
+            }
+        }
     }
 
     void handleCloseRequest(ClientSession session, Packet.ContainerClose close) {
@@ -201,6 +296,7 @@ final class ContainerService {
     }
 
     void maintainOpen(World world) {
+        Set<ContainerHandle> synced = new HashSet<>();
         for (ClientSession session : new ArrayList<>(server.players.values())) {
             ContainerHandle handle = session.openContainer;
             if (handle == null) {
@@ -211,307 +307,282 @@ final class ContainerService {
                 reason = "Player is dead";
             } else if (!ServerGeometry.withinReach(session, handle.position)) {
                 reason = "Container is out of reach";
-            } else if (world.getBlockEntity(handle.position).orElse(null) != handle.blockEntity) {
+            } else if (!handle.menu.stillValid()) {
                 reason = "Container is no longer available";
             }
             if (reason != null) {
                 closeForPlayer(session, reason);
+                continue;
+            }
+            if (synced.add(handle)) {
+                syncExternalChanges(handle);
             }
         }
     }
 
-    void handleClick(ClientSession session, Packet.ContainerClick click) {
+    private void syncExternalChanges(ContainerHandle handle) {
+        handle.menu.refresh();
+        List<ItemStack> after = handle.menu.inventory().snapshot();
+        if (after.equals(handle.lastSnapshot)) {
+            return;
+        }
+        List<Integer> changed = changedSlots(handle.lastSnapshot, after);
+        if (!changed.isEmpty()) {
+            handle.revision++;
+            GameRuntime current = server.runtime;
+            if (current != null) {
+                for (int slot : changed) {
+                    WireSlot wire;
+                    try {
+                        wire = InventoryCodec.toWire(current.registries(), after.get(slot));
+                    } catch (ProtocolException failure) {
+                        server.log("Failed to encode refreshed container slot: " + failure.getMessage());
+                        continue;
+                    }
+                    Packet.ContainerSlotUpdate packet = new Packet.ContainerSlotUpdate(
+                            handle.id, slot, wire, handle.revision);
+                    for (ClientSession viewer : new ArrayList<>(handle.viewers)) {
+                        viewer.sendPacket(packet);
+                    }
+                }
+            }
+        }
+        handle.lastSnapshot = after;
+        if (handle.menu.type() == WorkstationType.ENCHANTING_TABLE) {
+            for (ClientSession viewer : new ArrayList<>(handle.viewers)) {
+                sendEnchantOffers(viewer, handle);
+            }
+        }
+    }
+
+    private ContainerHandle validateAction(
+            ClientSession session, long containerId, long revision, int rejectSlot) {
         GameRuntime current = server.runtime;
         if (!session.loggedIn || current == null) {
-            return;
+            return null;
         }
         ContainerHandle handle = session.openContainer;
-        if (handle == null || handle.id != click.containerId()) {
+        if (handle == null || handle.id != containerId) {
             session.sendPacket(new Packet.ContainerReject(
-                    click.containerId(), 0L, click.slotIndex(), "Container is not open"));
-            return;
+                    containerId, 0L, clampRejectSlot(rejectSlot), "Container is not open"));
+            return null;
         }
         if (session.dead) {
-            session.sendPacket(new Packet.ContainerReject(
-                    handle.id, handle.revision, click.slotIndex(), "Player is dead"));
-            return;
+            rejectAction(session, handle, rejectSlot, "Player is dead");
+            return null;
         }
-        if (click.revision() != handle.revision) {
-            session.sendPacket(new Packet.ContainerReject(
-                    handle.id, handle.revision, click.slotIndex(), "Stale container revision"));
+        if (revision != handle.revision) {
+            rejectAction(session, handle, rejectSlot, "Stale container revision");
             sendOpen(session, handle);
-            return;
+            return null;
         }
-        World world = current.world();
         if (!ServerGeometry.withinReach(session, handle.position)) {
-            session.sendPacket(new Packet.ContainerReject(
-                    handle.id, handle.revision, click.slotIndex(), "Container is out of reach"));
+            rejectAction(session, handle, rejectSlot, "Container is out of reach");
             closeForPlayer(session, "Container is out of reach");
-            return;
+            return null;
         }
-        int totalSlots = handle.inventory.size() + Protocol.PLAYER_INVENTORY_SIZE;
-        if (click.slotIndex() < 0 || click.slotIndex() >= totalSlots) {
-            session.sendPacket(new Packet.ContainerReject(
-                    handle.id, handle.revision, click.slotIndex(), "Slot index out of range"));
-            return;
+        if (!handle.menu.stillValid()) {
+            rejectAction(session, handle, rejectSlot, "Container is no longer available");
+            closeForPlayer(session, "Container is no longer available");
+            return null;
         }
-        List<ItemStack> beforeContainer = handle.inventory.snapshot();
+        if (session.menuSession == null || session.menuSession.menu() != handle.menu) {
+            session.menuSession = new MenuSession(handle.menu, session.inventory, new SessionExperienceAccount(session));
+        }
+        return handle;
+    }
+
+    private void rejectAction(ClientSession session, ContainerHandle handle, int slot, String reason) {
+        session.sendPacket(new Packet.ContainerReject(
+                handle.id, handle.revision, clampRejectSlot(slot), reason));
+    }
+
+    private static int clampRejectSlot(int slot) {
+        if (slot < 0) {
+            return 0;
+        }
+        return Math.min(slot, Protocol.MAX_CONTAINER_CLICK_SLOT_WIRE - 1);
+    }
+
+    private void executeAction(
+            ClientSession session,
+            ContainerHandle handle,
+            int rejectSlot,
+            Supplier<MenuSession.Outcome> action) {
+        MenuSession menuSession = session.menuSession;
+        List<ItemStack> beforeContainer = handle.menu.inventory().snapshot();
         List<ItemStack> beforeInventory = session.inventory.snapshot();
-        ItemStack beforeCursor = session.containerCursor;
-        String rejection = performClick(
-                world, session, handle, click.slotIndex(), click.mode());
-        if (rejection != null) {
-            session.sendPacket(new Packet.ContainerReject(
-                    handle.id, handle.revision, click.slotIndex(), rejection));
+        ItemStack beforeCursor = menuSession.cursor();
+        MenuSession.Outcome outcome = action.get();
+        if (outcome.rejected()) {
+            rejectAction(session, handle, rejectSlot, outcome.rejection());
             return;
         }
-        List<ItemStack> afterContainer = handle.inventory.snapshot();
-        List<Integer> changedContainerSlots = new ArrayList<>();
-        for (int slot = 0; slot < afterContainer.size(); slot++) {
-            if (!beforeContainer.get(slot).equals(afterContainer.get(slot))) {
-                changedContainerSlots.add(slot);
-            }
-        }
-        if (!changedContainerSlots.isEmpty()) {
+        applyOutcome(session, handle, beforeContainer, beforeInventory, beforeCursor, outcome);
+    }
+
+    private void applyOutcome(
+            ClientSession session,
+            ContainerHandle handle,
+            List<ItemStack> beforeContainer,
+            List<ItemStack> beforeInventory,
+            ItemStack beforeCursor,
+            MenuSession.Outcome outcome) {
+        List<ItemStack> afterContainer = handle.menu.inventory().snapshot();
+        List<Integer> changed = changedSlots(beforeContainer, afterContainer);
+        if (!changed.isEmpty()) {
             handle.revision++;
-            for (int slot : changedContainerSlots) {
-                WireSlot wire;
-                try {
-                    wire = InventoryCodec.toWire(current.registries(), afterContainer.get(slot));
-                } catch (ProtocolException failure) {
-                    server.log("Failed to encode container slot: " + failure.getMessage());
-                    continue;
-                }
-                Packet.ContainerSlotUpdate packet = new Packet.ContainerSlotUpdate(
-                        handle.id, slot, wire, handle.revision);
-                for (ClientSession viewer : new ArrayList<>(handle.viewers)) {
-                    viewer.sendPacket(packet);
+            GameRuntime current = server.runtime;
+            if (current != null) {
+                for (int slot : changed) {
+                    WireSlot wire;
+                    try {
+                        wire = InventoryCodec.toWire(current.registries(), afterContainer.get(slot));
+                    } catch (ProtocolException failure) {
+                        server.log("Failed to encode container slot: " + failure.getMessage());
+                        continue;
+                    }
+                    Packet.ContainerSlotUpdate packet = new Packet.ContainerSlotUpdate(
+                            handle.id, slot, wire, handle.revision);
+                    for (ClientSession viewer : new ArrayList<>(handle.viewers)) {
+                        viewer.sendPacket(packet);
+                    }
                 }
             }
         }
-        if (!session.containerCursor.equals(beforeCursor)) {
-            try {
-                session.sendPacket(new Packet.ContainerCursorUpdate(
-                        handle.id, InventoryCodec.toWire(current.registries(), session.containerCursor)));
-            } catch (ProtocolException failure) {
-                server.log("Failed to encode cursor update: " + failure.getMessage());
+        handle.lastSnapshot = afterContainer;
+        if (handle.menu.type() == WorkstationType.ENCHANTING_TABLE) {
+            for (ClientSession viewer : new ArrayList<>(handle.viewers)) {
+                sendEnchantOffers(viewer, handle);
+            }
+        }
+        if (session.menuSession != null
+                && !session.menuSession.cursor().equals(beforeCursor)) {
+            GameRuntime current = server.runtime;
+            if (current != null) {
+                try {
+                    session.sendPacket(new Packet.ContainerCursorUpdate(
+                            handle.id,
+                            InventoryCodec.toWire(current.registries(), session.menuSession.cursor())));
+                } catch (ProtocolException failure) {
+                    server.log("Failed to encode cursor update: " + failure.getMessage());
+                }
             }
         }
         if (!beforeInventory.equals(session.inventory.snapshot())) {
             session.inventoryRevision++;
             server.playerService.sendInventorySnapshot(session);
+            server.playerService.triggerInventoryAdvancements(session);
+        }
+        GameRuntime current = server.runtime;
+        if (current != null && !outcome.drops().isEmpty()) {
+            spawnDrops(current.world(), session, outcome.drops());
         }
     }
 
-    private static ItemStack getSlot(ClientSession session, ContainerHandle handle, int slotIndex) {
-        int containerSlots = handle.inventory.size();
-        return slotIndex < containerSlots
-                ? handle.inventory.getStack(slotIndex)
-                : session.inventory.getStack(slotIndex - containerSlots);
+    private static List<Integer> changedSlots(List<ItemStack> before, List<ItemStack> after) {
+        List<Integer> changed = new ArrayList<>();
+        int size = Math.min(before.size(), after.size());
+        for (int slot = 0; slot < size; slot++) {
+            if (!before.get(slot).equals(after.get(slot))) {
+                changed.add(slot);
+            }
+        }
+        return changed;
     }
 
-    private static void setSlot(
-            ClientSession session, ContainerHandle handle, int slotIndex, ItemStack stack) {
-        int containerSlots = handle.inventory.size();
-        if (slotIndex < containerSlots) {
-            handle.inventory.setStack(slotIndex, stack);
-        } else {
-            session.inventory.setStack(slotIndex - containerSlots, stack);
+    void handleClick(ClientSession session, Packet.ContainerClick click) {
+        ContainerHandle handle = validateAction(
+                session, click.containerId(), click.revision(), click.slotIndex());
+        if (handle == null) {
+            return;
         }
+        executeAction(session, handle, click.slotIndex(), () -> session.menuSession.click(
+                click.slotIndex(),
+                click.mode() == ContainerClickMode.RIGHT_CLICK,
+                click.mode() == ContainerClickMode.SHIFT_CLICK));
     }
 
-    private boolean canPlaceInto(World world, ContainerHandle handle, int slotIndex, ItemStack stack) {
-        if (stack.isEmpty()) {
-            return true;
+    void handleDrag(ClientSession session, Packet.ContainerDrag drag) {
+        int rejectSlot = drag.slots().isEmpty() ? 0 : drag.slots().get(0);
+        ContainerHandle handle = validateAction(session, drag.containerId(), drag.revision(), rejectSlot);
+        if (handle == null) {
+            return;
         }
-        if (slotIndex >= handle.inventory.size()) {
-            return true;
+        executeAction(session, handle, rejectSlot,
+                () -> session.menuSession.drag(drag.slots(), drag.button() == 1));
+    }
+
+    void handleDrop(ClientSession session, Packet.ContainerDrop drop) {
+        int rejectSlot = drop.slotIndex() < 0 ? 0 : drop.slotIndex();
+        ContainerHandle handle = validateAction(
+                session, drop.containerId(), drop.revision(), rejectSlot);
+        if (handle == null) {
+            return;
         }
-        if (handle.blockEntity instanceof FurnaceBlockEntity) {
-            if (slotIndex == FurnaceBlockEntity.SLOT_OUTPUT) {
+        executeAction(session, handle, rejectSlot,
+                () -> session.menuSession.drop(drop.slotIndex(), drop.all()));
+    }
+
+    void handleSwapHotbar(ClientSession session, Packet.ContainerSwapHotbar swap) {
+        ContainerHandle handle = validateAction(
+                session, swap.containerId(), swap.revision(), swap.slotIndex());
+        if (handle == null) {
+            return;
+        }
+        executeAction(session, handle, swap.slotIndex(),
+                () -> session.menuSession.swapHotbar(swap.slotIndex(), swap.hotbarSlot()));
+    }
+
+    private final class SessionExperienceAccount implements ExperienceAccount {
+        private final ClientSession session;
+
+        SessionExperienceAccount(ClientSession session) {
+            this.session = session;
+        }
+
+        @Override
+        public int level() {
+            return Experience.levelForTotal(session.experience);
+        }
+
+        @Override
+        public boolean spendLevels(int levels) {
+            if (!Experience.canSpendLevels(session.experience, levels)) {
                 return false;
             }
-            if (slotIndex == FurnaceBlockEntity.SLOT_FUEL) {
-                return stack.item().settings().fuelTicks() > 0;
-            }
-            if (slotIndex == FurnaceBlockEntity.SLOT_INPUT) {
-                return world.recipes().findCooking(stack, CookingMethod.SMELTING).isPresent();
-            }
-            return false;
+            session.experience = Experience.spendLevels(session.experience, levels);
+            session.experienceRevision++;
+            server.experience.broadcastExperience(session);
+            return true;
         }
-        return true;
     }
 
-    private String performClick(
-            World world,
-            ClientSession session,
-            ContainerHandle handle,
-            int slotIndex,
-            ContainerClickMode mode) {
-        ItemStack slotStack = getSlot(session, handle, slotIndex);
-        ItemStack cursor = session.containerCursor;
-        return switch (mode) {
-            case CLICK -> clickLeft(world, session, handle, slotIndex, slotStack, cursor);
-            case RIGHT_CLICK -> clickRight(world, session, handle, slotIndex, slotStack, cursor);
-            case SHIFT_CLICK -> clickShift(world, session, handle, slotIndex, slotStack);
-        };
+    void handleEnchant(ClientSession session, Packet.ContainerEnchant enchant) {
+        ContainerHandle handle = validateAction(
+                session, enchant.containerId(), enchant.revision(), 2);
+        if (handle == null) {
+            return;
+        }
+        if (handle.menu.type() != WorkstationType.ENCHANTING_TABLE) {
+            rejectAction(session, handle, 2, "Menu is not an enchanting table");
+            return;
+        }
+        executeAction(session, handle, 2,
+                () -> session.menuSession.selectEnchantOffer(enchant.offerIndex()));
     }
 
-    private String clickLeft(
-            World world,
-            ClientSession session,
-            ContainerHandle handle,
-            int slotIndex,
-            ItemStack slotStack,
-            ItemStack cursor) {
-        if (cursor.isEmpty()) {
-            if (slotStack.isEmpty()) {
-                return "Slot is empty";
-            }
-            setSlot(session, handle, slotIndex, ItemStack.EMPTY);
-            session.containerCursor = slotStack;
-            return null;
+    void handleSelect(ClientSession session, Packet.ContainerSelect select) {
+        ContainerHandle handle = validateAction(session, select.containerId(), select.revision(), 1);
+        if (handle == null) {
+            return;
         }
-        if (slotStack.isEmpty()) {
-            if (!canPlaceInto(world, handle, slotIndex, cursor)) {
-                return "Slot does not accept this item";
+        executeAction(session, handle, 1, () -> {
+            boolean selected = handle.menu.selectStonecuttingResult(select.resultItem());
+            if (!selected) {
+                return MenuSession.Outcome.reject("Stonecutter result is not available");
             }
-            setSlot(session, handle, slotIndex, cursor);
-            session.containerCursor = ItemStack.EMPTY;
-            return null;
-        }
-        if (slotStack.canStackWith(cursor)) {
-            if (!canPlaceInto(world, handle, slotIndex, cursor)) {
-                return "Slot does not accept this item";
-            }
-            int space = slotStack.maxStackSize() - slotStack.count();
-            if (space <= 0) {
-                return "Slot is full";
-            }
-            int moved = Math.min(space, cursor.count());
-            setSlot(session, handle, slotIndex, slotStack.grow(moved));
-            session.containerCursor = cursor.shrink(moved);
-            return null;
-        }
-        if (!canPlaceInto(world, handle, slotIndex, cursor)) {
-            return "Slot does not accept this item";
-        }
-        setSlot(session, handle, slotIndex, cursor);
-        session.containerCursor = slotStack;
-        return null;
-    }
-
-    private String clickRight(
-            World world,
-            ClientSession session,
-            ContainerHandle handle,
-            int slotIndex,
-            ItemStack slotStack,
-            ItemStack cursor) {
-        if (cursor.isEmpty()) {
-            if (slotStack.isEmpty()) {
-                return "Slot is empty";
-            }
-            int take = (slotStack.count() + 1) / 2;
-            setSlot(session, handle, slotIndex, slotStack.shrink(take));
-            session.containerCursor = slotStack.withCount(take);
-            return null;
-        }
-        if (slotStack.isEmpty()) {
-            if (!canPlaceInto(world, handle, slotIndex, cursor)) {
-                return "Slot does not accept this item";
-            }
-            setSlot(session, handle, slotIndex, cursor.withCount(1));
-            session.containerCursor = cursor.shrink(1);
-            return null;
-        }
-        if (slotStack.canStackWith(cursor)) {
-            if (!canPlaceInto(world, handle, slotIndex, cursor)) {
-                return "Slot does not accept this item";
-            }
-            if (slotStack.count() >= slotStack.maxStackSize()) {
-                return "Slot is full";
-            }
-            setSlot(session, handle, slotIndex, slotStack.grow(1));
-            session.containerCursor = cursor.shrink(1);
-            return null;
-        }
-        return "Cannot place item in slot";
-    }
-
-    private String clickShift(
-            World world,
-            ClientSession session,
-            ContainerHandle handle,
-            int slotIndex,
-            ItemStack slotStack) {
-        if (slotStack.isEmpty()) {
-            return "Slot is empty";
-        }
-        boolean sourceIsContainer = slotIndex < handle.inventory.size();
-        ItemStack remaining = slotStack;
-        if (sourceIsContainer) {
-            for (int destination = 0;
-                    destination < session.inventory.size() && !remaining.isEmpty();
-                    destination++) {
-                ItemStack existing = session.inventory.getStack(destination);
-                if (!existing.isEmpty() && existing.canStackWith(remaining)) {
-                    int space = existing.maxStackSize() - existing.count();
-                    if (space > 0) {
-                        int moved = Math.min(space, remaining.count());
-                        session.inventory.setStack(destination, existing.grow(moved));
-                        remaining = remaining.shrink(moved);
-                    }
-                }
-            }
-            for (int destination = 0;
-                    destination < session.inventory.size() && !remaining.isEmpty();
-                    destination++) {
-                if (session.inventory.getStack(destination).isEmpty()) {
-                    int moved = Math.min(remaining.maxStackSize(), remaining.count());
-                    session.inventory.setStack(destination, remaining.withCount(moved));
-                    remaining = remaining.shrink(moved);
-                }
-            }
-            if (remaining.equals(slotStack)) {
-                return "Player inventory is full";
-            }
-            setSlot(session, handle, slotIndex, remaining);
-            return null;
-        }
-        for (int destination = 0;
-                destination < handle.inventory.size() && !remaining.isEmpty();
-                destination++) {
-            if (!canPlaceInto(world, handle, destination, remaining)) {
-                continue;
-            }
-            ItemStack existing = handle.inventory.getStack(destination);
-            if (!existing.isEmpty() && existing.canStackWith(remaining)) {
-                int space = existing.maxStackSize() - existing.count();
-                if (space > 0) {
-                    int moved = Math.min(space, remaining.count());
-                    handle.inventory.setStack(destination, existing.grow(moved));
-                    remaining = remaining.shrink(moved);
-                }
-            }
-        }
-        for (int destination = 0;
-                destination < handle.inventory.size() && !remaining.isEmpty();
-                destination++) {
-            if (!handle.inventory.getStack(destination).isEmpty()) {
-                continue;
-            }
-            if (!canPlaceInto(world, handle, destination, remaining)) {
-                continue;
-            }
-            int moved = Math.min(remaining.maxStackSize(), remaining.count());
-            handle.inventory.setStack(destination, remaining.withCount(moved));
-            remaining = remaining.shrink(moved);
-        }
-        if (remaining.equals(slotStack)) {
-            return "Container does not accept this item";
-        }
-        setSlot(session, handle, slotIndex, remaining);
-        return null;
+            return MenuSession.Outcome.success();
+        });
     }
 }

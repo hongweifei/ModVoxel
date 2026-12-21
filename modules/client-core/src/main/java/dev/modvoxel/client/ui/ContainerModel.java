@@ -5,7 +5,13 @@ import dev.modvoxel.api.content.Item;
 import dev.modvoxel.api.content.ItemStack;
 import dev.modvoxel.api.registry.Registry;
 import dev.modvoxel.engine.inventory.Container;
+import dev.modvoxel.engine.inventory.Inventory;
+import dev.modvoxel.engine.crafting.StonecuttingResult;
+import dev.modvoxel.engine.menu.MenuSession;
+import dev.modvoxel.engine.menu.WorkstationMenu;
+import dev.modvoxel.engine.menu.WorkstationType;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -18,7 +24,18 @@ public final class ContainerModel {
     public enum Kind {
         CHEST,
         FURNACE,
-        GENERIC
+        GENERIC,
+        CRAFTING_TABLE,
+        STONECUTTER,
+        GRINDSTONE,
+        ANVIL,
+        SMITHING_TABLE,
+        LOOM,
+        CARTOGRAPHY_TABLE,
+        FLETCHING_TABLE,
+        BREWING_STAND,
+        ENCHANTING_TABLE,
+        LECTERN
     }
 
     /** 活炉定时快照；总数为零意味着“不可用”。 */
@@ -44,6 +61,8 @@ public final class ContainerModel {
     private final Container player;
     private final Registry<Item> items;
     private final Supplier<FurnaceProgress> progress;
+    private final WorkstationMenu menu;
+    private final MenuSession session;
     private ItemStack cursorStack = ItemStack.EMPTY;
 
     public ContainerModel(
@@ -57,6 +76,89 @@ public final class ContainerModel {
         this.player = Objects.requireNonNull(player, "player");
         this.items = items;
         this.progress = progress;
+        this.menu = null;
+        this.session = null;
+    }
+
+    /** 由真实引擎工作站菜单支持的交互模型；所有点击与结果计算复用服务端同一套规则。 */
+    public ContainerModel(WorkstationMenu menu, Inventory player, Registry<Item> items) {
+        this.menu = Objects.requireNonNull(menu, "menu");
+        this.session = new MenuSession(menu, Objects.requireNonNull(player, "player"));
+        this.kind = kindFor(menu.type());
+        this.primary = menu.inventory();
+        this.player = player;
+        this.items = items;
+        this.progress = null;
+    }
+
+    private static Kind kindFor(WorkstationType type) {
+        return switch (type) {
+            case CHEST, GENERIC_CONTAINER -> type == WorkstationType.CHEST ? Kind.CHEST : Kind.GENERIC;
+            case FURNACE, BLAST_FURNACE, SMOKER -> Kind.FURNACE;
+            case CRAFTING_TABLE -> Kind.CRAFTING_TABLE;
+            case STONECUTTER -> Kind.STONECUTTER;
+            case GRINDSTONE -> Kind.GRINDSTONE;
+            case ANVIL -> Kind.ANVIL;
+            case SMITHING_TABLE -> Kind.SMITHING_TABLE;
+            case LOOM -> Kind.LOOM;
+            case CARTOGRAPHY_TABLE -> Kind.CARTOGRAPHY_TABLE;
+            case FLETCHING_TABLE -> Kind.FLETCHING_TABLE;
+            case BREWING_STAND -> Kind.BREWING_STAND;
+            case ENCHANTING_TABLE -> Kind.ENCHANTING_TABLE;
+            case LECTERN -> Kind.LECTERN;
+            default -> Kind.GENERIC;
+        };
+    }
+
+    public boolean hasWorkstationMenu() {
+        return menu != null;
+    }
+
+    public WorkstationMenu workstationMenu() {
+        return menu;
+    }
+
+    public MenuSession menuSession() {
+        return session;
+    }
+
+    public int primaryColumns() {
+        return switch (kind) {
+            case CHEST, FURNACE, GENERIC -> 9;
+            case CRAFTING_TABLE -> 3;
+            case SMITHING_TABLE, LOOM, FLETCHING_TABLE -> 4;
+            case BREWING_STAND -> Math.min(5, Math.max(1, primarySize()));
+            case ENCHANTING_TABLE -> Math.min(3, Math.max(1, primarySize()));
+            default -> Math.min(3, Math.max(1, primarySize()));
+        };
+    }
+
+    public List<dev.modvoxel.engine.enchant.EnchantmentOffer> enchantingOffers() {
+        return menu == null ? List.of() : menu.enchantingOffers();
+    }
+
+    public int selectedEnchantOffer() {
+        return menu == null ? -1 : menu.selectedEnchantOffer();
+    }
+
+    public boolean selectEnchantOffer(int index) {
+        return session != null && !session.selectEnchantOffer(index).rejected();
+    }
+
+    public int enchantingCost() {
+        return menu == null ? 0 : menu.enchantingCost();
+    }
+
+    public WorkstationMenu.Progress brewingProgress() {
+        return menu == null ? new WorkstationMenu.Progress(0, 0, 0, 0)
+                : menu.brewingProgress();
+    }
+
+    public boolean isOutputSlot(int primaryIndex) {
+        if (menu != null && primaryIndex >= 0 && primaryIndex < menu.size()) {
+            return menu.isOutputSlot(primaryIndex);
+        }
+        return kind == Kind.FURNACE && primaryIndex == 2;
     }
 
     public Kind kind() {
@@ -72,10 +174,22 @@ public final class ContainerModel {
     }
 
     public FurnaceProgress progress() {
+        if (menu != null) {
+            WorkstationMenu.Progress value = menu.progress();
+            return new FurnaceProgress(
+                    value.burnRemaining(), value.burnTotal(), value.cookProgress(), value.cookTotal());
+        }
         return progress == null ? new FurnaceProgress(0, 0, 0, 0) : progress.get();
     }
 
     public ItemStack slotStack(boolean primarySide, int index) {
+        if (session != null) {
+            int totalIndex = primarySide ? index : menu.size() + index;
+            if (index < 0 || index >= (primarySide ? menu.size() : player.size())) {
+                throw new IndexOutOfBoundsException("Slot " + index + " outside container");
+            }
+            return session.slotStack(totalIndex);
+        }
         Container container = primarySide ? primary : player;
         if (index < 0 || index >= container.size()) {
             throw new IndexOutOfBoundsException("Slot " + index + " outside [0, " + container.size() + ")");
@@ -84,7 +198,7 @@ public final class ContainerModel {
     }
 
     public ItemStack cursorStack() {
-        return cursorStack;
+        return session != null ? session.cursor() : cursorStack;
     }
 
     public ResourceLocation itemId(Item item) {
@@ -114,6 +228,11 @@ public final class ContainerModel {
         Container container = primarySide ? primary : player;
         if (index < 0 || index >= container.size()) {
             return false;
+        }
+        if (session != null) {
+            int totalIndex = primarySide ? index : menu.size() + index;
+            MenuSession.Outcome outcome = session.click(totalIndex, rightButton, shift);
+            return !outcome.rejected() && outcome.changed();
         }
         boolean outputOnly = primarySide && kind == Kind.FURNACE && index == 2;
         if (shift) {
@@ -238,11 +357,67 @@ public final class ContainerModel {
 
     /** 将持有的光标堆栈返回到玩家库存中；任何剩余部分仍保留。 */
     public ItemStack returnCursorToInventory() {
+        if (session != null) {
+            ItemStack before = session.cursor();
+            ItemStack remainder = session.returnCursorToInventory();
+            return before.isEmpty() ? ItemStack.EMPTY : remainder;
+        }
         if (cursorStack.isEmpty()) {
             return ItemStack.EMPTY;
         }
         cursorStack = insertInto(player, 0, player.size(), cursorStack, true);
         return cursorStack;
+    }
+
+    /** 切石结果选项；非切石机菜单为空列表。 */
+    public List<StonecuttingResult> stonecuttingOptions() {
+        return menu == null ? List.of() : menu.stonecuttingOptions();
+    }
+
+    public boolean selectStonecuttingResult(ResourceLocation resultItem) {
+        if (menu == null) {
+            return false;
+        }
+        return menu.selectStonecuttingResult(resultItem);
+    }
+
+    /** 拖拽分配；直接委托给引擎会话。 */
+    public boolean drag(List<Integer> totalSlots, boolean rightButton) {
+        if (session == null) {
+            return false;
+        }
+        MenuSession.Outcome outcome = session.drag(totalSlots, rightButton);
+        return !outcome.rejected() && outcome.changed();
+    }
+
+    /** 数字键与快捷栏交换。 */
+    public boolean swapHotbar(boolean primarySide, int index, int hotbarSlot) {
+        if (session == null) {
+            return false;
+        }
+        int totalIndex = primarySide ? index : menu.size() + index;
+        MenuSession.Outcome outcome = session.swapHotbar(totalIndex, hotbarSlot);
+        return !outcome.rejected() && outcome.changed();
+    }
+
+    /** 丢弃当前光标/槽位物品；返回需要生成的掉落列表，本地界面通常只做警告/丢弃。 */
+    public List<ItemStack> drop(boolean primarySide, int index, boolean all) {
+        if (session == null) {
+            return List.of();
+        }
+        int totalIndex = index < 0 ? -1
+                : (primarySide ? index : menu.size() + index);
+        MenuSession.Outcome outcome = session.drop(totalIndex, all);
+        return outcome.drops();
+    }
+
+    /** 关闭菜单：回写光标与临时输入；返回溢出物品列表。 */
+    public List<ItemStack> closeAndCollectDrops() {
+        if (session != null) {
+            return session.closeAndCollectDrops();
+        }
+        ItemStack remainder = returnCursorToInventory();
+        return remainder.isEmpty() ? List.of() : List.of(remainder);
     }
 
     /** 工具提示/测试的可选呈现。 */

@@ -2,6 +2,10 @@ package dev.modvoxel.engine;
 
 import dev.modvoxel.api.ResourceLocation;
 import dev.modvoxel.api.content.BlockState;
+import dev.modvoxel.api.content.DataComponentCodec;
+import dev.modvoxel.api.content.DataComponentMap;
+import dev.modvoxel.api.content.DataComponentValue;
+import dev.modvoxel.api.content.DataComponents;
 import dev.modvoxel.api.content.EquipmentSlot;
 import dev.modvoxel.api.content.ItemStack;
 import dev.modvoxel.api.math.BlockPos;
@@ -25,6 +29,8 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -54,17 +60,24 @@ class WorldPersistenceTest {
             actor.setAirSupply(120);
             actor.setVisualFlag(ResourceLocation.of("game", "glow"), true);
             assertTrue(Equipment.equip(world, actor, EquipmentSlot.HEAD,
-                    ItemStack.of(fixture.helmet, 1, 2)));
+                    ItemStack.of(fixture.helmet, 1, 2)
+                            .withComponent(DataComponents.CUSTOM_NAME, "Old Helm")));
             assertTrue(Equipment.equip(world, actor, EquipmentSlot.CHEST,
-                    ItemStack.of(fixture.chestplate, 1, 4)));
+                    ItemStack.of(fixture.chestplate, 1, 4)
+                            .withComponent(DataComponents.ENCHANTMENTS,
+                                    Map.of(ResourceLocation.of("game", "guard"), 4))));
             assertTrue(Equipment.equip(world, actor, EquipmentSlot.MAIN_HAND,
-                    ItemStack.of(fixture.stoneItem, 7)));
+                    ItemStack.of(fixture.stoneItem, 7)
+                            .withComponent(DataComponents.SIGN_TEXT, List.of("left", "right"))));
             assertTrue(Equipment.equip(world, actor, EquipmentSlot.OFF_HAND,
                     ItemStack.of(fixture.dirtItem, 3)));
 
             ItemEntity itemEntity = ItemDrops.spawn(
                     world, fixture.itemType, new Vec3(2.5, 56.0, 2.5),
-                    ItemStack.of(fixture.stoneItem, 9), 15).orElseThrow();
+                    ItemStack.of(fixture.stoneItem, 9).withComponent(DataComponents.CUSTOM_DATA,
+                            new DataComponentValue.MapValue(Map.of(
+                                    "origin", new DataComponentValue.StringValue("unit-test")))),
+                    15).orElseThrow();
             itemEntity.setAge(42);
             itemEntity.setVelocity(new Vec3(-0.05, 0.1, 0.02));
 
@@ -72,7 +85,12 @@ class WorldPersistenceTest {
             world.setBlockState(chestPos, fixture.chest.defaultState());
             ChestBlockEntity chest = assertInstanceOf(
                     ChestBlockEntity.class, world.createBlockEntity(GameplayFixture.id("chest"), chestPos));
-            chest.inventoryOrThrow().setStack(0, ItemStack.of(fixture.stoneItem, 5));
+            chest.inventoryOrThrow().setStack(0, ItemStack.of(fixture.stoneItem, 5)
+                    .withComponent(DataComponents.CONTAINER, List.of(
+                            new DataComponents.ContainerSlot(
+                                    ResourceLocation.of("game", "dirt"),
+                                    3,
+                                    DataComponentMap.empty().with(DataComponents.CUSTOM_NAME, "Nested")))));
             chest.inventoryOrThrow().setStack(26, ItemStack.of(fixture.dirtItem, 64));
             chest.putString("label", "loot");
 
@@ -107,8 +125,15 @@ class WorldPersistenceTest {
             assertTrue(restoredActor.hasVisualFlag(ResourceLocation.of("game", "glow")));
             assertEquals(2, restoredActor.equipment(EquipmentSlot.HEAD).damage());
             assertSame(fixture.helmet, restoredActor.equipment(EquipmentSlot.HEAD).item());
+            assertEquals("Old Helm", restoredActor.equipment(EquipmentSlot.HEAD)
+                    .getComponent(DataComponents.CUSTOM_NAME).orElseThrow());
             assertEquals(4, restoredActor.equipment(EquipmentSlot.CHEST).damage());
+            assertEquals(4, restoredActor.equipment(EquipmentSlot.CHEST)
+                    .getComponent(DataComponents.ENCHANTMENTS).orElseThrow()
+                    .get(ResourceLocation.of("game", "guard")));
             assertEquals(7, restoredActor.equipment(EquipmentSlot.MAIN_HAND).count());
+            assertEquals(List.of("left", "right"), restoredActor.equipment(EquipmentSlot.MAIN_HAND)
+                    .getComponent(DataComponents.SIGN_TEXT).orElseThrow());
             assertEquals(3, restoredActor.equipment(EquipmentSlot.OFF_HAND).count());
             assertTrue(restoredActor.equipment(EquipmentSlot.LEGS).isEmpty());
 
@@ -116,6 +141,9 @@ class WorldPersistenceTest {
                     ItemEntity.class, loaded.entity(itemEntity.id()).orElseThrow());
             assertEquals(9, restoredItem.stack().count());
             assertSame(fixture.stoneItem, restoredItem.stack().item());
+            assertEquals(new DataComponentValue.MapValue(Map.of(
+                            "origin", new DataComponentValue.StringValue("unit-test"))),
+                    restoredItem.stack().getComponent(DataComponents.CUSTOM_DATA).orElseThrow());
             assertEquals(42, restoredItem.age());
             assertEquals(15, restoredItem.pickupDelay());
             assertEquals(new Vec3(-0.05, 0.1, 0.02), restoredItem.velocity());
@@ -123,6 +151,12 @@ class WorldPersistenceTest {
             ChestBlockEntity restoredChest = assertInstanceOf(
                     ChestBlockEntity.class, loaded.getBlockEntity(chestPos).orElseThrow());
             assertEquals(5, restoredChest.inventoryOrThrow().getStack(0).count());
+            assertEquals(List.of(new DataComponents.ContainerSlot(
+                            ResourceLocation.of("game", "dirt"),
+                            3,
+                            DataComponentMap.empty().with(DataComponents.CUSTOM_NAME, "Nested"))),
+                    restoredChest.inventoryOrThrow().getStack(0)
+                            .getComponent(DataComponents.CONTAINER).orElseThrow());
             assertEquals(64, restoredChest.inventoryOrThrow().getStack(26).count());
             assertEquals("loot", restoredChest.getString("label", ""));
 
@@ -163,12 +197,45 @@ class WorldPersistenceTest {
                 output.writeByte(1);
                 output.writeUTF(GameplayFixture.id("stone").toString());
                 output.writeInt(0); // 无效计数
-                output.writeInt(0);
+                writeEmptyComponents(output);
                 output.writeInt(1);
                 output.writeInt(0);
             }
             WorldStorageException itemFailure = loadFailure(storage, invalidItem, fixture);
             assertTrue(itemFailure.getMessage().contains("Invalid item entity stack"));
+
+            Path malformedComponents = workspace.path("invalid-item-components.mvxw");
+            try (DataOutputStream output = new DataOutputStream(Files.newOutputStream(malformedComponents))) {
+                writeHeader(output, BinaryWorldStorage.FORMAT_VERSION, fixture);
+                output.writeInt(0);
+                output.writeInt(1);
+                writeEntityHeader(output, 1, "walker", 20.0);
+                output.writeByte(1);
+                output.writeUTF(GameplayFixture.id("stone").toString());
+                output.writeInt(1);
+                output.writeInt(1);
+                output.writeByte(0); // 非法组件版本
+                output.writeInt(1);
+                output.writeInt(0);
+            }
+            WorldStorageException componentFailure = loadFailure(storage, malformedComponents, fixture);
+            assertTrue(componentFailure.getMessage().contains("Invalid item entity stack data components"));
+
+            Path oversizeComponents = workspace.path("oversize-item-components.mvxw");
+            try (DataOutputStream output = new DataOutputStream(Files.newOutputStream(oversizeComponents))) {
+                writeHeader(output, BinaryWorldStorage.FORMAT_VERSION, fixture);
+                output.writeInt(0);
+                output.writeInt(1);
+                writeEntityHeader(output, 1, "walker", 20.0);
+                output.writeByte(1);
+                output.writeUTF(GameplayFixture.id("stone").toString());
+                output.writeInt(1);
+                output.writeInt(DataComponents.MAX_ENCODED_BYTES + 1);
+                output.writeInt(1);
+                output.writeInt(0);
+            }
+            WorldStorageException oversizeFailure = loadFailure(storage, oversizeComponents, fixture);
+            assertTrue(oversizeFailure.getMessage().contains("data component length"));
 
             Path invalidFood = workspace.path("invalid-food.mvxw");
             try (DataOutputStream output = new DataOutputStream(Files.newOutputStream(invalidFood))) {
@@ -196,7 +263,7 @@ class WorldPersistenceTest {
                 output.writeUTF(EquipmentSlot.CHEST.name());
                 output.writeUTF(GameplayFixture.id("helmet").toString());
                 output.writeInt(1);
-                output.writeInt(0);
+                writeEmptyComponents(output);
             }
             WorldStorageException equipmentFailure = loadFailure(storage, invalidEquipment, fixture);
             assertTrue(equipmentFailure.getMessage().contains("not allowed in equipment slot"));
@@ -233,12 +300,25 @@ class WorldPersistenceTest {
 
             Path unsupported = workspace.path("future-version.mvxw");
             try (DataOutputStream output = new DataOutputStream(Files.newOutputStream(unsupported))) {
-                writeHeader(output, 2, fixture);
+                writeHeader(output, BinaryWorldStorage.FORMAT_VERSION + 1, fixture);
             }
             WorldStorageException versionFailure = loadFailure(storage, unsupported, fixture);
-            assertTrue(versionFailure.getMessage().contains("Unsupported world save format version 2"));
-            assertTrue(versionFailure.getMessage().contains("supported version is 1"));
+            assertTrue(versionFailure.getMessage().contains("Unsupported world save format version 4"));
+            assertTrue(versionFailure.getMessage().contains("supported version is 3"));
+
+            Path oldVersion = workspace.path("old-version.mvxw");
+            try (DataOutputStream output = new DataOutputStream(Files.newOutputStream(oldVersion))) {
+                writeHeader(output, 1, fixture);
+            }
+            WorldStorageException oldVersionFailure = loadFailure(storage, oldVersion, fixture);
+            assertTrue(oldVersionFailure.getMessage().contains("Unsupported world save format version 1"));
         }
+    }
+
+    private static void writeEmptyComponents(DataOutputStream output) throws IOException {
+        byte[] encoded = DataComponentCodec.encode(DataComponentMap.empty());
+        output.writeInt(encoded.length);
+        output.write(encoded);
     }
 
     private static WorldStorageException loadFailure(
@@ -253,6 +333,19 @@ class WorldPersistenceTest {
         output.writeInt(version);
         output.writeUTF(GameplayFixture.DIMENSION.toString());
         output.writeLong(55L);
+        output.writeLong(6000L);
+        output.writeByte(0);
+        output.writeInt(0);
+        java.util.Map<String, String> defaults = new java.util.TreeMap<>();
+        for (dev.modvoxel.engine.world.GameRules.Definition definition
+                : dev.modvoxel.engine.world.GameRules.definitions()) {
+            defaults.put(definition.name(), definition.defaultValue());
+        }
+        output.writeInt(defaults.size());
+        for (java.util.Map.Entry<String, String> entry : defaults.entrySet()) {
+            output.writeUTF(entry.getKey());
+            output.writeUTF(entry.getValue());
+        }
     }
 
     private static void writeEntityHeader(
