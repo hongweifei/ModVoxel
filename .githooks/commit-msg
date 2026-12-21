@@ -1,0 +1,50 @@
+#!/bin/sh
+set -eu
+
+msg_file=${1:?"commit-msg: missing commit message file"}
+if [ ! -f "$msg_file" ]; then
+    printf 'commit-msg: message file not found: %s\n' "$msg_file" >&2
+    exit 1
+fi
+
+header=$(git stripspace --strip-comments < "$msg_file" | sed -n '1p' | tr -d '\r')
+if [ -z "$header" ]; then
+    printf 'commit-msg: commit message subject must not be empty.\n' >&2
+    exit 1
+fi
+
+case "$header" in
+    Merge|Merge\ *|Revert|Revert\ *|fixup!*|squash!*)
+        exit 0
+        ;;
+esac
+
+pattern='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9._/-]+\))?!?: .+'
+if ! printf '%s\n' "$header" | grep -Eq "$pattern"; then
+    printf 'commit-msg: subject must follow Conventional Commits:\n' >&2
+    printf '  <type>[(scope)][!]: <summary>\n' >&2
+    printf '  types: feat fix docs style refactor perf test build ci chore revert\n' >&2
+    printf '  subject: %s\n' "$header" >&2
+    exit 1
+fi
+
+if command -v perl >/dev/null 2>&1; then
+    length=$(printf '%s' "$header" | perl -CSD -ne 'chomp; print length($_)')
+else
+    length=${#header}
+fi
+if [ "$length" -gt 100 ]; then
+    printf 'commit-msg: subject is %s characters; maximum is 100.\n' "$length" >&2
+    exit 1
+fi
+
+case "$header" in
+    *.)
+        printf 'commit-msg: subject must not end with a period (.).\n' >&2
+        exit 1
+        ;;
+    *。)
+        printf 'commit-msg: subject must not end with a Chinese full stop (。).\n' >&2
+        exit 1
+        ;;
+esac

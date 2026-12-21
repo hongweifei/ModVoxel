@@ -1,0 +1,52 @@
+#!/bin/sh
+set -eu
+
+cd "$(git rev-parse --show-toplevel)"
+
+fail() {
+    printf 'pre-commit: %s\n' "$*" >&2
+    exit 1
+}
+
+# 1. 使用 Git 自带检查器检查空白/冲突。
+if ! whitespace=$(git diff --cached --check 2>&1); then
+    printf '%s\n' "$whitespace" >&2
+    fail "staged changes contain whitespace errors (fix with: git diff --cached --check)."
+fi
+
+# 2. 仅检查新增行中的冲突标记。
+if ! conflict=$(git -c core.quotePath=false diff --cached --unified=0 --no-color --diff-filter=ACMR | awk '
+    /^\+\+\+ / { next }
+    /^\+(<<<<<<<|=======|>>>>>>>)([[:space:]]|$)/ { print; found = 1 }
+    END { if (found) exit 1 }
+'); then
+    if [ -n "$conflict" ]; then
+        printf '%s\n' "$conflict" >&2
+    fi
+    fail "staged changes contain conflict markers in added lines."
+fi
+
+# 3. 禁止提交本地工作区或 Gradle 构建输出。
+if blocked=$(git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMRD \
+        | grep -E '(^|/)(\.work|build)/' || true); then
+    if [ -n "$blocked" ]; then
+        printf '%s\n' "$blocked" >&2
+        fail "refusing staged files under .work/ or build/."
+    fi
+fi
+
+# 4. 拒绝超过 5 MiB 的已暂存 blob。
+oversized=$(
+    git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR | while IFS= read -r path; do
+        [ -n "$path" ] || continue
+        sha=$(git rev-parse --verify ":$path" 2>/dev/null) || continue
+        size=$(git cat-file -s "$sha" 2>/dev/null) || continue
+        if [ "$size" -gt 5242880 ]; then
+            printf '%s (%s bytes)\n' "$path" "$size"
+        fi
+    done
+)
+if [ -n "$oversized" ]; then
+    printf '%s\n' "$oversized" >&2
+    fail "refusing staged blob larger than 5 MiB (5242880 bytes)."
+fi

@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 报告安全漏洞
+    url: https://github.com/hongweifei/ModVoxel/security/advisories/new
+    about: 私下报告漏洞；请勿打开公开 issue。
+  - name: 贡献指南与开发环境设置
+    url: https://github.com/hongweifei/ModVoxel/blob/main/CONTRIBUTING.md
+    about: 贡献前请阅读环境设置、钩子、分支、提交与拉取请求要求。
+  - name: 架构与模块边界
+    url: https://github.com/hongweifei/ModVoxel/blob/main/docs/architecture.md
+    about: 提出变更前请了解模块布局与原创开发边界。
