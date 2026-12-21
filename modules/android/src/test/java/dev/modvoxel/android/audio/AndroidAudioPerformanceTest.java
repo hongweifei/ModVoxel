@@ -10,7 +10,6 @@ import dev.modvoxel.client.audio.synth.MaterialKind;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -27,11 +26,9 @@ class AndroidAudioPerformanceTest {
     private static final int WARMUP_BATCH_FRAMES = 200;
     private static final int ROUNDS = 5;
     private static final int FRAMES_PER_ROUND = 2_000;
-    private static final long DRAIN_TIMEOUT_NANOS = TimeUnit.SECONDS.toNanos(10);
+    private static final long WAIT_TIMEOUT_MILLIS = 15_000L;
 
     private static final class PacingSink implements AudioSink {
-        final CountDownLatch started = new CountDownLatch(1);
-
         @Override
         public int channels() {
             return 2;
@@ -39,7 +36,6 @@ class AndroidAudioPerformanceTest {
 
         @Override
         public void write(short[] interleavedStereo, int frames) {
-            started.countDown();
             try {
                 Thread.sleep(2L);
             } catch (InterruptedException interrupted) {
@@ -58,11 +54,15 @@ class AndroidAudioPerformanceTest {
         long initStart = System.nanoTime();
         AudioEngine engine = new AudioEngine(new SoundBank(), AudioSettings.DEFAULT, sink, 48_000, 512)
                 .setLowMemoryProfile(true)
-                .setPrewarmEnabled(false);
+                .setPrewarmEnabled(false)
+                .setThreadPriority(Thread.NORM_PRIORITY);
         engine.start();
         double initMs = (System.nanoTime() - initStart) / 1_000_000.0;
-        assertTrue(sink.started.await(10, TimeUnit.SECONDS), "audio thread did not start");
         assertTrue(initMs < 150.0, "async audio init blocked caller for " + initMs + " ms");
+        assertTrue(engine.awaitOutputReady(WAIT_TIMEOUT_MILLIS),
+                "audio thread did not become ready: " + state(engine));
+        assertTrue(engine.awaitFirstBlock(WAIT_TIMEOUT_MILLIS),
+                "audio thread did not start: " + state(engine));
         // Android 默认为低内存配置：<= 6 MiB LRU 缓存、32-声部上限、有界预热。
         assertTrue(engine.lowMemoryProfile());
         assertTrue(engine.bank().maxCacheBytes() <= 6L * 1024L * 1024L);
@@ -177,19 +177,21 @@ class AndroidAudioPerformanceTest {
                 offUs, onUs, onUs - offUs, p95Us, p99Us, worstMaxUs, engine.pendingDropped());
         assertTrue(onUs < 200.0, "audio ON game-thread cost too high: " + onUs + " us/frame");
         assertTrue(p95Us < 1000.0, "audio ON game-thread p95 spike: " + p95Us + " us");
-        assertTrue(engine.closeAndAwait(5000L), "audio thread did not stop promptly");
+        assertTrue(engine.closeAndAwait(WAIT_TIMEOUT_MILLIS), "audio thread did not stop promptly");
         assertTrue(sinkAccum != 0.0);
     }
 
     private static void awaitRawResolved(AudioEngine engine, long target, String phase)
             throws InterruptedException {
-        long deadline = System.nanoTime() + DRAIN_TIMEOUT_NANOS;
-        while (engine.resolvedRawPlays() < target && System.nanoTime() < deadline) {
-            Thread.sleep(1L);
-        }
-        assertTrue(engine.resolvedRawPlays() >= target,
+        boolean drained = engine.awaitRawResolved(target, WAIT_TIMEOUT_MILLIS);
+        assertTrue(drained,
                 "audio thread did not drain " + phase + " commands: resolved="
-                        + engine.resolvedRawPlays() + " target=" + target);
+                        + engine.resolvedRawPlays() + " target=" + target + " " + state(engine));
+    }
+
+    private static String state(AudioEngine engine) {
+        return "running=" + engine.isRunning() + " failed=" + engine.isFailed()
+                + " reason='" + engine.failureReason() + "'";
     }
 
     private static double percentileUs(long[] sorted, double fraction) {

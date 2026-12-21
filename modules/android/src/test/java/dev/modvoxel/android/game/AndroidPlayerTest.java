@@ -99,9 +99,13 @@ class AndroidPlayerTest {
         final ChunkRenderer chunks;
 
         Fixture(Workspace workspace) {
+            BundledMods bundledMods = BundledMods.read(
+                    AndroidPlayerTest.class.getClassLoader()
+                            .getResourceAsStream(BundledMods.RESOURCE_PATH),
+                    "test resource " + BundledMods.RESOURCE_PATH);
             this.runtime = GameRuntime.open(
                     RuntimeOptions.of(workspace.root.resolve("mods"), 0L),
-                    BundledMods.sources(AndroidPlayerTest.class.getClassLoader()),
+                    bundledMods.sources(AndroidPlayerTest.class.getClassLoader()),
                     null);
             var blocks = runtime.registries().registry(Registries.BLOCK);
             var fluids = runtime.registries().registry(Registries.FLUID);

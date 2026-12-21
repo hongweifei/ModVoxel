@@ -1,131 +1,259 @@
 package dev.modvoxel.android.mods;
 
+import android.content.res.AssetManager;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParseException;
+import com.google.gson.JsonParser;
+import com.google.gson.Strictness;
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonToken;
+
 import dev.modvoxel.api.mod.ModDependency;
 import dev.modvoxel.api.mod.ModDescriptor;
-import dev.modvoxel.api.mod.ModMetadata;
 import dev.modvoxel.api.version.RuntimeVersion;
-import dev.modvoxel.api.version.SemanticVersion;
-import dev.modvoxel.api.version.VersionConstraint;
 import dev.modvoxel.loader.ModClassHandle;
+import dev.modvoxel.loader.ModDescriptorException;
+import dev.modvoxel.loader.ModDescriptorParser;
 import dev.modvoxel.loader.ModSource;
 import dev.modvoxel.loader.PreloadedModSource;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.StringReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
- * 描述符和模组的加载源直接编译到 Android APK 中。
+ * 从 APK 资源 {@code assets/modvoxel/bundled-mods.json} 读取内置模组描述符并构造预加载源。
  *
- * <p>所有捆绑内容模组都打包为普通 Android 依赖项，因此加载器使用应用程序类加载器将它们作为预加载源接收，无需扫描 jar 文件目录（ART
- * 无法将其解释为类字节码）。来源按依赖性顺序列出；描述符镜像每个模块的 {@code modvoxel.mod.json}。</p>
+ * <p>资源由 Android 构建任务从各模组的 {@code modvoxel.mod.json} 汇总生成，是内置模组描述符的唯一来源。
+ * 运行时严格校验资源 JSON、描述符字段、版本、依赖顺序与重复 id；任何缺失或非法数据都会立即抛出明确异常。</p>
  */
 public final class BundledMods {
 
-    /** 内置基础内容模组的模组 id。 */
-    public static final String BASE_MOD_ID = "modvoxel.base";
-    /** 内置基础内容模组的入口点。 */
-    public static final String BASE_ENTRYPOINT = "dev.modvoxel.mods.base.BaseMod";
+    /** 内置模组描述符资源路径（相对于 Android assets 根目录）。 */
+    public static final String RESOURCE_PATH = "modvoxel/bundled-mods.json";
 
-    private static final String VERSION = RuntimeVersion.text();
+    private static final int MAX_RESOURCE_BYTES = 1_048_576;
 
-    private static final ModDescriptor BASE = descriptor(
-            BASE_MOD_ID, "ModVoxel Base Content",
-            "Original starter content registered entirely through the public ModVoxel API.",
-            BASE_ENTRYPOINT);
-    private static final ModDescriptor COLOR = descriptor(
-            "modvoxel.color", "ModVoxel Colour Families",
-            "Original sixteen-colour wool, carpet, concrete, terracotta, glass, candle, banner, bed and shulker content.",
-            "dev.modvoxel.mods.color.ColorMod",
-            "modvoxel.base");
-    private static final ModDescriptor COPPER = descriptor(
-            "modvoxel.copper", "ModVoxel Copper Family",
-            "Original copper oxidation stages and waxed decorative family.",
-            "dev.modvoxel.mods.copper.CopperMod",
-            "modvoxel.base");
-    private static final ModDescriptor DEEP_FREEZE = descriptor(
-            "modvoxel.deepfreeze", "ModVoxel Deep Freeze Content",
-            "Original Deep Freeze content: ice families, Frostbite, freezing and jukebox playlist.",
-            "dev.modvoxel.mods.deepfreeze.DeepFreezeMod",
-            "modvoxel.base");
-    private static final ModDescriptor STONE = descriptor(
-            "modvoxel.stone", "ModVoxel Stone Families",
-            "Original stone, deepslate, tuff, blackstone, basalt, sandstone, prismarine, purpur, amethyst, sculk, mineral and soil families.",
-            "dev.modvoxel.mods.stone.StoneMod",
-            "modvoxel.base", "modvoxel.color");
-    private static final ModDescriptor TOOLS = descriptor(
-            "modvoxel.tools", "ModVoxel Tools and Workstations",
-            "Original tools, armour, foods, crops, plants and workstation content.",
-            "dev.modvoxel.mods.tools.ToolsMod",
-            "modvoxel.base", "modvoxel.color", "modvoxel.stone", "modvoxel.deepfreeze");
-    private static final ModDescriptor WOOD = descriptor(
-            "modvoxel.wood", "ModVoxel Wood Families",
-            "Original overworld and nether wood families with recipes, loot and tags.",
-            "dev.modvoxel.mods.wood.WoodMod",
-            "modvoxel.base");
-    private static final ModDescriptor WORLDGEN = descriptor(
-            "modvoxel.worldgen", "ModVoxel Overworld Worldgen",
-            "Original climate biomes, caves, ore veins, desert cacti and overworld block behaviours.",
-            "dev.modvoxel.mods.worldgen.WorldGenMod",
-            "modvoxel.base", "modvoxel.deepfreeze", "modvoxel.color", "modvoxel.stone",
-            "modvoxel.wood", "modvoxel.copper", "modvoxel.tools");
+    private final List<ModDescriptor> descriptors;
+    private final List<String> reservedModIds;
 
-    private static final List<ModDescriptor> BUNDLED = List.of(
-            BASE, COLOR, COPPER, DEEP_FREEZE, STONE, TOOLS, WOOD, WORLDGEN);
-
-    private BundledMods() {
-    }
-
-    /**
-     * 描述符匹配 {@code mods/base/src/main/resources/modvoxel.mod.json}。
-     */
-    public static ModDescriptor baseDescriptor() {
-        return BASE;
-    }
-
-    /** 描述符对于每个按依赖顺序捆绑的模组。 */
-    public static List<ModDescriptor> descriptors() {
-        return BUNDLED;
-    }
-
-    /** 模组 id 由捆绑的预加载源提供。 */
-    public static List<String> reservedModIds() {
-        List<String> ids = new ArrayList<>(BUNDLED.size());
-        for (ModDescriptor descriptor : BUNDLED) {
+    private BundledMods(List<ModDescriptor> descriptors) {
+        this.descriptors = descriptors;
+        List<String> ids = new ArrayList<>(descriptors.size());
+        for (ModDescriptor descriptor : descriptors) {
             ids.add(descriptor.id());
         }
-        return List.copyOf(ids);
+        this.reservedModIds = List.copyOf(ids);
     }
 
     /**
-     * 返回捆绑在 APK 中的预加载模组源，解析来自 {@code hostClassLoader} 的类。
+     * 通过 Android {@link AssetManager} 读取并严格解析内置模组资源。
+     *
+     * @throws IllegalStateException 资源缺失、无法读取或内容非法
      */
-    public static List<ModSource> sources(ClassLoader hostClassLoader) {
+    public static BundledMods load(AssetManager assets) {
+        Objects.requireNonNull(assets, "assets");
+        try (InputStream input = assets.open(RESOURCE_PATH)) {
+            return read(input, "asset " + RESOURCE_PATH);
+        } catch (IOException failure) {
+            throw new IllegalStateException(
+                    "Failed to open bundled mods resource '" + RESOURCE_PATH + "': "
+                            + failure.getMessage(),
+                    failure);
+        }
+    }
+
+    /**
+     * 从输入流读取并严格解析内置模组资源。
+     *
+     * @throws IllegalStateException 输入流缺失、读取失败或内容非法
+     */
+    public static BundledMods read(InputStream input, String origin) {
+        return read(input, origin, MAX_RESOURCE_BYTES);
+    }
+
+    /**
+     * 从输入流读取并严格解析内置模组资源，最多接受 {@code maxBytes} 字节。
+     *
+     * <p>使用 minSdk 26 可用的有界 {@code read(byte[])} 循环；读满上限后探测额外字节，
+     * 超过上限、空流或读取失败均快速失败，并关闭输入流。</p>
+     *
+     * @throws IllegalStateException 输入流缺失、读取失败、超过上限、为空或内容非法
+     */
+    public static BundledMods read(InputStream input, String origin, int maxBytes) {
+        Objects.requireNonNull(origin, "origin");
+        if (input == null) {
+            throw new IllegalStateException("Missing bundled mods resource: " + origin);
+        }
+        if (maxBytes < 0) {
+            throw new IllegalArgumentException("maxBytes must be non-negative, got " + maxBytes);
+        }
+        try (InputStream stream = input) {
+            byte[] bytes = readBounded(stream, origin, maxBytes);
+            if (bytes.length == 0) {
+                throw new IllegalStateException(
+                        "Bundled mods resource '" + origin + "' is empty");
+            }
+            return parse(new String(bytes, StandardCharsets.UTF_8), origin);
+        } catch (IOException failure) {
+            throw new IllegalStateException(
+                    "Failed to read bundled mods resource '" + origin + "'", failure);
+        }
+    }
+
+    private static byte[] readBounded(InputStream input, String origin, int maxBytes)
+            throws IOException {
+        ByteArrayOutputStream output = new ByteArrayOutputStream(Math.min(maxBytes, 8192));
+        byte[] buffer = new byte[Math.min(Math.max(maxBytes, 1), 8192)];
+        int total = 0;
+        while (true) {
+            int remaining = maxBytes - total;
+            if (remaining == 0) {
+                int extra = input.read();
+                if (extra != -1) {
+                    throw tooLarge(origin, maxBytes);
+                }
+                break;
+            }
+            int read = input.read(buffer, 0, Math.min(buffer.length, remaining));
+            if (read == -1) {
+                break;
+            }
+            if (read == 0) {
+                int single = input.read();
+                if (single == -1) {
+                    break;
+                }
+                output.write(single);
+                total++;
+                continue;
+            }
+            if (read > remaining) {
+                throw tooLarge(origin, maxBytes);
+            }
+            output.write(buffer, 0, read);
+            total += read;
+        }
+        return output.toByteArray();
+    }
+
+    private static IllegalStateException tooLarge(String origin, int maxBytes) {
+        return new IllegalStateException(
+                "Bundled mods resource '" + origin + "' exceeds limit of "
+                        + maxBytes + " bytes");
+    }
+
+    /**
+     * 严格解析内置模组描述符 JSON 数组。
+     *
+     * @param json 描述符数组 JSON
+     * @param origin 诊断中使用的来源名称
+     * @throws IllegalStateException JSON 格式错误、字段非法、版本不匹配或 id 重复
+     */
+    public static BundledMods parse(String json, String origin) {
+        Objects.requireNonNull(origin, "origin");
+        if (json == null) {
+            throw new IllegalStateException("Missing bundled mods resource: " + origin);
+        }
+        JsonElement root;
+        try (JsonReader reader = new JsonReader(new StringReader(json))) {
+            reader.setStrictness(Strictness.STRICT);
+            root = JsonParser.parseReader(reader);
+            if (reader.peek() != JsonToken.END_DOCUMENT) {
+                throw new IllegalStateException(
+                        "Bundled mods resource '" + origin + "' contains trailing content");
+            }
+        } catch (JsonParseException | IOException failure) {
+            throw new IllegalStateException(
+                    "Malformed bundled mods resource '" + origin + "': " + failure.getMessage(),
+                    failure);
+        }
+        if (root == null || !root.isJsonArray()) {
+            throw new IllegalStateException(
+                    "Bundled mods resource '" + origin + "' must be a JSON array");
+        }
+        List<ModDescriptor> parsed = new ArrayList<>();
+        Set<String> ids = new HashSet<>();
+        int index = 0;
+        for (JsonElement element : root.getAsJsonArray()) {
+            String entryOrigin = origin + "[" + index + "]";
+            if (!element.isJsonObject()) {
+                throw new IllegalStateException(entryOrigin + ": descriptor must be a JSON object");
+            }
+            ModDescriptor descriptor;
+            try {
+                descriptor = ModDescriptorParser.parse(element.toString(), entryOrigin);
+            } catch (ModDescriptorException failure) {
+                throw new IllegalStateException(
+                        entryOrigin + ": invalid descriptor: " + failure.getMessage(), failure);
+            }
+            if (!descriptor.version().equals(RuntimeVersion.semantic())) {
+                throw new IllegalStateException(
+                        entryOrigin + ": version '" + descriptor.version()
+                                + "' does not match runtime version '" + RuntimeVersion.text() + "'");
+            }
+            if (!ids.add(descriptor.id())) {
+                throw new IllegalStateException(
+                        "Duplicate bundled mod id '" + descriptor.id() + "' in " + origin);
+            }
+            for (ModDependency dependency : descriptor.dependencies()) {
+                if (!ids.contains(dependency.modId())) {
+                    throw new IllegalStateException(
+                            entryOrigin + ": dependency '" + dependency.modId()
+                                    + "' must appear before '" + descriptor.id() + "'");
+                }
+            }
+            parsed.add(descriptor);
+            index++;
+        }
+        if (parsed.isEmpty()) {
+            throw new IllegalStateException(
+                    "Bundled mods resource '" + origin + "' contains no descriptors");
+        }
+        return new BundledMods(List.copyOf(parsed));
+    }
+
+    /** 第一个内置模组的描述符；资源按依赖顺序排列，base 模组位于首位。 */
+    public ModDescriptor baseDescriptor() {
+        return descriptors.get(0);
+    }
+
+    /** 按依赖顺序返回全部内置模组描述符。 */
+    public List<ModDescriptor> descriptors() {
+        return descriptors;
+    }
+
+    /** 返回内置预加载源提供的模组 id。 */
+    public List<String> reservedModIds() {
+        return reservedModIds;
+    }
+
+    /**
+     * 返回 APK 中内置的预加载模组源，使用 {@code hostClassLoader} 解析入口类。
+     */
+    public List<ModSource> sources(ClassLoader hostClassLoader) {
         Objects.requireNonNull(hostClassLoader, "hostClassLoader");
-        List<ModSource> sources = new ArrayList<>(BUNDLED.size());
-        for (ModDescriptor descriptor : BUNDLED) {
+        List<ModSource> sources = new ArrayList<>(descriptors.size());
+        for (ModDescriptor descriptor : descriptors) {
             sources.add(androidSafePreloaded(descriptor, hostClassLoader));
         }
         return List.copyOf(sources);
     }
 
-    private static ModDescriptor descriptor(
-            String id, String name, String description, String entrypoint, String... dependencies) {
-        List<ModDependency> required = new ArrayList<>(dependencies.length);
-        for (String dependency : dependencies) {
-            required.add(new ModDependency(dependency, VersionConstraint.any()));
-        }
-        return ModDescriptor.of(
-                new ModMetadata(id, name, SemanticVersion.parse(VERSION), description),
-                List.of(entrypoint),
-                List.copyOf(required),
-                List.of());
-    }
-
     /**
-     * PreloadedModSource.origin（）调用 ClassLoader.getName（），Android 启动 ClassLoader 在 API35 上没有实现；这个瘦适配器保留了 PreloadedModSource 的类处理，同时提供适用于 Android 的原始字符串。
+     * 预加载源适配器：Android 启动类加载器不实现 {@code ClassLoader.getName()}，
+     * 此处提供稳定的 origin 字符串，同时保留 {@link PreloadedModSource} 的类加载行为。
      */
-    private static ModSource androidSafePreloaded(ModDescriptor descriptor, ClassLoader hostClassLoader) {
+    private static ModSource androidSafePreloaded(
+            ModDescriptor descriptor, ClassLoader hostClassLoader) {
         PreloadedModSource delegate = new PreloadedModSource(descriptor, hostClassLoader);
         return new ModSource() {
             @Override

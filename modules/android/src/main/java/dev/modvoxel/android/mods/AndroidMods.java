@@ -39,7 +39,8 @@ public final class AndroidMods {
     public static List<ModSource> sources(Context context, ClassLoader hostClassLoader) {
         Objects.requireNonNull(context, "context");
         Objects.requireNonNull(hostClassLoader, "hostClassLoader");
-        List<ModSource> bundled = BundledMods.sources(hostClassLoader);
+        BundledMods bundledMods = BundledMods.load(context.getAssets());
+        List<ModSource> bundled = bundledMods.sources(hostClassLoader);
         List<ModSource> sources = new ArrayList<>(bundled);
         Path modsDirectory = new File(context.getFilesDir(), "mods").toPath();
         Path cacheRoot = new File(context.getCodeCacheDir(), "mods").toPath();
@@ -47,7 +48,7 @@ public final class AndroidMods {
 
         List<InspectedModPackage> packages;
         try {
-            packages = new AndroidModPackageScanner().scan(modsDirectory, BundledMods.reservedModIds());
+            packages = new AndroidModPackageScanner().scan(modsDirectory, bundledMods.reservedModIds());
         } catch (AndroidModLoadException failure) {
             Log.e(TAG, "Runtime mod package validation failed: " + failure.getMessage(), failure);
             throw failure;
