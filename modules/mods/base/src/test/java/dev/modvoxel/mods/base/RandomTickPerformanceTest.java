@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>刻优化工作之前的基线（169 区块，所有部分 0 龄小麦，20 次热身+60 次测量刻）：~56.1 毫秒/刻和~55MB/刻，最初为~4056 事件。优化路径保持在 2 ms/刻和 ~0.1 MB/刻左右；生成的地形基线为 ~0.02 ms/刻和 0 B/刻。</p>
  *
- * <p>测量前充分热身并在每轮开始前触发 GC；每轮独立读取当前测试线程的 {@code ThreadMXBean#getCurrentThreadAllocatedBytes()}，对多轮每刻耗时与分配字节取中位数，过滤首次 clean 并行构建时的 JIT/类加载/GC 抖动。回归阈值保持不变。</p>
+ * <p>测量前充分热身并在每轮开始前触发 GC；每轮独立读取当前测试线程的 CPU 时间与 {@code ThreadMXBean#getCurrentThreadAllocatedBytes()}，对多轮每刻耗时与分配字节取中位数，过滤首次 clean 并行构建时的 JIT/类加载/GC 抖动与并行调度等待。回归阈值保持不变。</p>
  */
 class RandomTickPerformanceTest {
 
@@ -118,11 +118,14 @@ class RandomTickPerformanceTest {
         for (int round = 0; round < MEASURED_ROUNDS; round++) {
             System.gc();
             long allocatedBefore = currentThreadAllocatedBytes(bean, measuringThread);
-            long start = System.nanoTime();
+            long start = currentThreadCpuNanos(bean, measuringThread);
             for (int tick = 0; tick < MEASURED_TICKS_PER_ROUND; tick++) {
                 world.tick(world.currentTick() + 1);
             }
-            long elapsed = System.nanoTime() - start;
+            long elapsed = currentThreadCpuNanos(bean, measuringThread) - start;
+            if (elapsed < 0L) {
+                throw new AssertionError("Thread CPU time moved backwards: " + elapsed);
+            }
             long allocated = currentThreadAllocatedBytes(bean, measuringThread) - allocatedBefore;
             if (allocated < 0L) {
                 throw new AssertionError("Thread allocation counter moved backwards: " + allocated);
@@ -148,7 +151,20 @@ class RandomTickPerformanceTest {
         }
         assertTrue(bean.isThreadAllocatedMemoryEnabled(),
                 "current-thread allocation accounting must be enabled");
+        assertTrue(bean.isThreadCpuTimeSupported(),
+                "current-thread CPU time accounting must be supported");
+        if (!bean.isThreadCpuTimeEnabled()) {
+            bean.setThreadCpuTimeEnabled(true);
+        }
+        assertTrue(bean.isThreadCpuTimeEnabled(),
+                "current-thread CPU time accounting must be enabled");
         return bean;
+    }
+
+    private static long currentThreadCpuNanos(ThreadMXBean bean, Thread measuringThread) {
+        assertEquals(measuringThread, Thread.currentThread(),
+                "CPU time must be read from the thread executing the measured ticks");
+        return bean.getCurrentThreadCpuTime();
     }
 
     private static long currentThreadAllocatedBytes(ThreadMXBean bean, Thread measuringThread) {
