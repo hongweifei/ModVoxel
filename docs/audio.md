@@ -123,8 +123,8 @@ sounds.override(ResourceLocation.of("samplemod", "laser"), ctx -> synthesizeLase
 最终验证（JDK 25，Windows 主机；完整干净构建与模块计数见 [`testing.md`](testing.md)）：
 - `./gradlew :client-core:test --tests "dev.modvoxel.client.audio.*"`：通过（client-core 音频相关 19 项，其中 `FootstepCadenceTest` 2 项、`AudioResourceTest` 5 项）。
 - `./gradlew :desktop:test`：通过（桌面共 22 项，包含 2 项 `DesktopAudioIntegrationTest`）。
-- `./gradlew :android:testDebugUnitTest --tests "dev.modvoxel.android.audio.*"`：通过（Android 共 29 项，其中音频 2 项）。
-- 最终构建的 `--audio-test` 通过：`AUDIO-TEST OK`（sounds=610、distinctSignatures=603；证据位于 `.work/mechanics-final-verify/audio-test.log`）。
+- `./gradlew :android:testDebugUnitTest --tests "dev.modvoxel.android.audio.*"`：通过（Android 共 30 项，其中音频 2 项）。
+- 最终构建的 `--audio-test` 通过：`AUDIO-TEST OK`（sounds=610、distinctSignatures=603；证据位于 `.work/round4-final/audio-test.log`）。
 
 ## 7. 说明与有意范围
 

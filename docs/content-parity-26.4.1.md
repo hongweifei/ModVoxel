@@ -2,7 +2,7 @@
 
 > 基准版本：Minecraft Java Edition 26.4.1（Deep Freeze 热修复版本，协议 779，数据版本 5141）<br>
 > 官方内容数据快照：2026-12-20T13:18:01Z（UTC）<br>
-> 当前实现：内置内容由 CORE `mods:base`、LIBRARY `mods:kit` 与 21 个 THEME 内容家族包提供（共 23 个包，22 个可加载模组描述符），`mods:base` 的 `ParityContent` 补齐未迁移官方路径；22 个可加载包合计登记 1314 个方块、1691 个物品、1079 个配方（烹饪 51、切石 95）、1214 个战利品表、69 个生物群系、52 个方块实体类型、164 个实体类型、42 个状态效果、2051 个声音事件、44 个附魔、129 个粒子类型、27 个菜单、3 个原创维度、218 个标签键与 2728 条标签绑定。
+> 当前实现：内置内容由 CORE `mods:base`、LIBRARY `mods:kit` 与 21 个 THEME 内容家族包提供（共 23 个包，22 个可加载模组描述符），`mods:base` 的 `ParityContent` 补齐未迁移官方路径；22 个可加载包合计登记 1314 个方块、1691 个物品、1079 个配方（烹饪 51、切石 95）、1224 个战利品表、69 个生物群系、56 个方块实体类型、164 个实体类型、42 个状态效果、2051 个声音事件、44 个附魔、129 个粒子类型、27 个菜单、3 个原创维度、218 个标签键与 2728 条标签绑定。
 >
 > 用途：内容对齐基线、实现差距清单、机器可校验覆盖率口径与后续验收标准。
 
@@ -40,7 +40,7 @@
 
 ### 1.3 当前实现登记说明
 
-本清单以 22 个可加载内置内容包全部初始化并冻结后的 `GameRegistry` 导出为依据（共享 `mods:kit` 无描述符且不注册内容）。22 个可加载包合计注册计数为 **1314 个方块、1691 个物品、1079 个配方（其中烹饪 51 个、切石 95 个）、1214 个战利品表、69 个生物群系、52 个方块实体类型、164 个实体类型、42 个状态效果、2051 个声音事件、44 个附魔、129 个粒子类型、27 个菜单、3 个原创维度、218 个标签键与 2728 条标签绑定、1 个唱片曲目与 1 个硫磺立方体原型**。路径匹配与自定义项清单见第 4.2 与 5.1 节；后续内容变更按第 5.4 节的指标更新本文档。
+本清单以 22 个可加载内置内容包全部初始化并冻结后的 `GameRegistry` 导出为依据（共享 `mods:kit` 无描述符且不注册内容）。22 个可加载包合计注册计数为 **1314 个方块、1691 个物品、1079 个配方（其中烹饪 51 个、切石 95 个）、1224 个战利品表、69 个生物群系、56 个方块实体类型、164 个实体类型、42 个状态效果、2051 个声音事件、44 个附魔、129 个粒子类型、27 个菜单、3 个原创维度、218 个标签键与 2728 条标签绑定、1 个唱片曲目与 1 个硫磺立方体原型**。路径匹配与自定义项清单见第 4.2 与 5.1 节；后续内容变更按第 5.4 节的指标更新本文档。
 
 
 ## 2. 官方登记内容总量
@@ -664,9 +664,9 @@ ore_tags = sorted(t for t in official_tags() if t.startswith('block:') and 'ore'
 | 实体类型 `Registries.ENTITY_TYPE` | 164 | 官方 `minecraft:entity_type` | 163 | 163 | 100.00% |
 | 状态效果 `Registries.MOB_EFFECT` | 42 | 官方 `minecraft:mob_effect` | 41 | 41 | 100.00% |
 | 声音事件 `Registries.SOUND_EVENT` | 2051 | 官方 `minecraft:sound_event` | 2049 | 2049 | 100.00% |
-| 方块实体类型 `Registries.BLOCK_ENTITY_TYPE` | 52 | 官方 `minecraft:block_entity_type` | 49 | 49 | 100.00% |
+| 方块实体类型 `Registries.BLOCK_ENTITY_TYPE` | 56 | 官方 `minecraft:block_entity_type` | 49 | 49 | 100.00% |
 | 配方 `Registries.RECIPE` | 1079 | 官方配方文件 ID | 2107 | 994 | 47.18% |
-| 战利品表 `Registries.LOOT_TABLE` | 1214 | 官方战利品表文件 ID | 1473 | 1151 | 78.14% |
+| 战利品表 `Registries.LOOT_TABLE` | 1224 | 官方战利品表文件 ID | 1473 | 1158 | 78.62% |
 | 生物群系 `Registries.BIOME` | 69 | 官方 `worldgen/biome` | 68 | 68 | 100.00% |
 | 维度 `Registries.DIMENSION` | 3 | 官方维度类型 4 项（`the_end` 路径同名） | 4 | 1 | 25.00% |
 | 附魔 `Registries.ENCHANTMENT` | 44 | 官方 `enchantment/*.json` | 43 | 43 | 100.00% |
@@ -690,12 +690,12 @@ ore_tags = sorted(t for t in official_tags() if t.startswith('block:') and 'ore'
 | 合计 | 218 | 190 | 28 | 2728 |
 
 
-引擎扩展注册表：`modvoxel:block_entity_factory`（13 项）、`modvoxel:fluid`（2 项）、`modvoxel:biome_source`（1 项）、`modvoxel:dimension`（1 项）、`modvoxel.deepfreeze:jukebox_song`（1 项）、`modvoxel.deepfreeze:sulfur_cube_archetype`（1 项）。`modvoxel:block_entity_factory` 的 13 项对应 `chest`、`trapped_chest`、`ender_chest`、`barrel`、`shulker_box`、`hopper`、`dispenser`、`dropper`（箱式容器）、`furnace`、`blast_furnace`、`smoker`（炉式站点）及 `sign`、`hanging_sign`；`modvoxel:fluid` 的 2 项为 `water`、`lava`；`modvoxel:biome_source` 及 `modvoxel:dimension` 各一项为 `starter`。
+引擎扩展注册表：`modvoxel:block_entity_factory`（17 项）、`modvoxel:fluid`（2 项）、`modvoxel:biome_source`（1 项）、`modvoxel:dimension`（1 项）、`modvoxel.deepfreeze:jukebox_song`（1 项）、`modvoxel.deepfreeze:sulfur_cube_archetype`（1 项）。`modvoxel:block_entity_factory` 的 17 项对应 `chest`、`trapped_chest`、`ender_chest`、`barrel`、`shulker_box`、`hopper`、`dispenser`、`dropper`（箱式容器）、`furnace`、`blast_furnace`、`smoker`（炉式站点）、`sign`、`hanging_sign` 及 `cauldron`、`lava_cauldron`、`powder_snow_cauldron`、`water_cauldron`；`modvoxel:fluid` 的 2 项为 `water`、`lava`；`modvoxel:biome_source` 及 `modvoxel:dimension` 各一项为 `starter`。
 
 
 ### 4.3 当前注册内容摘要
 
-当前方块与物品数量较大（1314 个方块、1691 个物品、1079 个配方、1214 个战利品表、218 个标签键与 2728 条标签绑定），本文档不内联全部 ID；以下按家族、生物群系、方块实体与标签类型给出摘要。任何家族的完整 ID 列表可按 3.17.4 的脚本从当前注册表导出或按 `family()` 规则筛选。
+当前方块与物品数量较大（1314 个方块、1691 个物品、1079 个配方、1224 个战利品表、218 个标签键与 2728 条标签绑定），本文档不内联全部 ID；以下按家族、生物群系、方块实体与标签类型给出摘要。任何家族的完整 ID 列表可按 3.17.4 的脚本从当前注册表导出或按 `family()` 规则筛选。
 
 #### 4.3.1 方块与物品家族摘要
 
@@ -778,16 +778,16 @@ sulfur_caves, sunflower_plains, swamp, taiga, the_end, the_void, warm_ocean, war
 windswept_forest, windswept_gravelly_hills, windswept_hills, windswept_savanna, wooded_badlands
 ```
 
-#### 4.3.3 方块实体类型（52 个）
+#### 4.3.3 方块实体类型（56 个）
 
 ```text
 banner, barrel, beacon, bed, beehive, bell, blast_furnace, brewing_stand
-brushable_block, cache, calibrated_sculk_sensor, campfire, chest, chiseled_bookshelf, command_block, comparator
+brushable_block, cache, calibrated_sculk_sensor, campfire, cauldron, chest, chiseled_bookshelf, command_block, comparator
 conduit, copper_golem_statue, crafter, creaking_heart, daylight_detector, decorated_pot, disc_chest, dispenser
 dropper, enchanting_table, end_gateway, end_portal, ender_chest, furnace, hanging_sign, hopper
-jigsaw, jukebox, lectern, mob_spawner, piston, potent_sulfur, sculk_catalyst, sculk_sensor
-sculk_shrieker, shelf, shulker_box, sign, skull, smoker, structure_block, test_block
-test_instance_block, trapped_chest, trial_spawner, vault
+jigsaw, jukebox, lava_cauldron, lectern, mob_spawner, piston, potent_sulfur, powder_snow_cauldron
+sculk_catalyst, sculk_sensor, sculk_shrieker, shelf, shulker_box, sign, skull, smoker
+structure_block, test_block, test_instance_block, trapped_chest, trial_spawner, vault, water_cauldron
 ```
 
 #### 4.3.4 自定义/未匹配标签键（28 个）
@@ -797,11 +797,11 @@ test_instance_block, trapped_chest, trial_spawner, vault
 
 #### 4.3.5 其它小型注册表
 
-实体类型（164）：除自定义 `drift_cube` 外，`item`、`frostbite`、`ice_ball` 及 160 个官方路径实体均已注册；状态效果（42）：除自定义 `steady_step` 外，`freezing` 及 40 个官方路径效果均已注册；声音事件（2051）：`block_break`、`block_place` 及 2049 个官方路径声音事件；附魔（44）：自定义 `sure_grip` 及 43 个官方路径附魔；粒子（129）：自定义 `ember_mote` 及 128 个官方路径粒子；菜单（27）：自定义 `inventory` 及 26 个官方路径菜单；方块实体类型（52）：49 个官方路径及自定义 `bed`、`cache`、`disc_chest`；维度（3）：`starter`、`nether`、`the_end`（`the_end` 路径匹配官方维度类型）；唱片曲目（1）：`flurry`；硫磺立方体原型（1）：`cold`；流体（2）：`lava`、`water`。
+实体类型（164）：除自定义 `drift_cube` 外，`item`、`frostbite`、`ice_ball` 及 160 个官方路径实体均已注册；状态效果（42）：除自定义 `steady_step` 外，`freezing` 及 40 个官方路径效果均已注册；声音事件（2051）：`block_break`、`block_place` 及 2049 个官方路径声音事件；附魔（44）：自定义 `sure_grip` 及 43 个官方路径附魔；粒子（129）：自定义 `ember_mote` 及 128 个官方路径粒子；菜单（27）：自定义 `inventory` 及 26 个官方路径菜单；方块实体类型（56）：49 个官方路径及自定义 `bed`、`cache`、`disc_chest`、`cauldron`、`lava_cauldron`、`powder_snow_cauldron`、`water_cauldron`；维度（3）：`starter`、`nether`、`the_end`（`the_end` 路径匹配官方维度类型）；唱片曲目（1）：`flurry`；硫磺立方体原型（1）：`cold`；流体（2）：`lava`、`water`。
 
 #### 4.3.6 配方与战利品表摘要
 
-配方 1079 个（烹饪 51 个、切石 95 个，其余为有序/无序合成与特殊配方）；战利品表 1214 个；其中路径匹配官方分别为 994 个与 1151 个，未匹配自定义 ID 的完整清单见 5.1 节。
+配方 1079 个（烹饪 51 个、切石 95 个，其余为有序/无序合成与特殊配方）；战利品表 1224 个；其中路径匹配官方分别为 994 个与 1158 个，未匹配自定义 ID 的完整清单见 5.1 节。
 
 
 
@@ -809,10 +809,10 @@ test_instance_block, trapped_chest, trial_spawner, vault
 
 1. **26.4 Deep Freeze（ID 路径层面）**：25/25 方块、28/28 物品、2/2 新增实体类型（`frostbite`、`ice_ball`）、1/1 状态效果（`freezing`）、1/1 生物群系（`ice_caves`）、1/1 硫磺立方体原型（`cold`）、1/1 唱片曲目（`flurry`）及粒子 `freezing` 均已注册对应官方路径；进度 `adventure/what_goes_around_comes_around` 未注册；26.4 相关 52 个官方配方中 21 个路径匹配。
 2. **2026 年各掉落新增内容覆盖**：26.1：方块 2/2、物品 1/1；26.2：方块 28/28、物品 31/31；26.3：方块 90/90、物品 121/121；26.4：方块 25/25、物品 28/28。26.1–26.4 的新增方块与物品路径均已补齐；行为、配方与战利品表覆盖仍不完整。
-3. **主世界与主题扩展内容**：当前注册总量为 1314 方块、1691 物品、1079 配方（烹饪 51、切石 95）、1214 战利品表、69 生物群系、52 方块实体类型、218 个标签键与 2728 条标签绑定；覆盖 13 个木材家族、16 色染色族、铜的 4 个氧化阶段与打蜡变体、石头/深板岩/凝灰岩/滴水石/黑石/玄武岩/砂岩/海晶石/紫珀/紫水晶/幽匿/矿物块与矿石、作物/花卉/食物/工作站点/工具/盔甲，以及 69 个生物群系（68 个命中官方路径，1 个自定义 `cold_peaks`）。23 个包在 `content/packs/*.json` 中显式声明 `kind`/`status`/`contentScopes`/`originUpdates`/`requires`，目标 `content/targets/26.4.1.json` 为 `migration`。
-4. **当前匹配概况**：方块 1311/1311（100.00%）、物品 1686/1686（100.00%）、配方 994/2107（47.18%）、战利品表 1151/1473（78.14%）、生物群系 68/68（100.00%）、实体类型 163/163（100.00%）、方块实体类型 49/49（100.00%）、标签键 190/917（20.72%）。
-5. **行为实现概况**：`mods:kit` 的 `BlockBehaviorEngine` 提供门/活板门/栅栏门开关、按钮与压力板复位、栅栏与墙体连接、植物支撑破坏、沙/红沙/砂砾/滴水石重力、作物与树苗随机刻生长；`mods:base` 提供 `sign`、`hanging_sign`、`barrel`、`shulker_box`、`bed`、`campfire`、`blast_furnace`、`smoker` 共享方块实体类型，`ParityBlockEntities` 补齐其余官方路径并与既有 `chest`、`furnace` 共同覆盖 49 个官方方块实体类型；`mods:deepfreeze` 提供 `jukebox` 与自定义 `disc_chest`，另有自定义 `cache`，共同构成 52 个方块实体类型；`mods:biomes` 的 `ClimateBiomeSource` 与 `mods:deepfreeze` 的 `DeepFreezeFeatures` 提供确定性气候群系选择、69 个生物群系定义、冷暖洞穴与矿脉生成。
-6. **自定义与官方路径的关系**：当前非官方路径包括 3 个方块（`disc_chest`、`glacial_ore`、`soulshale`）、5 个物品（`disc_chest`、`frosted_ice`、`glacial_ore`、`lava`、`soulshale`）、1 个实体类型（`drift_cube`）、1 个状态效果（`steady_step`）、1 个附魔（`sure_grip`）、1 个粒子类型（`ember_mote`）、2 个声音事件（`block_break`、`block_place`）、1 个菜单（`inventory`）、1 个生物群系（`cold_peaks`）、3 个方块实体类型（`bed`、`cache`、`disc_chest`）、2 个维度（`starter`、`nether`；`the_end` 路径匹配官方维度类型）、85 个配方、63 个战利品表路径（新增 `chests/camp`、`chests/ruin`、`chests/temple`、`chests/trial_entrance`、`chests/village_house`）与 28 个自定义标签键；它们独立注册且不计入官方路径匹配。`jukebox_song:flurry` 与 `sulfur_cube_archetype:cold` 命中官方路径。
+3. **主世界与主题扩展内容**：当前注册总量为 1314 方块、1691 物品、1079 配方（烹饪 51、切石 95）、1224 战利品表、69 生物群系、56 方块实体类型、218 个标签键与 2728 条标签绑定；覆盖 13 个木材家族、16 色染色族、铜的 4 个氧化阶段与打蜡变体、石头/深板岩/凝灰岩/滴水石/黑石/玄武岩/砂岩/海晶石/紫珀/紫水晶/幽匿/矿物块与矿石、作物/花卉/食物/工作站点/工具/盔甲，以及 69 个生物群系（68 个命中官方路径，1 个自定义 `cold_peaks`）。23 个包在 `content/packs/*.json` 中显式声明 `kind`/`status`/`contentScopes`/`originUpdates`/`requires`，目标 `content/targets/26.4.1.json` 为 `migration`。
+4. **当前匹配概况**：方块 1311/1311（100.00%）、物品 1686/1686（100.00%）、配方 994/2107（47.18%）、战利品表 1158/1473（78.62%）、生物群系 68/68（100.00%）、实体类型 163/163（100.00%）、方块实体类型 49/49（100.00%）、标签键 190/917（20.72%）。
+5. **行为实现概况**：`mods:kit` 的 `BlockBehaviorEngine` 提供门/活板门/栅栏门开关、按钮与压力板复位、栅栏与墙体连接、植物支撑破坏、沙/红沙/砂砾/滴水石重力、作物与树苗随机刻生长；`mods:base` 提供 `sign`、`hanging_sign`、`barrel`、`shulker_box`、`bed`、`campfire`、`blast_furnace`、`smoker` 共享方块实体类型，`ParityBlockEntities` 补齐其余官方路径并与既有 `chest`、`furnace` 共同覆盖 49 个官方方块实体类型；`mods:workstations` 提供 `cauldron`、`lava_cauldron`、`powder_snow_cauldron`、`water_cauldron` 炼药锅方块实体类型，`mods:deepfreeze` 提供 `jukebox` 与自定义 `disc_chest`，另有自定义 `cache`，共同构成 56 个方块实体类型；`mods:biomes` 的 `ClimateBiomeSource` 与 `mods:deepfreeze` 的 `DeepFreezeFeatures` 提供确定性气候群系选择、69 个生物群系定义、冷暖洞穴与矿脉生成。
+6. **自定义与官方路径的关系**：当前非官方路径包括 3 个方块（`disc_chest`、`glacial_ore`、`soulshale`）、5 个物品（`disc_chest`、`frosted_ice`、`glacial_ore`、`lava`、`soulshale`）、1 个实体类型（`drift_cube`）、1 个状态效果（`steady_step`）、1 个附魔（`sure_grip`）、1 个粒子类型（`ember_mote`）、2 个声音事件（`block_break`、`block_place`）、1 个菜单（`inventory`）、1 个生物群系（`cold_peaks`）、7 个方块实体类型（`bed`、`cache`、`disc_chest`、`cauldron`、`lava_cauldron`、`powder_snow_cauldron`、`water_cauldron`）、2 个维度（`starter`、`nether`；`the_end` 路径匹配官方维度类型）、85 个配方、66 个战利品表路径（含 `chests/camp`、`chests/ruin`、`chests/temple`、`chests/trial_entrance`、`chests/village_house`、`chests/desert_temple`、`chests/end_ship_treasure`、`chests/monument` 等）与 28 个自定义标签键；它们独立注册且不计入官方路径匹配。`jukebox_song:flurry` 与 `sulfur_cube_archetype:cold` 命中官方路径。
 7. **官方路径仍为 0 的类别**：药水、伤害类型、进度、结构类型、结构模板、结构集、游戏规则、根命令；维度类型仅 `the_end` 路径匹配，其余官方维度类型未覆盖。第三波已在引擎/网络提供原创的药水定义、附魔/酿造运行时、进度、16 条游戏规则与 28 条命令运行时，但这些不是官方 ID/数据注册，官方路径计数仍为 0；伤害类型、结构与官方完整数据模型仍待补齐。
 
 
@@ -824,7 +824,7 @@ test_instance_block, trapped_chest, trial_spawner, vault
 | 类别 | 官方 O | 当前注册总数 | 路径匹配 M | 官方未覆盖（O−M） | 覆盖率 M/O | 官方来源/筛选 |
 | --- | --- | --- | --- | --- | --- | --- |
 | 方块 | 1311 | 1314 | 1311 | 0 | 100.00% | `registries.json` → `minecraft:block` |
-| 方块实体类型 | 49 | 52 | 49 | 0 | 100.00% | `registries.json` → `minecraft:block_entity_type` |
+| 方块实体类型 | 49 | 56 | 49 | 0 | 100.00% | `registries.json` → `minecraft:block_entity_type` |
 | 物品 | 1686 | 1691 | 1686 | 0 | 100.00% | `registries.json` → `minecraft:item` |
 | 实体类型 | 163 | 164 | 163 | 0 | 100.00% | `registries.json` → `minecraft:entity_type` |
 | 状态效果 | 41 | 42 | 41 | 0 | 100.00% | `registries.json` → `minecraft:mob_effect` |
@@ -838,7 +838,7 @@ test_instance_block, trapped_chest, trial_spawner, vault
 | 维度类型 | 4 | 1（`Registries.DIMENSION` 的 `the_end`；共 3 项） | 1 | 3 | 25.00% | 服务端 jar `data/minecraft/dimension_type/*.json` |
 | 配方 | 2107 | 1079 | 994 | 1113 | 47.18% | 服务端 jar `data/minecraft/recipe/**/*.json` |
 | 进度 | 1919 | 0 | 0 | 1919 | 0.00% | 服务端 jar `data/minecraft/advancement/**/*.json` |
-| 战利品表 | 1473 | 1214 | 1151 | 322 | 78.14% | 服务端 jar `data/minecraft/loot_table/**/*.json` |
+| 战利品表 | 1473 | 1224 | 1158 | 315 | 78.62% | 服务端 jar `data/minecraft/loot_table/**/*.json` |
 | 结构类型 | 52 | 0 | 0 | 52 | 0.00% | 服务端 jar `data/minecraft/worldgen/structure/*.json` |
 | 结构模板 | 1511 | 0 | 0 | 1511 | 0.00% | 服务端 jar `data/minecraft/structure/**/*.nbt` |
 | 结构集 | 21 | 0 | 0 | 21 | 0.00% | 服务端 jar `data/minecraft/worldgen/structure_set/*.json` |
@@ -855,7 +855,7 @@ test_instance_block, trapped_chest, trial_spawner, vault
 | 类别 | 自定义/未匹配数量 | 当前实现中不在官方路径集合内的 ID |
 | --- | --- | --- |
 | 方块 | 3 | `disc_chest`, `glacial_ore`, `soulshale` |
-| 方块实体类型 | 3 | `bed`, `cache`, `disc_chest` |
+| 方块实体类型 | 7 | `bed`, `cache`, `disc_chest`, `cauldron`, `lava_cauldron`, `powder_snow_cauldron`, `water_cauldron` |
 | 物品 | 5 | `disc_chest`, `frosted_ice`, `glacial_ore`, `lava`, `soulshale` |
 | 实体类型 | 1 | `drift_cube` |
 | 状态效果 | 1 | `steady_step` |
@@ -866,25 +866,25 @@ test_instance_block, trapped_chest, trial_spawner, vault
 | 生物群系 | 1 | `cold_peaks` |
 | 维度（`Registries.DIMENSION`） | 3 | `starter`, `nether`, `the_end` |
 | 配方 | 85 | `ancient_debris_blasting`, `ancient_debris_smelting`, `blast_iron_ore`, `carved_pumpkin`, `chainmail_boots`, `chainmail_chestplate`, `chainmail_helmet`, `chainmail_leggings`, `chiseled_soulshale`, `clay_ball`, `coal_from_coal_block`, `copper_ingot_from_copper_block`, `diamond_from_diamond_block`, `dirt_path`, `disc_chest`, `emerald_from_emerald_block`, `exposed_copper_bars`, `exposed_copper_chain`, `exposed_copper_door`, `exposed_copper_trapdoor`, `exposed_lightning_rod`, `lapis_lazuli_from_lapis_block`, `leather_from_rotten_flesh`, `mossy_cobblestone`, `mossy_stone_bricks`, `nether_gold_ore_blasting`, `nether_gold_ore_smelting`, `nether_quartz_ore_blasting`, `nether_quartz_ore_smelting`, `netherite_axe`, `netherite_boots`, `netherite_chestplate`, `netherite_helmet`, `netherite_hoe`, `netherite_leggings`, `netherite_pickaxe`, `netherite_shovel`, `netherite_sword`, `oxidized_copper_bars`, `oxidized_copper_chain`, `oxidized_copper_door`, `oxidized_copper_trapdoor`, `oxidized_lightning_rod`, `pointed_dripstone`, `red_dye_from_red_tulip`, `redstone_from_redstone_block`, `smelt_cobblestone_stone`, `smelt_copper_ore`, `smelt_deepslate_copper_ore`, `smelt_deepslate_emerald_ore`, `smelt_deepslate_gold_ore`, `smelt_deepslate_iron_ore`, `smelt_emerald_ore`, `smelt_gold_ore`, `smelt_iron_ore`, `smelt_log_charcoal`, `smelt_raw_copper`, `smelt_raw_gold`, `smelt_raw_iron`, `smelt_sand_glass`, `smoke_beef`, `stick_from_planks`, `stonecut_calcite_pillar`, `stonecut_calcite_slab`, `stonecut_calcite_stairs`, `stonecut_calcite_wall`, `stonecut_packed_ice_bricks_chiseled`, `stonecut_packed_ice_bricks_slab`, `stonecut_packed_ice_bricks_stairs`, `stonecut_packed_ice_bricks_wall`, `stonecut_polished_calcite_bricks_slab`, `stonecut_polished_calcite_bricks_stairs`, `stonecut_polished_calcite_bricks_wall`, `stonecut_polished_calcite_slab`, `stonecut_polished_calcite_stairs`, `stonecut_polished_calcite_wall`, `sugar`, `torch_from_stick_and_planks`, `weathered_copper_bars`, `weathered_copper_chain`, `weathered_copper_door`, `weathered_copper_trapdoor`, `weathered_lightning_rod`, `white_dye_from_oxeye_daisy`, `white_dye_from_white_tulip` |
-| 战利品表 | 63 | `blocks/acacia_wall_hanging_sign`, `blocks/acacia_wall_sign`, `blocks/bamboo_wall_hanging_sign`, `blocks/bamboo_wall_sign`, `blocks/barrier`, `blocks/bedrock`, `blocks/birch_wall_hanging_sign`, `blocks/birch_wall_sign`, `blocks/black_wall_banner`, `blocks/blue_wall_banner`, `blocks/brown_wall_banner`, `blocks/chain_command_block`, `blocks/cherry_wall_hanging_sign`, `blocks/cherry_wall_sign`, `blocks/command_block`, `blocks/crimson_wall_hanging_sign`, `blocks/crimson_wall_sign`, `blocks/cyan_wall_banner`, `blocks/dark_oak_wall_hanging_sign`, `blocks/dark_oak_wall_sign`, `blocks/disc_chest`, `blocks/end_portal_frame`, `blocks/glacial_ore`, `blocks/gray_wall_banner`, `blocks/green_wall_banner`, `blocks/jigsaw`, `blocks/jungle_wall_hanging_sign`, `blocks/jungle_wall_sign`, `blocks/lava`, `blocks/light`, `blocks/light_blue_wall_banner`, `blocks/light_gray_wall_banner`, `blocks/lime_wall_banner`, `blocks/magenta_wall_banner`, `blocks/mangrove_wall_hanging_sign`, `blocks/mangrove_wall_sign`, `blocks/oak_wall_hanging_sign`, `blocks/oak_wall_sign`, `blocks/orange_wall_banner`, `blocks/pale_oak_wall_hanging_sign`, `blocks/pale_oak_wall_sign`, `blocks/pink_wall_banner`, `blocks/poplar_wall_hanging_sign`, `blocks/poplar_wall_sign`, `blocks/purple_wall_banner`, `blocks/red_wall_banner`, `blocks/repeating_command_block`, `blocks/soulshale`, `blocks/spruce_wall_hanging_sign`, `blocks/spruce_wall_sign`, `blocks/structure_block`, `blocks/structure_void`, `blocks/test_block`, `blocks/test_instance_block`, `blocks/warped_wall_hanging_sign`, `blocks/warped_wall_sign`, `blocks/white_wall_banner`, `blocks/yellow_wall_banner`, `chests/camp`, `chests/ruin`, `chests/temple`, `chests/trial_entrance`, `chests/village_house` |
+| 战利品表 | 66 | `blocks/acacia_wall_hanging_sign`, `blocks/acacia_wall_sign`, `blocks/bamboo_wall_hanging_sign`, `blocks/bamboo_wall_sign`, `blocks/barrier`, `blocks/bedrock`, `blocks/birch_wall_hanging_sign`, `blocks/birch_wall_sign`, `blocks/black_wall_banner`, `blocks/blue_wall_banner`, `blocks/brown_wall_banner`, `blocks/chain_command_block`, `blocks/cherry_wall_hanging_sign`, `blocks/cherry_wall_sign`, `blocks/command_block`, `blocks/crimson_wall_hanging_sign`, `blocks/crimson_wall_sign`, `blocks/cyan_wall_banner`, `blocks/dark_oak_wall_hanging_sign`, `blocks/dark_oak_wall_sign`, `blocks/disc_chest`, `blocks/end_portal_frame`, `blocks/glacial_ore`, `blocks/gray_wall_banner`, `blocks/green_wall_banner`, `blocks/jigsaw`, `blocks/jungle_wall_hanging_sign`, `blocks/jungle_wall_sign`, `blocks/lava`, `blocks/light`, `blocks/light_blue_wall_banner`, `blocks/light_gray_wall_banner`, `blocks/lime_wall_banner`, `blocks/magenta_wall_banner`, `blocks/mangrove_wall_hanging_sign`, `blocks/mangrove_wall_sign`, `blocks/oak_wall_hanging_sign`, `blocks/oak_wall_sign`, `blocks/orange_wall_banner`, `blocks/pale_oak_wall_hanging_sign`, `blocks/pale_oak_wall_sign`, `blocks/pink_wall_banner`, `blocks/poplar_wall_hanging_sign`, `blocks/poplar_wall_sign`, `blocks/purple_wall_banner`, `blocks/red_wall_banner`, `blocks/repeating_command_block`, `blocks/soulshale`, `blocks/spruce_wall_hanging_sign`, `blocks/spruce_wall_sign`, `blocks/structure_block`, `blocks/structure_void`, `blocks/test_block`, `blocks/test_instance_block`, `blocks/warped_wall_hanging_sign`, `blocks/warped_wall_sign`, `blocks/white_wall_banner`, `blocks/yellow_wall_banner`, `chests/camp`, `chests/desert_temple`, `chests/end_ship_treasure`, `chests/monument`, `chests/ruin`, `chests/temple`, `chests/trial_entrance`, `chests/village_house` |
 | 标签键 | 28 | `block:bamboo_logs`, `block:carpets`, `block:crimson_logs`, `block:deepslate_ores`, `block:hanging_signs`, `block:stone_ores`, `block:tall_flowers`, `block:warped_logs`, `block:wooden_fence_gates`, `item:bamboo_logs`, `item:carpets`, `item:crimson_logs`, `item:crops`, `item:deepslate_ores`, `item:equipment/chest`, `item:equipment/feet`, `item:equipment/head`, `item:equipment/legs`, `item:fuels`, `item:ice`, `item:mineable/pickaxe`, `item:music_discs`, `item:pressure_plates`, `item:seeds`, `item:sticks`, `item:stone_ores`, `item:tall_flowers`, `item:warped_logs` |
 
 
 ### 5.2 未实现官方类别与缺口
 
-1. **零匹配与低覆盖类别**：`potion`（0/48）、`damage_type`（0/51）、`dimension_type`（1/4，`the_end` 路径匹配）、`advancement`（0/1919）、`structure`（0/52）、`structure_template`（0/1511）、`structure_set`（0/21）、`game_rule`（0/59）、`root_command`（0/94）。引擎已提供原创药水/附魔/酿造/进度/效果运行时、16 条游戏规则与 28 条命令（`MVXW v3`/`MVPL v5` 持久化），但这些不计入官方路径覆盖；伤害类型、结构与官方完整数据模型仍待补齐。
-2. **低覆盖类别**：`recipe` 994/2107（47.18%）、`loot_table` 1151/1473（78.14%）、`sulfur_cube_archetype` 1/13（7.69%）、`jukebox_song` 1/23（4.35%）、`tag` 190/917（20.72%）。
-3. **官方未覆盖数量（O−M）**：方块 0、方块实体类型 0、物品 0、实体类型 0、状态效果 0、药水 48、附魔 0、伤害类型 51、粒子类型 0、声音事件 0、菜单 0、生物群系 0、维度类型 3、配方 1113、进度 1919、战利品表 322、结构类型 52、结构模板 1511、结构集 21、硫磺立方体原型 12、唱片曲目 22、游戏规则 59、根命令 94、标签（tag） 727。
+1. **零匹配与低覆盖类别**：`potion`（0/48）、`damage_type`（0/51）、`dimension_type`（1/4，`the_end` 路径匹配）、`advancement`（0/1919）、`structure`（0/52）、`structure_template`（0/1511）、`structure_set`（0/21）、`game_rule`（0/59）、`root_command`（0/94）。引擎已提供原创药水/附魔/酿造/进度/效果运行时、16 条游戏规则与 28 条命令（`MVXW v4`/`MVPL` v6 持久化），但这些不计入官方路径覆盖；伤害类型、结构与官方完整数据模型仍待补齐。
+2. **低覆盖类别**：`recipe` 994/2107（47.18%）、`loot_table` 1158/1473（78.62%）、`sulfur_cube_archetype` 1/13（7.69%）、`jukebox_song` 1/23（4.35%）、`tag` 190/917（20.72%）。
+3. **官方未覆盖数量（O−M）**：方块 0、方块实体类型 0、物品 0、实体类型 0、状态效果 0、药水 48、附魔 0、伤害类型 51、粒子类型 0、声音事件 0、菜单 0、生物群系 0、维度类型 3、配方 1113、进度 1919、战利品表 315、结构类型 52、结构模板 1511、结构集 21、硫磺立方体原型 12、唱片曲目 22、游戏规则 59、根命令 94、标签（tag） 727。
 4. **规范提示**：当前内置 `mods:*` 的自定义路径见 5.1 节表列；这些路径不自动计入官方路径匹配，但各自有独立的注册与测试。标签方面 `block:deepslate_ores`、`block:stone_ores`、`item:fuels`、`item:equipment/*` 等为当前自定义标签键。若未来将某个自定义路径对齐官方，应同步迁移全部引用与测试并更新本文档计数。
 
 ### 5.3 建议实现优先级（按阶段推进）
 
-1. **阶段 1：核心世界、地形与生物群系（门禁已达标）** — 生物群系 68/68（100.00%）、方块 1311/1311（100.00%）、物品 1686/1686（100.00%）、战利品表 1151/1473（78.14%）均超过阶段 1 阈值；已有 69 个生物群系定义与确定性气候群系源、冷暖洞穴与矿脉生成。剩余工作：数据驱动多噪声生物群系源、密度函数、噪声设置、放置特征、流体/方块状态属性、4 个维度类型与更完整的区块生成管线。
-2. **阶段 2：生存方块与物品（门禁已达标）** — 方块 1311/1311（100.00%）、物品 1686/1686（100.00%）、配方 994/2107（47.18%）、战利品表 1151/1473（78.14%）、方块实体类型 49/49（100.00%）、标签 190/917（20.72%）均超过阶段 2 阈值；已有木材、石材、深板岩、染色族、铜族、矿物/矿石、作物、食物、工作站、铁/铜工具与盔甲等家族。剩余工作：补齐配方/战利品表/标签的行为与数据覆盖（当前官方未覆盖配方 1113、战利品表 322、标签 727）。
+1. **阶段 1：核心世界、地形与生物群系（门禁已达标）** — 生物群系 68/68（100.00%）、方块 1311/1311（100.00%）、物品 1686/1686（100.00%）、战利品表 1158/1473（78.62%）均超过阶段 1 阈值；已有 69 个生物群系定义与确定性气候群系源、冷暖洞穴与矿脉生成。剩余工作：数据驱动多噪声生物群系源、密度函数、噪声设置、放置特征、流体/方块状态属性、4 个维度类型与更完整的区块生成管线。
+2. **阶段 2：生存方块与物品（门禁已达标）** — 方块 1311/1311（100.00%）、物品 1686/1686（100.00%）、配方 994/2107（47.18%）、战利品表 1158/1473（78.62%）、方块实体类型 49/49（100.00%）、标签 190/917（20.72%）均超过阶段 2 阈值；已有木材、石材、深板岩、染色族、铜族、矿物/矿石、作物、食物、工作站、铁/铜工具与盔甲等家族。剩余工作：补齐配方/战利品表/标签的行为与数据覆盖（当前官方未覆盖配方 1113、战利品表 315、标签 727）。
 3. **阶段 3：生物、AI 与实体（未达标）** — 实体类型 163/163（100.00%）、状态效果 41/41（100.00%）的路径覆盖已达 100%；基础物种 AI/自然生成、经验球、经验修补与状态效果运行时已实现，但伤害类型 0/51、官方药水 0/48 尚未注册；需要补齐官方数据、完整实体 AI 与属性修饰器行为。
-4. **阶段 4：工作站与红石（未达标）** — 方块实体类型 49/49（100.00%）与菜单 26/26（100.00%）的路径覆盖已达 100%，配方 994/2107（47.18%）已超过 45% 阈值；已有 52 个方块实体类型（49 个官方路径及自定义 `bed`、`cache`、`disc_chest`，含 `sign`、`hanging_sign`、`barrel`、`shulker_box`、`campfire`、`blast_furnace`、`smoker` 等）与工作站点内容；红石引擎已实现线路、活塞、侦测器、比较器/中继器、漏斗、投掷器/发射器、幽匿感测体等核心行为（见 `gameplay.md`），仍缺部分动画/交互界面与官方数据行为对齐。
-5. **阶段 5：下界、末地与结构（未达标）** — 生物群系 68/68（100.00%）与物品 1686/1686（100.00%）的路径覆盖已达 100%；本地世界组已有 3 个原创维度与传送门链接，但官方结构类型 0/52、结构模板 0/1511、维度类型 0/4 仍未注册；需要补齐 52 个结构类型及结构集、1511 个结构模板、官方维度类型、Boss 与末影龙战斗、末地城与远古城市等。
-6. **阶段 6：附魔、酿造、村民交易与进度（未达标）** — 附魔 43/43 的路径覆盖已达 100%，战利品表 1151/1473（78.14%）已超过阶段 6 的 75% 阈值；原创附魔效果、附魔台/酿造台、药水（48 定义）与 7 条基础进度运行时已实现（见 `gameplay.md`），但官方药水 0/48、官方进度 0/1919、配方 994/2107（47.18%）仍低于门槛；需要补齐官方进度/药水数据、村民职业/交易定义与交易组及剩余配方。
+4. **阶段 4：工作站与红石（未达标）** — 方块实体类型 49/49（100.00%）与菜单 26/26（100.00%）的路径覆盖已达 100%，配方 994/2107（47.18%）已超过 45% 阈值；已有 56 个方块实体类型（49 个官方路径及自定义 `bed`、`cache`、`disc_chest`、`cauldron`、`lava_cauldron`、`powder_snow_cauldron`、`water_cauldron`，含 `sign`、`hanging_sign`、`barrel`、`shulker_box`、`campfire`、`blast_furnace`、`smoker` 等）与工作站点内容；红石引擎已实现线路、活塞、侦测器、比较器/中继器、漏斗、投掷器/发射器、幽匿感测体等核心行为（见 `gameplay.md`），仍缺部分动画/交互界面与官方数据行为对齐。
+5. **阶段 5：下界、末地与结构（未达标）** — 生物群系 68/68（100.00%）与物品 1686/1686（100.00%）的路径覆盖已达 100%；本地世界组已有 3 个原创维度与传送门链接，但官方结构类型 0/52、结构模板 0/1511、维度类型 0/4 仍未注册；需要补齐 52 个官方结构类型及结构集、1511 个官方结构模板、官方维度类型、Boss 与末影龙战斗、试炼密室与远古城市等官方数据。
+6. **阶段 6：附魔、酿造、村民交易与进度（未达标）** — 附魔 43/43 的路径覆盖已达 100%，战利品表 1158/1473（78.62%）已超过阶段 6 的 75% 阈值；原创附魔效果、附魔台/酿造台、药水（48 定义）、13 职业村民/流浪商人交易、袭击与 7 条基础进度运行时已实现（见 `gameplay.md`），但官方药水 0/48、官方进度 0/1919、配方 994/2107（47.18%）仍低于门槛；需要补齐官方进度/药水数据、官方交易定义及剩余配方。
 7. **阶段 7：声音、界面、命令与规则（未达标）** — 声音事件 2049/2049、菜单 26/26、粒子 128/128 的路径覆盖已达 100%；原创 16 条游戏规则、28 条服务端命令/本地命令与界面交互已实现，但官方游戏规则 0/59、根命令 0/94 尚未注册；需要补齐官方规则/命令数据与剩余参数/权限行为，并最终补齐全部官方标签，使第 2 节全部官方类别达到 100% 路径/键覆盖。
 
 

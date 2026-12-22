@@ -1,11 +1,12 @@
 # ModVoxel 网络（`network` 模块）
 
 `network` 为 ModVoxel 实现独立开发的 TCP 专用服务器与客户端。线路协议为
-**`modvoxel:main`**，当前协议版本为 **1**；服务器对外声明的版本字符串为 **`0.1.0`**。
+**`modvoxel:main`**，当前协议版本为 **2**；服务器对外声明的版本字符串为 **`0.1.0`**。
 该协议与 Mojang/Minecraft 协议互不兼容，不提供加密或账户身份验证。
 
-当前协议版本 1 提供内容指纹登录、权威玩家物品栏与方块编辑、服务器权威的玩家生存/装备/消耗品/坠落伤害与方块使用、
-权威容器与工作站菜单交互、带组件负载的 `WireSlot`、实体同步、床重生点同步、经验/状态效果/进度/规则/命令同步以及按玩家划分的 `MVPL` v5 sidecar 持久化。
+当前协议版本 2 提供内容指纹登录、权威玩家物品栏与方块编辑、服务器权威的玩家生存/装备/消耗品/坠落伤害与方块使用、
+权威容器与工作站菜单交互、带组件负载的 `WireSlot`、实体同步、床重生点同步、经验/状态效果/进度/规则/命令同步、
+实体交互/载具控制/骑乘同步、村民排队交易/拒绝/关闭、活动袭击同步以及按玩家划分的 `MVPL` v6 sidecar 持久化。协议 v2 不保留旧版兼容。
 
 ## 1. 架构
 
@@ -13,7 +14,7 @@
 | --- | --- | --- |
 | 协议编解码 | `dev.modvoxel.network.protocol` | `PacketCodec` 负责帧处理与分发；`Packet` 保存不可变的数据包目录；负载编解码器按类别拆分（`SessionPayloadCodec`、`WorldPayloadCodec`、`PlayerPayloadCodec`、`ContainerPayloadCodec`、`EntityPayloadCodec`），共享 `PayloadValidation` 与 `ChunkWireCodec`；原始类型 `PacketReader`/`PacketWriter`、边界检查、有界 zlib、`ContentFingerprint`、`InventoryCodec`、`ContainerClickMode`。 |
 | 传输 | `dev.modvoxel.network.transport` | `PacketTransport`：带串行化写入的帧式套接字 I/O，由服务器会话与客户端共用。 |
-| 专用服务器 | `dev.modvoxel.network.server` | `DedicatedServer` 门面与共享状态；`ServerLifecycle`（启动/接受连接/关闭）、`ServerLoop`（有界命令队列与 20 TPS tick 循环）、每连接 `ClientSession`，以及 tick 线程服务 `PlayerService`、`SurvivalService`、`ContainerService`（工作站菜单、共享容器会话、修订号与动作校验）、`BlockEditService`、`ChunkStreamService`、`EntitySyncService`、`ExperienceService`、`PotionService`、`CommandService`、`ServerCommands` 与 `AccessLists`；`PlayerPersistence` 与 `PlayerDataCodec`/`PlayerDataStore`（`MVPL` 版本 5）；`ServerConfig`、`PlayerSurvival`、`PlayerRespawnPoint`、`PlayerSnapshot`，命令行入口 `DedicatedServerMain`。 |
+| 专用服务器 | `dev.modvoxel.network.server` | `DedicatedServer` 门面与共享状态；`ServerLifecycle`（启动/接受连接/关闭）、`ServerLoop`（有界命令队列与 20 TPS tick 循环）、每连接 `ClientSession`，以及 tick 线程服务 `PlayerService`、`SurvivalService`、`ContainerService`（工作站菜单、共享容器会话、修订号与动作校验）、`BlockEditService`、`ChunkStreamService`、`EntitySyncService`、`ExperienceService`、`PotionService`、`MerchantService`、`RaidService`、`EntityInteractionService`、`CommandService`、`ServerCommands` 与 `AccessLists`；`PlayerPersistence` 与 `PlayerDataCodec`/`PlayerDataStore`（`MVPL` 版本 6）；`ServerConfig`、`PlayerSurvival`、`PlayerRespawnPoint`、`PlayerSnapshot`，命令行入口 `DedicatedServerMain`。 |
 | 客户端 | `dev.modvoxel.network.client` | `NetworkClient` 门面、`ClientTransport`、`ClientStateStore`、`ClientPacketHandler`、不可变 `ClientState` 与状态记录（`BlockEditOutcome`、`SurvivalState`、`ItemUseState`、`BlockUseOutcome`、`RespawnPoint`、`OpenContainer`、`RemoteEntity`、`RemotePlayer`）、`ClientListener`、`ServerStatus`、`LoginRejectedException`，命令行入口 `NetworkClientMain`。 |
 
 `Packet` 仍是一个单独的文件，包含所有嵌套数据包记录的密封接口。Java 记录是 final 的，其
@@ -107,13 +108,13 @@ varint、截断的负载、未知数据包 id、尾随字节、无效 UTF-8 和�
 ### 握手与生命周期
 
 1. 登录前的第一个数据包必须是 `StatusRequest` 或 `Hello`（magic `0x4D564E50` `MVNP`，协议
-   版本 `1`，用户名，内容指纹）。
+   版本 `2`，用户名，内容指纹）。
 2. 服务器在 tick 线程上校验协议版本、用户名、内容指纹、重复用户名、容量、封禁列表与白名单（开启时），
    拒绝时在 `LoginRejected` 中返回明确原因，然后发送 `LoginAccepted`、`InventorySnapshot`、
    `EquipmentUpdate`（自身快照）、`PlayerSurvivalUpdate`（自身快照）、`RespawnPointUpdate`（已有或空床重生点），
    随后发送 `CommandCatalog`、权威 `GameRuleUpdate`、`WorldTimeUpdate`、`AdvancementSnapshot`、
    `PlayerExperienceUpdate` 与 `PlayerEffectsUpdate`，以及已有玩家的 `PlayerJoin` + 生存快照；
-   新玩家的加入/生存/装备信息会广播给其他人。已保存的 `MVPL` v5 sidecar 状态会在登录快照之前应用；
+   新玩家的加入/生存/装备信息会广播给其他人。已保存的 `MVPL` v6 sidecar 状态会在登录快照之前应用；
    新用户名获得全新默认值。
 3. 区块以半径上限 8 流式发送；初始可见实体快照在第一批区块之后发送。
    `PlayerJoin`/`PlayerLeave`/`PlayerMove` 广播给所有已登录客户端。
@@ -124,7 +125,7 @@ varint、截断的负载、未知数据包 id、尾随字节、无效 UTF-8 和�
    玩家数据记录（配置了持久化时），广播 `PlayerLeave`，并在停止时回复
    `Disconnect("Server shutting down")`。
 
-## 4. 数据包表（协议 1）
+## 4. 数据包表（协议 2）
 
 `id` 在线路上是 varint；字段按负载顺序排列。
 
@@ -189,6 +190,19 @@ varint、截断的负载、未知数据包 id、尾随字节、无效 UTF-8 和�
 | `0x38` | `PLAYER_EFFECTS_UPDATE` / `PlayerEffectsUpdate` | S→C | `long playerId`（>=0）、`long revision`（>=0）、`varint count`（0..64）、每条 `ResourceLocation effectId`、`varint durationTicks`（1..1,000,000）、`varint amplifier`（0..255）、`boolean ambient`、`boolean showParticles` | 效果 id 不得重复；服务端按 id 排序发送完整快照，仅发给该玩家。 |
 | `0x39` | `CONTAINER_ENCHANT` / `ContainerEnchant` | C→S | `long containerId`（>0）、`long revision`（>=0）、`varint offerIndex`（0..2） | 仅附魔台；选择当前候选，服务端重新校验等级/青金石/目标与 revision。 |
 | `0x3A` | `CONTAINER_ENCHANT_OFFERS` / `ContainerEnchantOffers` | S→C | `long containerId`（>0）、`long revision`（>=0）、`varint count`（0..3）、每条 `ResourceLocation enchantment`、`varint level`（1..255）、`varint cost`（1..255）、`zigzag varint selectedIndex`（-1 或 0..count-1） | 发送当前附魔候选；附魔 id 唯一、`selectedIndex` 在 `[-1, count-1]` 内，等级/经验花费有效。 |
+| `0x3B` | `ENTITY_INTERACT_REQUEST` / `EntityInteractRequest` | C→S | `long sequenceId`（>=0）、`varint entityId`、`u8 action`（1 INTERACT，2 MOUNT，3 DISMOUNT，4 OPEN_INVENTORY） | 服务端按距离/生存/载具座位校验；失败返回 `EntityInteractResult`。 |
+| `0x3C` | `ENTITY_INTERACT_RESULT` / `EntityInteractResult` | S→C | `long sequenceId`（>=0）、`boolean accepted`、`string reason`（≤256） | 每个交互请求均返回结果。 |
+| `0x3D` | `VEHICLE_CONTROL` / `VehicleControl` | C→S | `varint entityId`、`float forward`、`float strafe`、`boolean jumping` | 仅骑乘者有效；forward/strafe 限制在 `[-1, 1]`。 |
+| `0x3E` | `PLAYER_MOUNT_UPDATE` / `PlayerMountUpdate` | S→C | `long playerId`（>=0）、`long revision`（>=0）、`varint vehicleEntityId`（0 表示未骑乘）、`varint seat`（0..1，未骑乘须为 0） | 玩家骑乘状态变化时定向发送；座位随实体同步。 |
+| `0x3F` | `MERCHANT_OPEN_REQUEST` / `MerchantOpenRequest` | C→S | `varint entityId` | 存活、触及距离与职业（`villager`/`wandering_trader`）校验通过后打开交易会话；失败返回 `MerchantOpenRejected`。 |
+| `0x40` | `MERCHANT_OPEN` / `MerchantOpen` | S→C | `long tradeId`（>0）、`varint entityId`、`ResourceLocation profession`、`varint level`（1..5）、`varint xp`（0..100000）、`varint reputation`（-10000..10000）、`long revision`（>=0）、`varint count`（0..32）、`MerchantOfferEntry[count]`、`zigzag varint selectedIndex`（-1 或 0..count-1） | `MerchantOfferEntry` 包含 `WireSlot inputA`、`costA`（1..999）、`WireSlot inputB`、`costB`（无第二输入须为 0）、`WireSlot output`、`maxUses`、`uses`、`xp`、`boolean outOfStock`（须与 uses 一致）；打开时关闭已有容器/交易。 |
+| `0x41` | `MERCHANT_SELECT` / `MerchantSelect` | C→S | `long tradeId`（>0）、`long revision`（>=0）、`varint offerIndex`（0..31） | 选择当前报价，成功时广播 `MerchantUpdate`。 |
+| `0x42` | `MERCHANT_TRADE` / `MerchantTrade` | C→S | `long tradeId`（>0）、`long revision`（>=0）、`varint offerIndex`（0..31）、`boolean shift` | 执行单次或 Shift 批量交易；服务端权威扣除输入、发放输出（溢出掉落）、经验/等级/声望/疲劳并广播更新；失败返回 `MerchantReject`。 |
+| `0x43` | `MERCHANT_UPDATE` / `MerchantUpdate` | S→C | `long tradeId`（>0）、`long revision`（>=0）、`ResourceLocation profession`、`varint level`（1..5）、`varint xp`、`varint reputation`、`varint count`（0..32）、`MerchantOfferEntry[count]`、`zigzag varint selectedIndex`（-1 或 0..count-1） | 报价/选择变化的权威快照。 |
+| `0x44` | `MERCHANT_CLOSE` / `MerchantClose` | 双向 | `long tradeId`（>0）、`string reason`（≤256） | 客户端关闭请求或服务器通知（死亡、断线、超距、打开其它界面、停止）。 |
+| `0x45` | `MERCHANT_REJECT` / `MerchantReject` | S→C | `long tradeId`（>0）、`long revision`（>=0）、`zigzag varint offerIndex`（-1 或 0..31）、`string reason`（≤256） | 拒绝且不修改状态；过期 revision 触发重新同步。 |
+| `0x46` | `RAID_UPDATE` / `RaidUpdate` | S→C | `long revision`（>=0）、`varint count`（0..8）、`RaidEntry[count]` | `RaidEntry` 包含 `raidId`、`BlockPos center`、`badOmenLevel`（1..5）、`currentWave`、`totalWaves`（1..16）、`status`（PREPARING/ACTIVE/VICTORY/DEFEAT）、`raidersAlive`、`defendersAlive`、`totalHealth`（>=0）、`durationTicks`（>=0）、`radius`（1..256）；空列表表示没有活动袭击，仅在变化时广播。 |
+| `0x47` | `MERCHANT_OPEN_REJECTED` / `MerchantOpenRejected` | S→C | `varint entityId`、`string reason`（≤256） | 打开交易失败；已有界面保持打开。 |
 
 方向/状态不符合假设的数据包以及未知 id 均属于协议错误。
 
@@ -274,14 +288,14 @@ saturation（上限 20/新 food）、发送 `InventorySnapshot`、`UseItemResult
 其他方块调用 `BlockActions.useBlock`，成功返回 `UseBlockResult(true)`，有物品栏变化时先发送
 `InventorySnapshot`；无使用行为返回 `UseBlockResult(false, "Block has no use action")`。
 
-### 玩家 sidecar（`MVPL` 版本 5）
+### 玩家 sidecar（`MVPL` 版本 6）
 
 `PlayerDataStore` 在 `GameRuntime.save` 对应世界存档旁写入 `<save>.players`，文件头为大端
-magic `MVPL`（`0x4D56504C`）、格式版本 `5`、有效负载长度、对有效负载计算的 32 字节 SHA-256
-摘要及有效负载；读取时严格校验 magic、版本、长度、摘要与尾部字节，任何非 `5` 的版本
+magic `MVPL`（`0x4D56504C`）、格式版本 `6`、有效负载长度、对有效负载计算的 32 字节 SHA-256
+摘要及有效负载；读取时严格校验 magic、版本、长度、摘要与尾部字节，任何非 `6` 的版本
 均以 `Unsupported player data version` 拒绝，无兼容迁移。有效负载按小写用户名排序，
 每个玩家保存位置/旋转/手持槽、生存字段（health/food/saturation/exhaustion/air/dead）、36 槽物品栏、
-6 槽装备、可选床重生点（present 标志、维度、坐标）、进度快照、累计经验值与按效果 id 排序的活动状态效果；
+6 槽装备、可选床重生点（present 标志、维度、坐标）、进度快照、累计经验值、按效果 id 排序的活动状态效果与袭击胜利计数；
 物品槽位使用 `WireSlot` 同构的 `int count` + `int componentLength` + `DataComponentCodec` 负载，
 完整保留组件，并校验物品、堆叠、组件规范化、经验范围、效果持续时间/放大器与装备兼容性。有效负载与
 解码错误快速失败，保存使用临时文件与原子替换。`PlayerSnapshot` 与 `DedicatedServer.playerRespawnPoint`
@@ -401,7 +415,7 @@ finalDamage = amount * (1 - effectiveArmor / 25)
   每 tick 推进，每瓶耗时 400 tick，完成时通过组件写入药水效果并发送槽位与效果更新。
 - 成功动作对变更槽位广播 `ContainerSlotUpdate`（所有查看者共享新 revision）、仅向操作者
   发送 `ContainerCursorUpdate`，玩家物品栏变化时向操作者发送完整 `InventorySnapshot`；
-   丢弃的溢出堆栈由服务端生成物品实体。持久方块实体内容随世界保存（MVXW v3）。经验/附魔消耗递增
+   丢弃的溢出堆栈由服务端生成物品实体。持久方块实体内容随世界保存（MVXW v4）。经验/附魔消耗递增
    玩家经验 revision 并广播 `PlayerExperienceUpdate`，状态效果变化广播 `PlayerEffectsUpdate`；关闭
    附魔台时回写未消耗输入并发送权威经验快照。
 
@@ -476,7 +490,7 @@ finalDamage = amount * (1 - effectiveArmor / 25)
 
 ```
 int   magic = 0x4D56504C ("MVPL")
-int   version = 5
+int   version = 6
 int   payloadLength (0 .. 16 MiB)
 byte[32] SHA-256(payload)
 byte[payloadLength] payload
@@ -505,14 +519,14 @@ repeat playerCount times (sorted by normalized username):
     (1..1,000,000), int amplifier (0..effect.maxAmplifier)
 ```
 
-`components` 使用与 `WireSlot`、MVXW v3 相同的 `DataComponentCodec` 规范化负载（版本字节、按类型
+`components` 使用与 `WireSlot`、MVXW v4 相同的 `DataComponentCodec` 规范化负载（版本字节、按类型
 id 排序的组件条目与值树），读取时验证长度、组件类型、值域、物品、最大堆叠数、伤害组件与装备兼容性。
 用户名以小写存储，登录时不区分大小写匹配（登录显示名称保留）。保存是确定性的（玩家按键
 排序），先原子写入临时文件再移动到目标位置，在每次玩家断开连接以及服务器停止时执行（在关闭
 容器并返回光标物品之后）。停止时先保存世界，再保存玩家 sidecar。
 
 加载是严格的，服务器启动时会在以下任一情况下快速失败并抛出 `IOException`，其中包含文件
-名和原因：文件过大/截断、magic/version 错误（仅接受版本 5）、长度不匹配、校验和错误、
+名和原因：文件过大/截断、magic/version 错误（仅接受版本 6）、长度不匹配、校验和错误、
 负载尾部多余字节、无效/重复/非小写用户名、位置非有限/越界或世界 Y 边界错误、角度/手持槽/
 生存值越界、死亡标志不一致、未知/未注册物品、堆叠数量/组件无效、物品栏槽位数错误、被
 `Equipment.canEquip` 拒绝的装备堆叠、无效进度/经验或效果条目，或无法读取的物品/字符串。恢复的玩家会获得其位置、角度、手持槽、36 槽物品
@@ -538,7 +552,7 @@ id 排序的组件条目与值树），读取时验证长度、组件类型、�
  玩家的脚部单元和头部单元（`floor(y + 1.8 * 0.85)`）均位于非液体、非固体的可站立空间，
  由此将出生点放在干燥空气中（在海洋列上位于水面之上）。
 
-CLI `DedicatedServerMain`（选项相同；`--help` 退出码为 0，用法信息报告协议 1）：
+CLI `DedicatedServerMain`（选项相同；`--help` 退出码为 0，用法信息报告协议 2）：
 
 ```
 --bind <host> --port <port> --mods <directory> --seed <long> --save <file>
@@ -546,7 +560,7 @@ CLI `DedicatedServerMain`（选项相同；`--help` 退出码为 0，用法信�
 ```
 
 错误/未知/重复/缺失/无效参数会以退出码 2 退出；启动失败（包括损坏的玩家 sidecar）以退出码
-1 退出。启动行会报告绑定地址、协议 `modvoxel:main` v1、最大玩家数和区块半径。关闭钩子通过
+1 退出。启动行会报告绑定地址、协议 `modvoxel:main` v2、最大玩家数和区块半径。关闭钩子通过
 `DedicatedServer.stop()` 处理 Interrupt/SIGTERM。
 
 客户端状态 CLI：`NetworkClientMain status [--host 127.0.0.1] [--port 25565] [--timeout-ms 3000]`
@@ -554,7 +568,7 @@ CLI `DedicatedServerMain`（选项相同；`--help` 退出码为 0，用法信�
 
 ## 11. 客户端 API
 
-`NetworkClient` 暴露全部协议 1 操作，包括：
+`NetworkClient` 暴露全部协议 2 操作，包括：
 
 - `sendMove(x, y, z, yaw, pitch)` / `sendMove(x, y, z, yaw, pitch, onGround, flying)` — 发送
   `ClientMove`，后者携带落地/飞行标记。
@@ -603,24 +617,24 @@ stderr。`await(Predicate<ClientState>, Duration)` 和 `awaitDisconnected(Durati
 （`modvoxel.baseJar` 仍可用于聚焦的单模组检查）。
 
 集成测试共享 `NetworkIntegrationTestBase`（工作区/模组 jar 夹具、服务器/客户端辅助方法、
-`RecordingListener` 和原始帧连接），共 **29 项测试**：
+`RecordingListener` 和原始帧连接），共 **31 项测试**：
 
-- 集成测试：`ConnectionIntegrationTest`（2：状态/登录/区块/聊天/移动/断开与协议拒绝；流体流动级别/下落状态广播）、`InventoryAndBlockEditIntegrationTest`（3：物品栏快照/手持槽/权威同步、方块编辑与序列校验；放置替换水/岩浆源与流动状态；放置到水源后邻接流体更新与客户端区块重建）、`SurvivalIntegrationTest`（1：生存默认值/更新/护甲/死亡/重生/疲劳/溺水/再生）、`SurvivalActionIntegrationTest`（4：服务端权威消耗品完成/取消/食物已满拒绝；死亡掉落、床重生与重生点持久化；`keepInventory` 保留物品；权威坠落伤害与落地/飞行标志）、`ContainerIntegrationTest`（1：箱子与熔炉点击/查看者/拒绝/重同步）、`WorkstationIntegrationTest`（1：工作台合成、拖拽、丢弃、快捷栏交换、切石选择与组件同步）、`EntitySyncIntegrationTest`（1：实体生成/更新/移除/可见性）、`MobEntitySyncIntegrationTest`（1：基础模组生物生成可见与死亡移除）、`PersistenceIntegrationTest`（1：`MVPL` v5 sidecar 持久化/恢复、损坏或旧版本快速失败）、`ProgressionIntegrationTest`（3：附魔台扣经验并应用候选、经验与活动效果跨服务器重启持久化、经验球同步与药水饮用/丢弃权威状态）与 `DedicatedServerMainTest`（1：CLI/环境变量优先级、启动、状态 ping 与优雅停止）。
+- 集成测试：`ConnectionIntegrationTest`（2：状态/登录/区块/聊天/移动/断开与协议拒绝；流体流动级别/下落状态广播）、`InventoryAndBlockEditIntegrationTest`（3：物品栏快照/手持槽/权威同步、方块编辑与序列校验；放置替换水/岩浆源与流动状态；放置到水源后邻接流体更新与客户端区块重建）、`SurvivalIntegrationTest`（1：生存默认值/更新/护甲/死亡/重生/疲劳/溺水/再生）、`SurvivalActionIntegrationTest`（4：服务端权威消耗品完成/取消/食物已满拒绝；死亡掉落、床重生与重生点持久化；`keepInventory` 保留物品；权威坠落伤害与落地/飞行标志）、`ContainerIntegrationTest`（1：箱子与熔炉点击/查看者/拒绝/重同步，修订号敏感断言已避免燃料消耗导致的竞态）、`WorkstationIntegrationTest`（1：工作台合成、拖拽、丢弃、快捷栏交换、切石选择与组件同步）、`EntitySyncIntegrationTest`（1：实体生成/更新/移除/可见性）、`MobEntitySyncIntegrationTest`（1：基础模组生物生成可见与死亡移除）、`PersistenceIntegrationTest`（1：`MVPL` v6 sidecar 持久化/恢复、损坏或旧版本快速失败）、`ProgressionIntegrationTest`（3：附魔台扣经验并应用候选、经验与活动效果跨服务器重启持久化、经验球同步与药水饮用/丢弃权威状态）、`MerchantAndRaidIntegrationTest`（2：交易会话/拒绝/关闭/袭击同步）与 `DedicatedServerMainTest`（1：CLI/环境变量优先级、启动、状态 ping 与优雅停止）。
 - 协议与编解码测试：`PrimitiveCodecTest`（2：含 `WireSlot` 数据组件往返与畸形拒绝）、`PacketRoundTripTest`（1：数据包往返与构造边界）、`MalformedFrameAndChunkCodecTest`（1）、`MalformedGameplayPacketsTest`（1：含 `ClientMove` 标志等非法值拒绝）、`ContentFingerprintTest`（1）与 `InventoryCodecTest`（2：含组件规范化与错误物品/堆叠拒绝）。
-- 服务器 sidecar 测试：`PlayerDataCodecTest`（1：`MVPL` v5 严格组件与经验/效果负载往返、堆叠与效果值域校验、旧版本拒绝、畸形组件快速失败）；`ProgressionIntegrationTest` 另覆盖 `MVPL` v5 的经验/效果跨重启恢复。
+- 服务器 sidecar 测试：`PlayerDataCodecTest`（1：`MVPL` v6 严格组件与经验/效果/袭击次数负载往返、堆叠与效果值域校验、旧版本拒绝、畸形组件快速失败）；`ProgressionIntegrationTest` 另覆盖 `MVPL` v6 的经验/效果跨重启恢复。
 - 默认配置资源测试：`ServerDefaultsTest`（1：`modvoxel:network/server-defaults.json` 的加载/缓存、与 `ServerConfig` 默认值一致性、缺失/尾随/重复键/未知字段/类型/范围错误快速失败）。
 
 最终干净构建（JDK 25、Gradle 9.9.4）通过 `./gradlew clean build verifyContentPacks verifyThemeOwnership verifyVersionMetadata --console=plain`：
-344 个可执行任务（333 executed、11 up-to-date）、441 项测试（0 失败 / 0 错误 / 0 跳过）、33/33 个模块资源校验通过、
-Android lint 0 错误 / 7 警告；debug APK 为 **2,341,561 B**（SHA-256
-`14180b3c0f3cce434e263b9591701537c3b36cc3b38d97317f08e2769865a009`），未签名 release APK 为
-**1,594,968 B**（SHA-256 `744acc7e680d9bd2d3ed32d31bd65594e21fcf65e3e6e524cb6cea9aa9cc2db2`）；
-水视图 30 帧通过（`Rendered 30 frames in 662 ms; chunks=169 meshes=205 visibleChunks=88 visibleTriangles=177772 uploads=159 particles=113`）。
-证据位于 `.work/mechanics-final-verify/`。
+344 个可执行任务（333 executed、11 up-to-date）、459 项测试（0 失败 / 0 错误 / 0 跳过）、33/33 个模块资源校验通过、
+Android lint 0 错误 / 7 警告；debug APK 为 **2,451,413 B**（SHA-256
+`e47e8f22dcf2f3f99e14e6e96b856d32787d856b535acf61d4425b1b46526e53`），未签名 release APK 为
+**1,666,604 B**（SHA-256 `7682bcb3e22d22b5c30d88ad9ef7dc58fb617a3388c7f1d25465567d91b21931`）；
+水视图 30 帧通过（`Rendered 30 frames in 793 ms; chunks=169 meshes=53 visibleChunks=29 visibleTriangles=20278 uploads=38 particles=113`）。
+证据位于 `.work/round4-final/`。
 
 ## 13. 限制与剩余缺口
 
-- 仅支持原创协议 1；与 Mojang 协议互不兼容，不提供加密、身份验证/账户或
+- 仅支持原创协议 2；与 Mojang 协议互不兼容，不提供加密、身份验证/账户或
   注册表内容传输（仅指纹；要求模组匹配）。
 - 服务器玩家使用独立于引擎 `Entity` 的服务器侧玩家记录：网络玩家不发布 `ArmorDamageEvent`
   和 `EquipmentChangeEvent`，服务器不运行玩家 AI/物理/碰撞，客户端移动由客户端处理；权威坠落伤害
@@ -632,14 +646,14 @@ Android lint 0 错误 / 7 警告；debug APK 为 **2,341,561 B**（SHA-256
   渲染器，服务端生存状态仅在 `NetworkClient` 状态与回调中同步。
 - 容器与工作站菜单支持箱子/通用容器、熔炉族（按 `SMELTING`/`BLASTING`/`SMOKING` 配置）、工作台、
   切石机、砂轮、铁砧、锻造台、织布机、制图台、制箭台、讲台、附魔台与服务端权威酿造台；当前边界包括
-  炼药锅液位/交互、部分弓/三叉戟/重锤专属附魔行为、随机铁砧重铸、村民交易、容器动画/历史记录，以及
+  部分弓/三叉戟/重锤专属附魔行为、随机铁砧重铸、容器动画/历史记录，以及
   没有空闲槽位时光标/临时输入溢出生成的 `ItemEntity` 依赖已注册物品实体类型。高炉/烟熏炉通过配置烹饪方法工作。
 - 实体同步覆盖 128 个方块范围内的生成/更新/移除可见性，以及 flags/health/物品堆叠生成 +
   物品数量更新；装备/效果/方块实体实体以及生成后的完整物品标识/组件更新不会同步。实体更新基于
   变化阈值并按 tick 发送，不做增量压缩；没有插值或客户端预测。
-- 玩家数据 sidecar 以 `MVPL` 版本 5 保存小写用户名、位置/旋转、手持槽、生存字段、带组件负载的物品栏/装备、
-  床重生点、进度、累计经验与活动状态效果；任何非 5 版本直接拒绝且无兼容迁移。打开的容器、光标与实体归属不会保存。
-  世界持久化使用引擎 MVXW v3 格式，不包含玩家记录；本地世界组可保存 3 个维度，网络会话仍使用单一维度。
+- 玩家数据 sidecar 以 `MVPL` 版本 6 保存小写用户名、位置/旋转、手持槽、生存字段、带组件负载的物品栏/装备、
+  床重生点、进度、累计经验、活动状态效果与袭击胜利计数；任何非 6 版本直接拒绝且无兼容迁移。打开的容器、光标与实体归属不会保存。
+  世界持久化使用引擎 MVXW v4 格式，不包含玩家记录；本地世界组可保存 3 个维度，网络会话仍使用单一维度。
 - 没有桌面/Android 渲染器集成，没有加密/TLS，没有资源包注册表同步，没有显式的区块卸载
   数据包；固定出生列 `(8, 8)` 按 §10 所述抬升到干燥空气中。
 
@@ -670,5 +684,5 @@ Android lint 0 错误 / 7 警告；debug APK 为 **2,341,561 B**（SHA-256
   `brew_time` 推进。客户端 `ClientState` 保存命令/规则/时间天气/进度/经验/效果及 revision，
   `ClientListener` 的 `onExperienceChanged` 与 `onEffectsChanged` 默认回调在同步后触发。
 - 进度定义资源 `modvoxel.base:data/advancements.tsv` 在 `GameRuntime`/服务端初始化时严格加载，`/reload` 重新校验；
-  进度、规则、时间/天气、经验与效果随 `MVXW v3` / `MVPL v5` 持久化；`/experience` 支持 `add`/`set`/`query`
+  进度、规则、时间/天气、经验、效果与袭击胜利计数随 `MVXW v4` / `MVPL v6` 持久化；`/experience` 支持 `add`/`set`/`query`
   与 `points`/`levels`，经验扣除与奖励在服务端权威结算并同步客户端。

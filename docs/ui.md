@@ -51,7 +51,7 @@ UI 的主题、默认值、布局、语言、字体、字形与图标颜色全�
 
 `UiJson` 是主题、默认值、布局与字形共用的严格 RFC 8259 解析器：拒绝重复对象键、尾随内容、非法转义、未转义控制字符、非标准数字（前导加号、前导零、缺失整数位、NaN/Infinity）与非法字面量；解析错误携带资源标识与 `$` 字段路径。图标、视觉与液体配置通过 `StrictJson` 执行同样的严格校验，缺失资源、非法 UTF-8 与字段/值域错误在加载时快速失败，错误携带资源位置与字段路径；解析结果缓存为不可变快照，绘制与布局算法保留在代码中。
 
-核心 UI 资源当前共 **23 个文件**（6 个 TSV、15 个 JSON、2 个 TXT），均位于 `modules/client-core/src/main/resources/modvoxel/ui/`；Android APK 最终资源包含 135 个条目（588,747 B），其中 74 个模组数据 TSV 与 23 个 UI 资源，22 个模组描述符汇总的 `assets/modvoxel/bundled-mods.json` 为 10,672 B。完整资源统计以 [`resources.md`](resources.md) 与最终验证记录为准。
+核心 UI 资源当前共 **23 个文件**（6 个 TSV、15 个 JSON、2 个 TXT），均位于 `modules/client-core/src/main/resources/modvoxel/ui/`；Android APK 最终资源包含 135 个条目（589,900 B），其中 75 个模组/归属数据 TSV 与 23 个 UI 资源，22 个模组描述符汇总的 `assets/modvoxel/bundled-mods.json` 为 10,672 B。完整资源统计以 [`resources.md`](resources.md) 与最终验证记录为准。
 
 ## 视口、DPI 与响应式布局（`UiViewport`）
 
@@ -205,14 +205,14 @@ UiTheme midnight = ui.registerTheme("samplemod:midnight", UiTheme.DARK.withId("s
 ./gradlew :client-core:test :desktop:test
 ./gradlew :desktop:runClient --args="--mods .work/desktop-run/mods --backend opengl \
   --width 960 --height 540 --frames 24 --seed 42 --demo \
-  --screen title --screenshot .work/mechanics-final-verify/title-960.png"
+  --screen title --screenshot .work/round4-final/title-960.png"
 ```
 使用 `--frames 24`（或更多）以获得稳定后的截图：界面进入/退出过渡最长需要 `motion().normalMs`（200 ms），因此 6 帧截图会捕捉到淡入淡出中途的半透明状态。
 对于实时调整大小/DPI 冒烟测试，请运行：
 
 ```bash
 ./gradlew :desktop:runClient --args="--mods .work/desktop-run/mods --backend opengl \
-  --resize-test --screen title --screenshot .work/mechanics-final-verify/title-resize.png"
+  --resize-test --screen title --screenshot .work/round4-final/title-resize.png"
 ```
 
 每个阶段打印一行 `RESIZE stage=...`（包含 `requested`、实际 `framebuffer`、虚拟画布尺寸、缩放和操作系统内容缩放），写入 `title-resize-{1..5}m{height}.png`，并以 `RESIZE-TEST OK stages=5 screenshots=5` 结束。
@@ -239,7 +239,7 @@ UiTheme midnight = ui.registerTheme("samplemod:midnight", UiTheme.DARK.withId("s
 - `WorkstationContainerUiTest`（2 项）— 真实工作台菜单的 3×3 合成、Shift 批量合成、光标/槽位点击与无障碍槽位 ID，以及切石机结果选项按钮和可用性。
 - `UiInputMappingTest`（`desktop`，1 项）— GLFW↔UI 按键映射和默认按键绑定往返；`ClientOptionsTest`（3 项）覆盖所有 `--screen` 取值、`--theme/--ui-scale auto/--language`、`--resize-test` 和 `--no-config`；`ClientSettingsStoreTest`（1 项）覆盖持久化往返和损坏/缺失文件回退。
 
-最终验证证据位于 `.work/mechanics-final-verify/`：`client-core` 172 项、`desktop` 22 项测试通过；`:desktop:runClient` 以 `--backend opengl --width 960 --height 540 --frames 5 --seed 42 --screen settings` 在最终 22 模组构建上渲染 5 帧设置界面并通过（`Loaded 22 mod(s)`、`screen=SETTINGS`、`Rendered 5 frames`，截图 `opengl-settings.png`）；OpenGL 与 Vulkan 各完成 3 帧冒烟（22 模组、640x360、seed 42）；水视图 30 帧通过（`Rendered 30 frames in 662 ms; chunks=169 meshes=205 visibleChunks=88 visibleTriangles=177772 uploads=159 particles=113`，截图 `water-view-30.png`）。完整结果见 [`testing.md`](testing.md) 与 [`android.md`](android.md)；GLES 运行期当前环境缺 EGL 库，GLES 着色器语法由 `glslangValidator` 校验。
+最终验证证据位于 `.work/round4-final/`：`client-core` 177 项、`desktop` 22 项测试通过；`:desktop:runClient` 以 `--backend opengl --width 960 --height 540 --frames 5 --seed 42 --screen settings` 在最终 22 模组构建上渲染 5 帧设置界面并通过（`Loaded 22 mod(s)`、`screen=SETTINGS`、`Rendered 5 frames in 349 ms`，截图 `opengl-settings.png`）；OpenGL 与 Vulkan 各完成 3 帧冒烟（22 模组、640x360、seed 42，分别 `Rendered 3 frames in 416 ms` 与 `573 ms`）；水视图 30 帧通过（`Rendered 30 frames in 793 ms; chunks=169 meshes=53 visibleChunks=29 visibleTriangles=20278 uploads=38 particles=113`，截图 `water-view-30.png`）。完整结果见 [`testing.md`](testing.md) 与 [`android.md`](android.md)；GLES 运行期当前环境缺 EGL 库，GLES 着色器语法由 `glslangValidator` 校验。
 
 以下为可重新生成的界面画廊截图清单，覆盖 960x540、1280x720 以及（选定界面）1920x1080，并涵盖 OpenGL、Vulkan 与 GLES/ANGLE：
 

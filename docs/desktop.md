@@ -80,13 +80,13 @@
   --screenshot .work/render-smoke/opengl-demo.png"
 ./gradlew :desktop:runClient --args="--backend opengl --mods .work/desktop-run/mods \
   --width 960 --height 540 --frames 6 --seed 42 --demo \
-  --screen title --screenshot .work/mechanics-final-verify/title-960.png"
+  --screen title --screenshot .work/round4-final/title-960.png"
 
 # Benchmark, resize smoke, sign/IME demonstration and headless audio self-test
 ./gradlew :desktop:runClient --args="--backend opengl --mods .work/desktop-run/mods \
   --width 1280 --height 720 --frames 240 --benchmark --demo --seed 42 --time-of-day 0.30"
 ./gradlew :desktop:runClient --args="--backend opengl --mods .work/desktop-run/mods \
-  --resize-test --no-config --screen title --screenshot .work/mechanics-final-verify/title-resize.png"
+  --resize-test --no-config --screen title --screenshot .work/round4-final/title-resize.png"
 ./gradlew :desktop:runClient --args="--backend vulkan --mods .work/desktop-run/mods \
   --width 1280 --height 720 --frames 30 --screen sign --screenshot .work/text-expansion/vulkan-sign.png"
 ./gradlew :desktop:runClient --args="--audio-test"

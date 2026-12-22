@@ -173,13 +173,13 @@ Android 源码编译与单元测试包含在最终干净构建验证中；完整
 
 ## 当前验证
 
-最终干净构建与冒烟日志位于 `.work/mechanics-final-verify/`；完整构建与测试计数见 [`testing.md`](testing.md)。最终 `client-core` 172 项（含 UI/水体/水下遮罩/红石状态视觉与工作站容器界面回归测试）、`desktop` 22 项测试全部通过，构建加载 22 个可加载内容包并冻结注册表。
+最终干净构建与冒烟日志位于 `.work/round4-final/`；完整构建与测试计数见 [`testing.md`](testing.md)。最终 `client-core` 177 项（含 UI/水体/水下遮罩/红石状态视觉、工作站容器界面与植物视觉回归测试）、`desktop` 22 项测试全部通过，构建加载 22 个可加载内容包并冻结注册表。
 
-- OpenGL 3.3：`opengl-smoke.log` / `opengl-smoke.png` — 640x360、种子 42、22 模组下 3 帧捕获通过。
-- Vulkan：`vulkan-smoke.log` / `vulkan-smoke.png` — 640x360、种子 42、22 模组下 3 帧捕获通过。
-- 设置界面：`settings-smoke.log` / `opengl-settings.png` — 960x540、22 模组下 5 帧捕获通过（`screen=SETTINGS`）。
-- 水视图：`water-view.log` / `water-view-30.png` — 640x360、种子 42、22 模组下 30 帧捕获通过（`Rendered 30 frames in 662 ms; chunks=169 meshes=205 visibleChunks=88 visibleTriangles=177772 uploads=159 particles=113`）。
-- 截图位于 `.work/mechanics-final-verify/{opengl-smoke,vulkan-smoke,opengl-settings,water-view-30}.png`。
+- OpenGL 3.3：`opengl-smoke.log` / `opengl-smoke.png` — 640x360、种子 42、22 模组下 3 帧捕获通过（`Rendered 3 frames in 416 ms`）。
+- Vulkan：`vulkan-smoke.log` / `vulkan-smoke.png` — 640x360、种子 42、22 模组下 3 帧捕获通过（`Rendered 3 frames in 573 ms`）。
+- 设置界面：`opengl-settings.log` / `opengl-settings.png` — 960x540、22 模组下 5 帧捕获通过（`Rendered 5 frames in 349 ms`，`screen=SETTINGS`）。
+- 水视图：`water-view-30.log` / `water-view-30.png` — 640x360、种子 42、22 模组下 30 帧捕获通过（`Rendered 30 frames in 793 ms; chunks=169 meshes=53 visibleChunks=29 visibleTriangles=20278 uploads=38 particles=113`）。
+- 截图位于 `.work/round4-final/{opengl-smoke,vulkan-smoke,opengl-settings,water-view-30}.png`。
 - 着色器与水面契约：`WaterShaderContractTest` 与 `WaterShaderResourcesTest` 验证 GL/GLES/Vulkan 地形片元着色器的图块局部双线性采样、静态 `flowUv` 足迹 LOD、远端图块平均色、连续时间相位与非水下 `gl_FrontFacing` 背面剔除契约；`ChunkMesherTest` 覆盖岸线 culling/侧壁，`SceneRendererResizeTest` 覆盖选中轮廓/裂纹先于半透明水体的提交顺序。GLES 运行期当前环境缺 EGL 库，GLES 着色器语法由 `glslangValidator` 校验，OpenGL/Vulkan 运行截图已核验。
 
 ## 液体材质扩展指南（面向未来）
