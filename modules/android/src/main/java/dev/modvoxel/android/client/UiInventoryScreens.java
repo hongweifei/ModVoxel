@@ -10,6 +10,8 @@ import dev.modvoxel.api.registry.Registry;
 import dev.modvoxel.client.ui.ContainerModel;
 import dev.modvoxel.client.ui.ContainerScreen;
 import dev.modvoxel.client.ui.InventoryScreenView;
+import dev.modvoxel.client.ui.TradeModel;
+import dev.modvoxel.client.ui.TradeScreen;
 import dev.modvoxel.engine.menu.MenuOpenException;
 import dev.modvoxel.engine.menu.WorkstationMenu;
 
@@ -65,7 +67,28 @@ final class UiInventoryScreens {
         Log.i(GameRenderer.TAG, "Opened workstation screen " + menu.type());
     }
 
-     void openTab(int tab) {
+     void openTrade(int entityId) {
+        ClientSession session = renderer.session;
+        if (ui.uiHost == null || ui.uiHost.topScreen() != null || session.inventoryScreen == null
+                || session.runtime == null || session.player == null) {
+            return;
+        }
+        var entity = session.runtime.world().entity(entityId).orElse(null);
+        if (entity == null || !entity.isAlive()) {
+            Log.w(GameRenderer.TAG, "Trade target is unavailable: " + entityId);
+            return;
+        }
+        Registry<Item> items = session.runtime.registries().registry(Registries.ITEM);
+        TradeModel model = TradeModel.local(
+                session.runtime.world(), entity, session.player.inventory(), items);
+        renderer.touchControls.cancel();
+        session.player.resetTargeting();
+        ui.uiHost.push(new TradeScreen(model, session.atlas, ui::onGameplayScreenClosed));
+        ui.refreshModalState();
+        Log.i(GameRenderer.TAG, "Opened trade screen for entity " + entityId);
+    }
+
+    void openTab(int tab) {
         request();
         if (ui.uiHost != null && ui.uiHost.topScreen() instanceof InventoryScreenView view) {
             view.selectTab(tab);

@@ -141,6 +141,10 @@ final class FrameLoop {
                 if (workstationTarget != null) {
                     ui.inventory.openWorkstation(workstationTarget);
                 }
+                int tradeTarget = player.pollTradeOpenRequest();
+                if (tradeTarget > 0) {
+                    ui.inventory.openTrade(tradeTarget);
+                }
             }
             if (!ui.pauseOpen() && !ui.signEditor.isOpen()) {
                 player.particles().update(advance.deltaSeconds(), this::solidAt);

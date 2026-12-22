@@ -23,6 +23,8 @@ import dev.modvoxel.client.ui.LoadingScreen;
 import dev.modvoxel.client.ui.PauseScreen;
 import dev.modvoxel.client.ui.SettingsScreen;
 import dev.modvoxel.client.ui.TitleScreen;
+import dev.modvoxel.client.ui.TradeModel;
+import dev.modvoxel.client.ui.TradeScreen;
 import dev.modvoxel.client.ui.UiIcon;
 import dev.modvoxel.client.ui.UiItemIcons;
 import dev.modvoxel.client.ui.UiNames;
@@ -33,6 +35,7 @@ import dev.modvoxel.engine.block.BlockEntity;
 import dev.modvoxel.engine.block.ChestBlockEntity;
 import dev.modvoxel.engine.block.FurnaceBlockEntity;
 import dev.modvoxel.engine.crafting.CookingResult;
+import dev.modvoxel.engine.entity.Entity;
 import dev.modvoxel.engine.world.World;
 import dev.modvoxel.mods.kit.ContentIds;
 
@@ -316,6 +319,24 @@ final class ScreenRouter {
                 : (ready >= total ? "loading.stage.finalizing" : "loading.stage.generating");
         String stage = ctx.uiHost == null ? "" : ctx.uiHost.strings().text(stageKey);
         return new LoadingScreen.Progress(fraction, ready, total, stage);
+    }
+
+    boolean openTradeScreen(int entityId) {
+        World world = ctx.runtime.world();
+        Entity entity = world.entityOrNull(entityId);
+        if (entity == null || !entity.isAlive()) {
+            return false;
+        }
+        String path = world.registries().registry(Registries.ENTITY_TYPE)
+                .keyOf(entity.type()).map(key -> key.location().path()).orElse("");
+        if (!"villager".equals(path) && !"wandering_trader".equals(path)) {
+            return false;
+        }
+        Registry<Item> items = ctx.runtime.registries().registry(Registries.ITEM);
+        TradeModel model = TradeModel.local(world, entity, ctx.player.inventory(), items);
+        ctx.ui.beginOverlayCursor();
+        ctx.uiHost.push(new TradeScreen(model, ctx.atlas, null));
+        return true;
     }
 
     void openContainerScreen(BlockPos position, BlockEntity entity) {

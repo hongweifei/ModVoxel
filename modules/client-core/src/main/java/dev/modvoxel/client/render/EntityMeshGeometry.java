@@ -96,6 +96,18 @@ final class EntityMeshGeometry {
                 case "bat" -> buildBat(w, h, swing, scratchBoxes);
                 case "spider" -> buildSpider(w, h, swing, scratchBoxes);
                 case "creeper" -> buildCreeper(w, h, swing, scratchBoxes);
+                case "oak_boat", "spruce_boat", "birch_boat", "jungle_boat", "acacia_boat",
+                        "dark_oak_boat", "mangrove_boat", "cherry_boat", "pale_oak_boat",
+                        "bamboo_raft", "oak_chest_boat", "spruce_chest_boat",
+                        "birch_chest_boat", "jungle_chest_boat", "acacia_chest_boat",
+                        "dark_oak_chest_boat", "mangrove_chest_boat", "cherry_chest_boat",
+                        "pale_oak_chest_boat", "bamboo_chest_raft" ->
+                        buildBoat(w, h, path.contains("chest"), scratchBoxes);
+                case "minecart", "chest_minecart", "hopper_minecart", "furnace_minecart",
+                        "tnt_minecart", "spawner_minecart", "command_block_minecart" ->
+                        buildMinecart(w, h, path, scratchBoxes);
+                case "villager", "wandering_trader", "pillager", "vindicator", "evoker",
+                        "vex", "ravager" -> buildHumanoid(w, h, swing, bob, attacking, scratchBoxes);
                 default -> {
                     if (category == EntityCategory.HOSTILE || h >= 1.2f || path.contains("frostbite")) {
                         buildHumanoid(w, h, swing, bob, attacking, scratchBoxes);
@@ -104,6 +116,18 @@ final class EntityMeshGeometry {
                         scratchBoxes.add(new BoxSpec(-halfW, h * 0.15f, -halfW, halfW, h * 0.85f, halfW, false));
                     } else {
                         buildQuadruped(w, h, swing, bob, scratchBoxes);
+                        if (path.equals("horse") || path.equals("donkey") || path.equals("mule")
+                                || path.equals("llama") || path.equals("trader_llama")
+                                || path.equals("skeleton_horse") || path.equals("zombie_horse")) {
+                            if (hasFlag(entity, "saddled")) {
+                                scratchBoxes.add(new BoxSpec(-w * 0.22f, h * 0.80f, -w * 0.12f,
+                                        w * 0.22f, h * 0.90f, w * 0.18f, false));
+                            }
+                            if (hasFlag(entity, "chested")) {
+                                scratchBoxes.add(new BoxSpec(-w * 0.30f, h * 0.48f, -w * 0.34f,
+                                        w * 0.30f, h * 0.74f, -w * 0.16f, false));
+                            }
+                        }
                     }
                 }
             }
@@ -179,6 +203,42 @@ final class EntityMeshGeometry {
         boxes.add(new BoxSpec(w * 0.10f, 0.0f, w * 0.08f - swing, w * 0.26f, h * 0.38f, w * 0.24f - swing, false));
         boxes.add(new BoxSpec(-w * 0.26f, 0.0f, -w * 0.24f - swing, -w * 0.10f, h * 0.38f, w * 0.08f - swing, false));
         boxes.add(new BoxSpec(w * 0.10f, 0.0f, -w * 0.24f + swing, w * 0.26f, h * 0.38f, -w * 0.08f + swing, false));
+    }
+
+    private static void buildBoat(float w, float h, boolean chest, List<BoxSpec> boxes) {
+        boxes.add(new BoxSpec(-w * 0.42f, h * 0.10f, -w * 0.60f,
+                w * 0.42f, h * 0.25f, w * 0.60f, false));
+        boxes.add(new BoxSpec(-w * 0.46f, h * 0.18f, -w * 0.62f,
+                -w * 0.36f, h * 0.55f, w * 0.62f, false));
+        boxes.add(new BoxSpec(w * 0.36f, h * 0.18f, -w * 0.62f,
+                w * 0.46f, h * 0.55f, w * 0.62f, false));
+        boxes.add(new BoxSpec(-w * 0.34f, h * 0.18f, -w * 0.64f,
+                w * 0.34f, h * 0.48f, -w * 0.52f, false));
+        boxes.add(new BoxSpec(-w * 0.34f, h * 0.18f, w * 0.52f,
+                w * 0.34f, h * 0.48f, w * 0.64f, false));
+        if (chest) {
+            boxes.add(new BoxSpec(-w * 0.22f, h * 0.25f, -w * 0.18f,
+                    w * 0.22f, h * 0.58f, w * 0.18f, false));
+        }
+    }
+
+    private static void buildMinecart(float w, float h, String path, List<BoxSpec> boxes) {
+        boxes.add(new BoxSpec(-w * 0.42f, h * 0.10f, -w * 0.58f,
+                w * 0.42f, h * 0.26f, w * 0.58f, false));
+        boxes.add(new BoxSpec(-w * 0.46f, h * 0.22f, -w * 0.60f,
+                -w * 0.34f, h * 0.62f, w * 0.60f, false));
+        boxes.add(new BoxSpec(w * 0.34f, h * 0.22f, -w * 0.60f,
+                w * 0.46f, h * 0.62f, w * 0.60f, false));
+        if (path.equals("chest_minecart")) {
+            boxes.add(new BoxSpec(-w * 0.24f, h * 0.26f, -w * 0.20f,
+                    w * 0.24f, h * 0.60f, w * 0.20f, false));
+        } else if (path.equals("hopper_minecart")) {
+            boxes.add(new BoxSpec(-w * 0.26f, h * 0.22f, -w * 0.22f,
+                    w * 0.26f, h * 0.42f, w * 0.22f, false));
+        } else if (path.equals("furnace_minecart")) {
+            boxes.add(new BoxSpec(-w * 0.20f, h * 0.26f, -w * 0.18f,
+                    w * 0.20f, h * 0.52f, w * 0.18f, false));
+        }
     }
 
     private static void buildFish(float w, float h, float swing, List<BoxSpec> boxes) {

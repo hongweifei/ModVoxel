@@ -411,3 +411,18 @@ toast.world_deleted	世界已删除
 toast.world_created	世界已就绪：{0}
 toast.world_save_failed	无法保存世界：{0}
 toast.respawn	已在出生点重生
+trade.title	村民交易
+trade.profile	{0} · 等级 {1} · 经验 {2} · 声望 {3}
+trade.offer	{0} x{1}{2} → {3} x{4} · {5}
+trade.tradable	可交易
+trade.unaffordable	物品不足
+trade.out_of_stock	已售罄
+trade.page	第 {0} / {1} 页
+trade.previous	上一页
+trade.next	下一页
+trade.mode.single	单次交易
+trade.mode.bulk	批量（Shift）
+trade.confirm	确认交易
+trade.confirm.bulk	确认批量交易
+trade.hint	选择报价后确认交易。
+trade.no_offers	该村民当前没有可交易报价。

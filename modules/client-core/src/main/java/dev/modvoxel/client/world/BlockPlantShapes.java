@@ -69,6 +69,24 @@ final class BlockPlantShapes {
             float height = 0.45f + 0.55f * ageFraction(state);
             return crossPlant(height, sprites);
         }
+        if (path.contains("leaf_litter") || path.contains("petals") || path.contains("lichen")) {
+            return List.of(box(0.0625f, 0, 0.0625f, 0.9375f, 0.0625f, 0.9375f, sprites));
+        }
+        if (path.contains("dry_grass")) {
+            return crossPlant(path.contains("tall") ? 0.9f : 0.55f, sprites);
+        }
+        if (path.contains("eyeblossom") || path.contains("blossom")) {
+            return crossPlant(0.6f, sprites);
+        }
+        if (path.contains("wart")) {
+            return crossPlant(0.2f + 0.7f * ageFraction(state), sprites);
+        }
+        if (path.contains("dripleaf")) {
+            return crossPlant(path.contains("big") ? 0.9f : 0.5f, sprites);
+        }
+        if (path.equals("cocoa")) {
+            return List.of(box(0.25f, 0, 0.25f, 0.75f, 0.75f, 0.75f, sprites));
+        }
         if (path.contains("mushroom") || path.contains("fungus")) {
             float height = path.contains("red") ? 0.625f : 0.5f;
             return List.of(box(0.3125f, 0, 0.3125f, 0.6875f, height, 0.6875f, sprites));

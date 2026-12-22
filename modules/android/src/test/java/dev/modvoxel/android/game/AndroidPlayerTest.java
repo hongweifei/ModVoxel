@@ -629,6 +629,26 @@ class AndroidPlayerTest {
         }
     }
 
+    @Test
+    void playerCanAimAtVillagerAndQueueTradeOpenRequest() {
+        try (Workspace workspace = Workspace.create(); Fixture fixture = new Fixture(workspace)) {
+            AndroidPlayer player = fixture.player;
+            World world = fixture.runtime.world();
+            var types = fixture.runtime.registries().registry(Registries.ENTITY_TYPE);
+            var villagerType = types.getOrThrow(ResourceLocation.parse("modvoxel.base:villager"));
+            Vec3 feet = player.feetPosition();
+            var villager = world.spawnEntity(villagerType,
+                    new Vec3(feet.x(), feet.y(), feet.z() - 2.0)).orElseThrow();
+            player.body().setYawDegrees(0.0f);
+            player.body().setPitchDegrees(-25.0f);
+            player.update(new TouchSnapshot(
+                    0.0f, 0.0f, 0.0f, 0.0f, false, false, false, true, -1, false, false),
+                    1.0f / 60.0f, fixture.chunks, fixture.atlas);
+            assertEquals(villager.id(), player.pollTradeOpenRequest());
+            assertEquals(0, player.pollTradeOpenRequest(), "trade request must be consumed once");
+        }
+    }
+
     /** ChunkRenderer 仅在网格上传时触摸设备；markDirty 记录条目。 */
     private static final class NoopRenderDevice implements RenderDevice {
 

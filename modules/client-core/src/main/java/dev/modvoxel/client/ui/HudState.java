@@ -3,6 +3,7 @@ package dev.modvoxel.client.ui;
 import dev.modvoxel.client.scene.HotbarSlot;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -106,7 +107,8 @@ public record HudState(
                 iconsCopy.add(itemIcons.get(index));
             }
         }
-        itemIcons = List.copyOf(iconsCopy);
+        // 空槽位或未解析图标以 null 占位，保持与槽位索引对齐；渲染器跳过 null 图标。
+        itemIcons = Collections.unmodifiableList(iconsCopy);
         damageFlash = Float.isFinite(damageFlash) ? Math.max(0.0f, Math.min(1.0f, damageFlash)) : 0.0f;
         lowHealth = Float.isFinite(lowHealth) ? Math.max(0.0f, Math.min(1.0f, lowHealth)) : 0.0f;
     }

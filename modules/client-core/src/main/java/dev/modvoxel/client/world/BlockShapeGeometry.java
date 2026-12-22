@@ -26,6 +26,11 @@ final class BlockShapeGeometry {
                 || path.contains("seagrass") || path.contains("kelp") || path.contains("vine")
                 || path.contains("cactus") || path.contains("sugar_cane") || path.contains("reed")
                 || path.contains("bamboo") || path.contains("tall_grass") || path.contains("short_grass")
+                || path.contains("dry_grass") || path.contains("leaf_litter")
+                || path.contains("petals") || path.contains("eyeblossom")
+                || path.contains("blossom") || path.contains("wart")
+                || path.contains("dripleaf") || path.contains("shrub")
+                || path.contains("lichen") || path.equals("cocoa")
                 || path.contains("moss");
     }
 

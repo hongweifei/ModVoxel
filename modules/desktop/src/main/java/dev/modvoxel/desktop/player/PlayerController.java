@@ -14,6 +14,7 @@ import dev.modvoxel.client.player.PlayerDeathDrops;
 import dev.modvoxel.client.scene.SceneCamera;
 import dev.modvoxel.client.scene.SceneState;
 import dev.modvoxel.client.target.BlockBreakProgress;
+import dev.modvoxel.client.target.EntityTargeting;
 import dev.modvoxel.client.target.Targeting;
 import dev.modvoxel.client.ui.UiKeybindings;
 import dev.modvoxel.client.world.ChunkRenderer;
@@ -35,6 +36,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * 桌面第一人称控制器：共享物理 {@link PlayerBody} 运动（重力、跳跃、加速、潜行、冲刺、F/双倍空间自由飞行切换）、鼠标外观、热键选择、通过 {@link Targeting}/{@link BlockBreakProgress} 按住即可打破进度、真实 {@link BlockActions} 放置/打破、粒子和
@@ -411,6 +413,12 @@ public final class PlayerController {
     public Targeting.RayHit raycast() {
         Camera camera = currentCamera();
         return Targeting.raycast(world, body.eyePosition(), camera.forward(), DEFAULT_REACH);
+    }
+
+    /** 针对实体边界框追踪同一相机前向光线。 */
+    public Optional<EntityTargeting.EntityHit> raycastEntity() {
+        Camera camera = currentCamera();
+        return EntityTargeting.raycast(world, body.eyePosition(), camera.forward(), DEFAULT_REACH);
     }
 
     public Camera camera(float aspectRatio, float farPlane) {

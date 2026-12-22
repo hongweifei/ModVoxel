@@ -411,3 +411,18 @@ toast.world_deleted	World deleted
 toast.world_created	World ready: {0}
 toast.world_save_failed	Could not save world: {0}
 toast.respawn	Respawned at spawn
+trade.title	Villager Trades
+trade.profile	{0} · Level {1} · XP {2} · Reputation {3}
+trade.offer	{0} x{1}{2} → {3} x{4} · {5}
+trade.tradable	Tradable
+trade.unaffordable	Not enough items
+trade.out_of_stock	Out of stock
+trade.page	Page {0} / {1}
+trade.previous	Previous
+trade.next	Next
+trade.mode.single	Single trade
+trade.mode.bulk	Bulk (Shift)
+trade.confirm	Confirm trade
+trade.confirm.bulk	Confirm bulk trade
+trade.hint	Select an offer, then confirm.
+trade.no_offers	This villager has no offers right now.

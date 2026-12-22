@@ -18,6 +18,7 @@ import dev.modvoxel.client.player.PlayerDeathDrops;
 import dev.modvoxel.client.scene.HotbarSlot;
 import dev.modvoxel.client.scene.SceneCamera;
 import dev.modvoxel.client.scene.SceneState;
+import dev.modvoxel.client.target.EntityTargeting;
 import dev.modvoxel.client.target.Targeting;
 import dev.modvoxel.client.ui.HudState;
 import dev.modvoxel.client.world.ChunkRenderer;
@@ -25,6 +26,7 @@ import dev.modvoxel.client.world.ProceduralAtlas;
 import dev.modvoxel.engine.action.BlockActions;
 import dev.modvoxel.engine.action.BreakResult;
 import dev.modvoxel.engine.block.SignBlockEntity;
+import dev.modvoxel.engine.entity.Entity;
 import dev.modvoxel.engine.experience.Experience;
 import dev.modvoxel.engine.inventory.Inventory;
 import dev.modvoxel.engine.menu.WorkstationMenu;
@@ -35,6 +37,7 @@ import dev.modvoxel.render.texture.AtlasSprite;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * 使用共享物理 {@link PlayerBody} 的 Android 第一人称控制器：重力、跳跃、扫掠碰撞、单方块跳跃提升、潜行边缘保护和自由飞行切换。消耗平台中立的 {@link TouchSnapshot} 输入；方块破坏和放置操作会经过引擎的
@@ -93,6 +96,7 @@ public final class AndroidPlayer {
     private int placeCount;
     private BlockPos signOpenRequest;
     private BlockPos workstationOpenRequest;
+    private int tradeOpenRequest;
     private float fovDegrees = SceneCamera.DEFAULT_FOV_DEGREES;
     private float lookSensitivity = 1.0f;
     private boolean invertY;
@@ -176,7 +180,11 @@ public final class AndroidPlayer {
         }
         if (input.placePressed()) {
             ItemStack held = inventory.getStack(selectedSlot);
-            if (body.isUsingItem()) {
+            Optional<Entity> merchant = targetedMerchant(hit);
+            if (merchant.isPresent()) {
+                tradeOpenRequest = merchant.get().id();
+                acted = true;
+            } else if (body.isUsingItem()) {
                 body.stopUsingItem();
                 acted = true;
             } else if (hit != null && RespawnPoints.isBed(world, hit.block())) {
@@ -346,6 +354,7 @@ public final class AndroidPlayer {
         lastTargetTick = Long.MIN_VALUE;
         signOpenRequest = null;
         workstationOpenRequest = null;
+        tradeOpenRequest = 0;
     }
 
     /** 返回并清除目标标志方块或 null 的标志打开请求。 */
@@ -360,6 +369,40 @@ public final class AndroidPlayer {
         BlockPos requested = workstationOpenRequest;
         workstationOpenRequest = null;
         return requested;
+    }
+
+    /** 返回并清除待打开交易界面的实体 id，或 0 表示没有请求。 */
+    public int pollTradeOpenRequest() {
+        int requested = tradeOpenRequest;
+        tradeOpenRequest = 0;
+        return requested;
+    }
+
+    private Optional<Entity> targetedMerchant(Targeting.RayHit blockHit) {
+        refreshPose();
+        Vec3 eye = poseCache.eyePosition();
+        Vec3 look = poseCache.lookVector();
+        var entityHit = EntityTargeting.raycast(world, eye, look, DEFAULT_REACH);
+        if (entityHit.isEmpty()) {
+            return Optional.empty();
+        }
+        Entity entity = entityHit.get().entity();
+        Registry<dev.modvoxel.api.content.EntityType> types =
+                world.registries().registry(Registries.ENTITY_TYPE);
+        String path = types.keyOf(entity.type())
+                .map(key -> key.location().path()).orElse("");
+        if (!"villager".equals(path) && !"wandering_trader".equals(path)) {
+            return Optional.empty();
+        }
+        if (blockHit != null) {
+            Vec3 blockCenter = new Vec3(
+                    blockHit.block().x() + 0.5, blockHit.block().y() + 0.5,
+                    blockHit.block().z() + 0.5);
+            if (eye.distanceTo(blockCenter) < entityHit.get().distance()) {
+                return Optional.empty();
+            }
+        }
+        return Optional.of(entity);
     }
 
     /** 当 {@code pos} 处的方块有活体符号方块实体时为真。 */

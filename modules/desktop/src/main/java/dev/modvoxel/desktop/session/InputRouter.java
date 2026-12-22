@@ -1,6 +1,7 @@
 package dev.modvoxel.desktop.session;
 
 import dev.modvoxel.api.content.ItemStack;
+import dev.modvoxel.client.target.EntityTargeting;
 import dev.modvoxel.client.target.Targeting;
 import dev.modvoxel.client.text.TextInputEvent;
 import dev.modvoxel.client.ui.UiKeybindings;
@@ -98,6 +99,20 @@ final class InputRouter {
         }
         if (ctx.window.isCaptured() && input.consumeRightPress()) {
             Targeting.RayHit hit = ctx.player.raycast();
+            Optional<EntityTargeting.EntityHit> entityHit = ctx.player.raycastEntity();
+            if (entityHit.isPresent()) {
+                double blockDistance = hit == null ? Double.MAX_VALUE
+                        : ctx.player.position().distanceTo(new dev.modvoxel.api.math.Vec3(
+                                hit.block().x() + 0.5, hit.block().y() + 0.5,
+                                hit.block().z() + 0.5));
+                if (entityHit.get().distance() <= blockDistance
+                        && ctx.screens.openTradeScreen(entityHit.get().entity().id())) {
+                    input.clearKeyPresses();
+                    input.clearKeyRepeats();
+                    input.clearTextEvents();
+                    return;
+                }
+            }
             if (hit != null) {
                 Optional<BlockEntity> entity = ctx.runtime.world().getBlockEntity(hit.block());
                 if (entity.isPresent() && entity.get() instanceof SignBlockEntity) {
