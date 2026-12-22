@@ -9,6 +9,7 @@ import dev.modvoxel.api.registry.Registries;
 import dev.modvoxel.api.registry.RegistryKey;
 import dev.modvoxel.engine.block.BlockEntityFactory;
 import dev.modvoxel.engine.block.BrewingStandBlockEntity;
+import dev.modvoxel.engine.block.CauldronBlockEntity;
 import dev.modvoxel.engine.block.ChestBlockEntity;
 import dev.modvoxel.mods.kit.MigratedContent;
 import dev.modvoxel.mods.kit.ResourceTsv;
@@ -72,6 +73,28 @@ final class WorkstationsContent {
                                 dev.modvoxel.api.content.BlockEntityType type,
                                 dev.modvoxel.api.math.BlockPos position) {
                             return new BrewingStandBlockEntity(type, position);
+                        }
+                    };
+                    case "cauldron" -> new BlockEntityFactory() {
+
+                        public dev.modvoxel.engine.block.BlockEntity create(
+                                dev.modvoxel.api.content.BlockEntityType type,
+                                dev.modvoxel.api.math.BlockPos position) {
+                            CauldronBlockEntity cauldron = new CauldronBlockEntity(type, position);
+                            switch (path) {
+                                case "water_cauldron" -> cauldron.fill(
+                                        CauldronBlockEntity.Kind.WATER, CauldronBlockEntity.MAX_LEVEL,
+                                        null, -1);
+                                case "lava_cauldron" -> cauldron.fill(
+                                        CauldronBlockEntity.Kind.LAVA, CauldronBlockEntity.MAX_LEVEL,
+                                        null, -1);
+                                case "powder_snow_cauldron" -> cauldron.fill(
+                                        CauldronBlockEntity.Kind.POWDER_SNOW,
+                                        CauldronBlockEntity.MAX_LEVEL, null, -1);
+                                default -> {
+                                }
+                            }
+                            return cauldron;
                         }
                     };
                     default -> throwUnknownFactory(path, factory);

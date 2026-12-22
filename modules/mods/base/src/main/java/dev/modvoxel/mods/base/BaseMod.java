@@ -60,6 +60,7 @@ public final class BaseMod implements ModInitializer {
         BaseRedstoneContent.register(context, redstone);
         ParityContent.register(context);
         BaseExperienceRuntime.register(context);
+        BaseTameableRuntime.register(context);
         dev.modvoxel.mods.kit.BlockBehaviorEngine.registerEvents(context);
 
         context.registries().register(Registries.PARTICLE, id("ember_mote"),

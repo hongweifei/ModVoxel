@@ -25,5 +25,6 @@ final class ParityEntities {
             context.registries().register(Registries.ENTITY_TYPE, location, new EntityType(row.settings()));
         }
         BaseMobRuntime.register(context);
+        VillagerRuntime.register(context);
     }
 }

@@ -155,6 +155,13 @@ public final class MigratedContent {
     }
 
     public static BlockSettings.Builder settingsFor(String path) {
+        if (path.equals("cauldron") || path.endsWith("_cauldron")) {
+            var cauldron = Shapes.cauldron(2.0f, toolFor(path));
+            if (path.equals("lava_cauldron")) {
+                cauldron.lightEmission(15);
+            }
+            return cauldron;
+        }
         if (path.startsWith("potted_")) {
             return Shapes.plant(0.0f);
         }

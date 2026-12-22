@@ -7,3 +7,7 @@ enchanting_table	false	0	none
 ender_chest	false	27	chest
 lectern	false	0	none
 trapped_chest	false	27	chest
+cauldron	true	0	cauldron
+lava_cauldron	true	0	cauldron
+powder_snow_cauldron	true	0	cauldron
+water_cauldron	true	0	cauldron

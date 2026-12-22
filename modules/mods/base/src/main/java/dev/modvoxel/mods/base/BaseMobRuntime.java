@@ -75,7 +75,8 @@ final class BaseMobRuntime {
     }
 
     static boolean isImplementedSpecies(String path) {
-        return SPECIES.contains(path);
+        return SPECIES.contains(path) || BaseTameableRuntime.isImplementedSpecies(path)
+                || VillagerRuntime.isImplementedSpecies(path);
     }
 
     static void register(ModContext context) {

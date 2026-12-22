@@ -58,6 +58,7 @@ class BaseMobSystemTest {
                 .findFirst().orElseThrow();
         assertEquals(101.0, zombie.position().y(), 1.0e-9);
         assertTrue(zombie.goals().goals().size() >= 2);
+        VillagerRaidScenarios.run(harness);
     }
 
     @Test

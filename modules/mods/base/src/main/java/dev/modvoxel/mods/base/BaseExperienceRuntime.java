@@ -47,6 +47,9 @@ final class BaseExperienceRuntime {
                 .orElse("");
         return switch (path) {
             case "zombie", "skeleton", "creeper", "spider", "frostbite" -> 5;
+            case "pillager", "vindicator", "witch" -> 5;
+            case "evoker" -> 10;
+            case "ravager" -> 12;
             case "cow", "pig", "sheep", "chicken", "rabbit" ->
                     1 + (PathHash.of(entity.id()) % 3);
             case "cod", "salmon", "tropical_fish", "pufferfish", "squid" ->
