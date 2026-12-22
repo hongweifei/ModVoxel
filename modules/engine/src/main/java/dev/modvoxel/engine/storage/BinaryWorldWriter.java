@@ -17,9 +17,11 @@ import dev.modvoxel.api.registry.RegistryKey;
 import dev.modvoxel.engine.block.BlockEntity;
 import dev.modvoxel.engine.block.DataTag;
 import dev.modvoxel.engine.entity.Entity;
+import dev.modvoxel.engine.entity.EntityInventoryHolder;
 import dev.modvoxel.engine.entity.ItemEntity;
 import dev.modvoxel.engine.block.DataTag;
 import dev.modvoxel.engine.entity.MobEffectInstance;
+import dev.modvoxel.engine.inventory.Inventory;
 import dev.modvoxel.engine.world.ChunkColumn;
 import dev.modvoxel.engine.world.ChunkSection;
 import dev.modvoxel.engine.world.World;
@@ -36,7 +38,7 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * 当前 MVXW 版本 3 世界格式的确定性序列化器。
+ * 当前 MVXW 版本 4 世界格式的确定性序列化器。
  *
  * <p>{@link BinaryWorldStorage} 的引擎内部合作者。区块、实体和方块实体以稳定的排序顺序写入，因此等于世界会生成字节相同的文件。</p>
  */
@@ -112,6 +114,7 @@ final class BinaryWorldWriter {
             }
             writeEntities(output, entities, entityTypes, effects, items);
             writeBlockEntities(output, blockEntities, blockEntityTypes, items);
+            writePersistentData(output, world);
         } catch (IOException failure) {
             throw new WorldStorageException("Failed to write world to " + file.toAbsolutePath(), failure);
         }
@@ -189,14 +192,27 @@ final class BinaryWorldWriter {
                 output.writeUTF(flag);
             }
 
-            // 当前实体布局：种类鉴别器，当种类为 1 时物品有效负载。
-            int entityKind = entity instanceof ItemEntity ? 1 : 0;
+            // 当前实体布局：0 普通、1 物品、3 带库存载具（2 保留为无效种类）。
+            EntityInventoryHolder inventoryHolder = entity instanceof EntityInventoryHolder holder
+                    && holder.hasInventory() ? holder : null;
+            int entityKind = entity instanceof ItemEntity ? 1 : (inventoryHolder != null ? 3 : 0);
             output.writeByte(entityKind);
             if (entityKind == 1) {
                 ItemEntity itemEntity = (ItemEntity) entity;
                 writeStack(output, itemEntity.stack(), items, "item entity id " + entity.id());
                 output.writeInt(itemEntity.age());
                 output.writeInt(itemEntity.pickupDelay());
+            } else if (entityKind == 3) {
+                Inventory inventory = inventoryHolder.inventory();
+                output.writeInt(inventory.size());
+                for (int slot = 0; slot < inventory.size(); slot++) {
+                    ItemStack stack = inventory.getStack(slot);
+                    output.writeBoolean(!stack.isEmpty());
+                    if (!stack.isEmpty()) {
+                        writeStack(output, stack, items,
+                                "entity id " + entity.id() + " inventory slot " + slot);
+                    }
+                }
             }
             output.writeInt(entity.foodLevel());
             output.writeFloat(entity.saturation());
@@ -239,6 +255,21 @@ final class BinaryWorldWriter {
                         + ": its effect is not registered in '" + Registries.MOB_EFFECT.id() + "'"))
                 .location()
                 .toString();
+    }
+
+    private static void writePersistentData(DataOutputStream output, World world) throws IOException {
+        Map<String, DataTag> data = new java.util.TreeMap<>(world.persistentDataSnapshot());
+        if (data.size() > BinaryWorldFormat.MAX_WORLD_DATA_ENTRIES) {
+            throw new WorldStorageException(
+                    "Too many persistent world data entries: " + data.size());
+        }
+        output.writeInt(data.size());
+        for (Map.Entry<String, DataTag> entry : data.entrySet()) {
+            String key = entry.getKey();
+            Entity.validateDataKey(key);
+            output.writeUTF(key);
+            DataTagCodec.write(output, entry.getValue(), key, "world persistent data");
+        }
     }
 
     private static void writeBlockEntities(

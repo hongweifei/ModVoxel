@@ -60,6 +60,7 @@ public final class WorkstationMenu {
     private final List<MenuSlotRole> roles;
     private final BlockEntity blockEntity;
     private final boolean persistent;
+    private final Integer entityId;
     private ResourceLocation selectedStonecuttingResult;
     private int enchantingPlayerLevel;
     private List<EnchantmentOffer> enchantingOffers = List.of();
@@ -75,6 +76,19 @@ public final class WorkstationMenu {
             List<MenuSlotRole> roles,
             BlockEntity blockEntity,
             boolean persistent) {
+        this(world, position, block, type, primary, roles, blockEntity, persistent, null);
+    }
+
+    private WorkstationMenu(
+            World world,
+            BlockPos position,
+            Block block,
+            WorkstationType type,
+            Inventory primary,
+            List<MenuSlotRole> roles,
+            BlockEntity blockEntity,
+            boolean persistent,
+            Integer entityId) {
         this.world = world;
         this.position = position;
         this.block = block;
@@ -83,6 +97,35 @@ public final class WorkstationMenu {
         this.roles = roles;
         this.blockEntity = blockEntity;
         this.persistent = persistent;
+        this.entityId = entityId;
+    }
+
+    /** 包装一个实体的持久库存（箱子船、箱子矿车、箱子坐骑）。 */
+    public static WorkstationMenu openEntity(
+            World world, Inventory inventory, BlockPos position, int entityId) {
+        Objects.requireNonNull(world, "world");
+        Objects.requireNonNull(inventory, "inventory");
+        Objects.requireNonNull(position, "position");
+        if (entityId < 0) {
+            throw new IllegalArgumentException("entityId must not be negative");
+        }
+        WorkstationType type = WorkstationType.GENERIC_CONTAINER;
+        if (inventory.size() < 1 || inventory.size() > 256) {
+            throw new MenuOpenException("Entity container is too large");
+        }
+        WorkstationMenu menu = new WorkstationMenu(
+                world, position, null, type, inventory,
+                type.rolesForSize(inventory.size()), null, true, entityId);
+        menu.refresh();
+        return menu;
+    }
+
+    public boolean isEntityContainer() {
+        return entityId != null;
+    }
+
+    public int entityId() {
+        return entityId == null ? -1 : entityId;
     }
 
     /** 该位置是否应打开工作站菜单（包括具有库存的通用方块实体容器）。 */
@@ -207,8 +250,14 @@ public final class WorkstationMenu {
         return roles.get(slot).isVirtualResult();
     }
 
-    /** 方块及其方块实体仍然是打开菜单时的对象。 */
+    /** 方块、方块实体或实体库存仍然是打开菜单时的对象。 */
     public boolean stillValid() {
+        if (entityId != null) {
+            return world.entity(entityId)
+                    .filter(entity -> entity instanceof dev.modvoxel.engine.entity.EntityInventoryHolder holder
+                            && holder.hasInventory() && holder.inventory() == primary)
+                    .isPresent();
+        }
         BlockState state = world.getBlockState(position);
         if (state.block() != block) {
             return false;

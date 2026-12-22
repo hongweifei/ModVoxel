@@ -24,9 +24,11 @@ import dev.modvoxel.engine.block.DataTag;
 import dev.modvoxel.engine.block.FurnaceBlockEntity;
 import dev.modvoxel.engine.entity.EffectRuntime;
 import dev.modvoxel.engine.entity.Entity;
+import dev.modvoxel.engine.entity.EntityInventoryHolder;
 import dev.modvoxel.engine.entity.Equipment;
 import dev.modvoxel.engine.entity.ItemEntity;
 import dev.modvoxel.engine.entity.MobEffectInstance;
+import dev.modvoxel.engine.inventory.Inventory;
 import dev.modvoxel.engine.world.ChunkColumn;
 import dev.modvoxel.engine.world.ChunkSection;
 import dev.modvoxel.engine.world.World;
@@ -47,7 +49,7 @@ import java.util.NoSuchElementException;
 import java.util.Objects;
 
 /**
- * 当前 MVXW 版本 3 世界格式的严格、确定性读取器。
+ * 当前 MVXW 版本 4 世界格式的严格、确定性读取器。
  *
  * <p>{@link BinaryWorldStorage} 的引擎内部合作者。当前完整的布局，包括实体，方块实体，生存场，装备和方块实体种类，被视为单一支持版本。在返回世界之前，会验证每个计数、id、变体、范围和尾随字节。</p>
  */
@@ -165,7 +167,16 @@ final class BinaryWorldReader {
                 }
             }
             readEntities(input, file, world, registries);
+            world.restoreEntityRelationships();
             readBlockEntities(input, file, world, registries);
+            readPersistentData(input, file, world);
+            try {
+                world.raids().reloadFromStorage();
+            } catch (IllegalStateException invalid) {
+                throw new WorldStorageException(
+                        "Invalid persisted raid state in " + file.toAbsolutePath() + ": "
+                                + invalid.getMessage(), invalid);
+            }
             if (input.read() != -1) {
                 throw new WorldStorageException(
                         "Save file " + file.toAbsolutePath() + " contains trailing data after " + chunkCount + " chunks");
@@ -308,12 +319,14 @@ final class BinaryWorldReader {
             }
 
             int entityKind = input.readUnsignedByte();
-            if (entityKind != 0 && entityKind != 1) {
+            if (entityKind != 0 && entityKind != 1 && entityKind != 3) {
                 throw new WorldStorageException("Invalid entity kind " + entityKind + " in " + where);
             }
             ItemStack itemStack = null;
             int itemAge = 0;
             int itemPickupDelay = 0;
+            int inventorySlotCount = 0;
+            List<ItemStack> entityInventory = List.of();
             if (entityKind == 1) {
                 itemStack = readStack(input, items, "item entity stack", file, where);
                 itemAge = input.readInt();
@@ -322,6 +335,22 @@ final class BinaryWorldReader {
                     throw new WorldStorageException(
                             "Invalid item entity age or pickup delay in " + where);
                 }
+            } else if (entityKind == 3) {
+                inventorySlotCount = input.readInt();
+                if (inventorySlotCount < 1 || inventorySlotCount > Inventory.MAX_SIZE) {
+                    throw new WorldStorageException(
+                            "Invalid entity inventory slot count " + inventorySlotCount + " in " + where);
+                }
+                List<ItemStack> slots = new ArrayList<>(inventorySlotCount);
+                for (int slot = 0; slot < inventorySlotCount; slot++) {
+                    if (!input.readBoolean()) {
+                        slots.add(ItemStack.EMPTY);
+                        continue;
+                    }
+                    slots.add(readStack(input, items,
+                            "entity inventory slot " + slot, file, where));
+                }
+                entityInventory = List.copyOf(slots);
             }
             int foodLevel = input.readInt();
             float saturation = input.readFloat();
@@ -420,11 +449,49 @@ final class BinaryWorldReader {
             for (Map.Entry<String, DataTag> entry : entityData.entrySet()) {
                 entity.putData(entry.getKey(), entry.getValue());
             }
+            if (entityKind == 3) {
+                if (!(entity instanceof EntityInventoryHolder holder) || !holder.hasInventory()
+                        || holder.inventory().size() != inventorySlotCount) {
+                    throw new WorldStorageException(
+                            "Entity type '" + typeId + "' cannot restore inventory of "
+                                    + inventorySlotCount + " slots in " + where);
+                }
+                Inventory inventory = holder.inventory();
+                for (int slot = 0; slot < entityInventory.size(); slot++) {
+                    inventory.setStack(slot, entityInventory.get(slot));
+                }
+            }
             try {
                 world.loadEntity(entity);
             } catch (IllegalStateException | ArithmeticException invalid) {
                 throw new WorldStorageException("Invalid entity in " + where + ": " + invalid.getMessage(), invalid);
             }
+        }
+    }
+
+    private static void readPersistentData(
+            DataInputStream input, Path file, World world) throws IOException {
+        int count = input.readInt();
+        if (count < 0 || count > BinaryWorldFormat.MAX_WORLD_DATA_ENTRIES) {
+            throw new WorldStorageException(
+                    "Invalid persistent world data count " + count + " in " + file.toAbsolutePath());
+        }
+        for (int index = 0; index < count; index++) {
+            String key = input.readUTF();
+            try {
+                Entity.validateDataKey(key);
+            } catch (IllegalArgumentException invalid) {
+                throw new WorldStorageException(
+                        "Invalid persistent world data key '" + key + "' in " + file.toAbsolutePath(),
+                        invalid);
+            }
+            if (world.persistentData(key).isPresent()) {
+                throw new WorldStorageException(
+                        "Duplicate persistent world data key '" + key + "' in " + file.toAbsolutePath());
+            }
+            DataTag tag = DataTagCodec.read(
+                    input, key, "world persistent data in " + file.toAbsolutePath());
+            world.putPersistentData(key, tag);
         }
     }
 

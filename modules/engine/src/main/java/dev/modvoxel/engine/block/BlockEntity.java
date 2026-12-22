@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  *
  * <p>方块实体拥有一个可选的固定大小 {@link Inventory}（大小从 {@link BlockEntitySettings#inventorySlots()} 开始）和一个由短 ASCII 名称键控的 {@link DataTag} 值的类似类型 NBT 的数据映射。数据键使用 {@code [a-zA-Z0-9_.-]{1,128}}。引擎方块实体的引擎刻实例每世界刻键入一次，并在 {@link #tick(World, long)} 返回后发布 {@link BlockEntityTickEvent}。</p>
  *
- * <p>实例由模拟线程拥有。数据和清单内容以当前二进制世界格式（版本 1）保存。</p>
+ * <p>实例由模拟线程拥有。数据和清单内容以当前二进制世界格式（MVXW v4）保存。</p>
  */
 public class BlockEntity {
 
@@ -68,7 +68,7 @@ public class BlockEntity {
     }
 
     /**
-     * 当前二进制世界格式（版本 1）使用的持久引擎子类鉴别器。0 = 通用方块实体，1 = 箱子，2 = 熔炉。
+     * 当前二进制世界格式（MVXW v4）使用的持久引擎子类鉴别器。0 = 通用方块实体，1 = 箱子，2 = 熔炉。
      */
     public int persistenceKind() {
         return 0;

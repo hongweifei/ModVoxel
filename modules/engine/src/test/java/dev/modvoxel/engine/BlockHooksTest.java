@@ -377,6 +377,7 @@ class BlockHooksTest {
                 }
                 output.writeInt(0); // 实体
                 output.writeInt(0); // 方块实体
+                output.writeInt(0); // 持久世界数据
             }
             World loaded = storage.load(currentFile, fixture.registries, fixture.events, fixture.newPipeline());
             assertEquals(new WorldSettings(fixture.dimensionId, 31L), loaded.settings());
@@ -394,6 +395,7 @@ class BlockHooksTest {
                 output.writeUTF(fixture.dimensionId.toString());
                 output.writeLong(5L);
                 writeDefaultWorldState(output);
+                output.writeInt(0);
                 output.writeInt(0);
                 output.writeInt(0);
                 output.writeInt(0);

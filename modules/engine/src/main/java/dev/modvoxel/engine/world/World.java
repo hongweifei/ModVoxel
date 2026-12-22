@@ -20,6 +20,7 @@ import dev.modvoxel.api.registry.RegistryAccess;
 import dev.modvoxel.api.registry.RegistryKey;
 import dev.modvoxel.engine.block.BlockEntity;
 import dev.modvoxel.engine.block.BlockEntityFactory;
+import dev.modvoxel.engine.block.DataTag;
 import dev.modvoxel.engine.combat.Combat;
 import dev.modvoxel.engine.crafting.RecipeManager;
 import dev.modvoxel.engine.entity.Entity;
@@ -28,6 +29,7 @@ import dev.modvoxel.engine.entity.EntityLoadedEvent;
 import dev.modvoxel.engine.entity.EntitySpawnEvent;
 import dev.modvoxel.engine.experience.ExperienceOrbEntity;
 import dev.modvoxel.engine.fluid.FluidState;
+import dev.modvoxel.engine.raid.RaidManager;
 import dev.modvoxel.engine.worldgen.BiomeSource;
 import dev.modvoxel.engine.worldgen.WorldGenerationPipeline;
 
@@ -53,6 +55,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 public final class World {
 
     private static final Direction[] DIRECTIONS = Direction.values();
+    public static final int MAX_PERSISTENT_DATA_ENTRIES = 1024;
 
     private final WorldSettings settings;
     private final RegistryAccess registries;
@@ -70,6 +73,8 @@ public final class World {
     private WorldEntityStore entityStore;
     private WorldFluidStates fluidStates;
     private WorldRandomTicks randomTicks;
+    private RaidManager raids;
+    private final Map<String, DataTag> persistentData = new java.util.LinkedHashMap<>();
     private final ConcurrentLinkedQueue<ChunkColumn> pendingChunkLoadEvents = new ConcurrentLinkedQueue<>();
     private final WorldScheduledTicks scheduledTicks = new WorldScheduledTicks();
     private final GameRules gameRules;
@@ -130,6 +135,40 @@ public final class World {
         this.chunkStore = new WorldChunkStore(this, sectionCount, minY, emptyState);
         this.entityStore = new WorldEntityStore(this);
         this.randomTicks = new WorldRandomTicks(this, chunkStore);
+        this.raids = new RaidManager(this);
+    }
+
+    /** 世界的通用袭击调度器；状态保存在世界持久数据中。 */
+    public RaidManager raids() {
+        return raids;
+    }
+
+    /** 读取模组/引擎写入的持久世界数据；键必须匹配实体数据键语法。 */
+    public Optional<DataTag> persistentData(String key) {
+        Entity.validateDataKey(key);
+        return Optional.ofNullable(persistentData.get(key));
+    }
+
+    /** 写入持久世界数据；随 MVXW v4 世界存档严格往返。 */
+    public void putPersistentData(String key, DataTag value) {
+        Entity.validateDataKey(key);
+        Objects.requireNonNull(value, "value");
+        if (!persistentData.containsKey(key) && persistentData.size() >= MAX_PERSISTENT_DATA_ENTRIES) {
+            throw new IllegalStateException(
+                    "World cannot hold more than " + MAX_PERSISTENT_DATA_ENTRIES
+                            + " persistent data entries");
+        }
+        persistentData.put(key, value);
+    }
+
+    public Optional<DataTag> removePersistentData(String key) {
+        Entity.validateDataKey(key);
+        return Optional.ofNullable(persistentData.remove(key));
+    }
+
+    /** 插入顺序中全部持久世界数据的不可变快照。 */
+    public Map<String, DataTag> persistentDataSnapshot() {
+        return java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(persistentData));
     }
 
     private static Block getRequiredBlock(
@@ -515,6 +554,13 @@ public final class World {
                 return created;
             }
         }
+        if (key != null) {
+            Entity specialty = dev.modvoxel.engine.entity.vehicle.VehicleFactory.createIfKnown(
+                    id, type, position, key.location().path());
+            if (specialty != null) {
+                return specialty;
+            }
+        }
         if (key != null && "experience_orb".equals(key.location().path())) {
             return new ExperienceOrbEntity(id, type, position);
         }
@@ -559,6 +605,24 @@ public final class World {
 
     public Optional<Entity> removeEntity(int entityId) {
         return entityStore.removeEntity(entityId);
+    }
+
+    /**
+     * 读取存档后按乘客的 {@link Entity#VEHICLE_ID_KEY} 恢复乘坐关系。缺失或死亡的载具会清除关系；
+     * 座位容量已满时跳过并清除，避免载入出非法状态。
+     */
+    public void restoreEntityRelationships() {
+        for (Entity entity : new java.util.ArrayList<>(entityStore.entities())) {
+            int vehicleId = entity.getInt(Entity.VEHICLE_ID_KEY, -1);
+            if (vehicleId < 0) {
+                continue;
+            }
+            Entity carrier = entityStore.entityOrNull(vehicleId);
+            if (carrier == null || carrier == entity || carrier.isDead()
+                    || !entity.startRiding(this, carrier, true)) {
+                entity.removeData(Entity.VEHICLE_ID_KEY);
+            }
+        }
     }
 
     public Optional<Entity> entity(int entityId) {
@@ -727,6 +791,7 @@ public final class World {
         tickBlockEntities();
         tickEntities();
         tickCramming();
+        raids.tick();
         tickRandomBlocks();
         eventDispatch.postWorldTick(currentTick);
     }

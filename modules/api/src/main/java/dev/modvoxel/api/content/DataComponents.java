@@ -74,6 +74,10 @@ public final class DataComponents {
     public static final DataComponentType<ResourceLocation> POTION = registerBuiltin(
             "potion", ResourceLocation.class, resourceLocationCodec());
 
+    /** 染色皮革盔甲的 RGB 颜色。 */
+    public static final DataComponentType<Integer> DYED_COLOR = registerBuiltin(
+            "dyed_color", Integer.class, intCodec(0, 0xFFFFFF));
+
     /** 地图 id。 */
     public static final DataComponentType<ResourceLocation> MAP_ID = registerBuiltin(
             "map_id", ResourceLocation.class, resourceLocationCodec());

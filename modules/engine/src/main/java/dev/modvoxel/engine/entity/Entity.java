@@ -49,6 +49,8 @@ public class Entity {
     public static final String EXPERIENCE_TOTAL_KEY = "experience_total";
     /** 实体击杀/死亡时授予的经验奖励（持久数据键）。 */
     public static final String EXPERIENCE_REWARD_KEY = "experience_reward";
+    /** 乘客实体保存的载具实体 id；缺省表示未骑乘。 */
+    public static final String VEHICLE_ID_KEY = "vehicle_id";
 
     private final int id;
     private final EntityType type;
@@ -67,6 +69,8 @@ public class Entity {
     private int portalCooldownTicks;
     private FluidState activeFluidState;
     private int targetEntityId = -1;
+    private Entity vehicle;
+    private final List<Entity> passengers = new java.util.ArrayList<>();
     int lastStepX;
     int lastStepY;
     int lastStepZ;
@@ -436,6 +440,138 @@ public class Entity {
         return targetEntityId;
     }
 
+    // ---------------------------------------------------------------- 载具与乘客
+
+    /** 当前乘坐的载具，或 {@code null}。 */
+    public Entity vehicle() {
+        return vehicle;
+    }
+
+    public boolean isRiding() {
+        return vehicle != null;
+    }
+
+    /** 当前乘客的不可变快照。 */
+    public List<Entity> passengers() {
+        return List.copyOf(passengers);
+    }
+
+    public boolean isVehicle() {
+        return !passengers.isEmpty();
+    }
+
+    /** 该实体可承载的乘客数量；普通实体默认 1。 */
+    public int maxPassengers() {
+        return 1;
+    }
+
+    /** 座位在世界中的脚部位置；默认位于载具中心。 */
+    public Vec3 seatPosition(World world, int seatIndex) {
+        Objects.requireNonNull(world, "world");
+        if (seatIndex < 0 || seatIndex >= maxPassengers()) {
+            throw new IllegalArgumentException("Seat index outside [0, " + maxPassengers() + ")");
+        }
+        return position;
+    }
+
+    /** 载具每刻接收控制输入；普通实体忽略。 */
+    public void control(float forward, float strafe, boolean jumping) {
+    }
+
+    /**
+     * 开始乘坐 {@code target}。校验自身、目标、循环和座位上限；成功时更新持久化关系并移动乘客到座位。
+     */
+    public boolean startRiding(World world, Entity target) {
+        return startRiding(world, target, false);
+    }
+
+    /** 恢复关系时不重写持久化数据。 */
+    public boolean startRiding(World world, Entity target, boolean restoring) {
+        Objects.requireNonNull(world, "world");
+        Objects.requireNonNull(target, "target");
+        if (target == this || target.isDead() || !target.isAlive() || target.vehicle() != null) {
+            return false;
+        }
+        Entity cursor = target;
+        while (cursor != null) {
+            if (cursor == this) {
+                return false;
+            }
+            cursor = cursor.vehicle();
+        }
+        if (target.passengers.size() >= target.maxPassengers()) {
+            return false;
+        }
+        if (vehicle != null) {
+            stopRiding(world);
+        }
+        this.vehicle = target;
+        target.passengers.add(this);
+        if (!restoring) {
+            putInt(VEHICLE_ID_KEY, target.id());
+        }
+        int seat = target.passengers.indexOf(this);
+        setPosition(target.seatPosition(world, seat));
+        setVelocity(target.velocity());
+        setOnGround(false);
+        return true;
+    }
+
+    /** 将一个乘客放到该载具的下一可用座位。 */
+    public boolean addPassenger(World world, Entity passenger) {
+        Objects.requireNonNull(passenger, "passenger");
+        return passenger.startRiding(world, this);
+    }
+
+    /** 从该载具移除指定乘客。 */
+    public boolean removePassenger(World world, Entity passenger) {
+        Objects.requireNonNull(passenger, "passenger");
+        if (passenger.vehicle() != this) {
+            return false;
+        }
+        passenger.stopRiding(world);
+        return true;
+    }
+
+    /** 离开当前载具并把实体放到载具位置。 */
+    public void stopRiding(World world) {
+        Entity old = vehicle;
+        if (old == null) {
+            return;
+        }
+        old.passengers.remove(this);
+        this.vehicle = null;
+        removeData(VEHICLE_ID_KEY);
+        setPosition(old.position());
+        setVelocity(old.velocity());
+        setOnGround(false);
+    }
+
+    /** 在移除实体前清理双向关系。 */
+    public void onEntityRemoved(World world) {
+        if (vehicle != null) {
+            stopRiding(world);
+        }
+        for (Entity passenger : new java.util.ArrayList<>(passengers)) {
+            passenger.stopRiding(world);
+        }
+    }
+
+    /** 乘客每刻被载具带动；默认对齐座位并复制载具速度。 */
+    protected void tickRiding(World world, long currentTick) {
+        Entity carrier = vehicle;
+        if (carrier == null) {
+            return;
+        }
+        int seat = carrier.passengers.indexOf(this);
+        if (seat >= 0) {
+            setPosition(carrier.seatPosition(world, Math.min(seat, carrier.maxPassengers() - 1)));
+        }
+        setVelocity(carrier.velocity());
+        setYaw(carrier.yaw());
+        setPitch(carrier.pitch());
+    }
+
     /** 通过世界解决当前目标；死亡或缺失的目标产生空。 */
     public Optional<Entity> target(World world) {
         return Optional.ofNullable(targetOrNull(world));
@@ -570,6 +706,14 @@ public class Entity {
         Objects.requireNonNull(world, "world");
         if (isDead()) {
             return;
+        }
+        if (vehicle != null) {
+            if (vehicle.isDead()) {
+                stopRiding(world);
+            } else {
+                tickRiding(world, currentTick);
+                return;
+            }
         }
         vitals.decrementInvulnerability();
         if (portalCooldownTicks > 0) {

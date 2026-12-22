@@ -303,8 +303,10 @@ class WorldPersistenceTest {
                 writeHeader(output, BinaryWorldStorage.FORMAT_VERSION + 1, fixture);
             }
             WorldStorageException versionFailure = loadFailure(storage, unsupported, fixture);
-            assertTrue(versionFailure.getMessage().contains("Unsupported world save format version 4"));
-            assertTrue(versionFailure.getMessage().contains("supported version is 3"));
+            assertTrue(versionFailure.getMessage().contains(
+                    "Unsupported world save format version " + (BinaryWorldStorage.FORMAT_VERSION + 1)));
+            assertTrue(versionFailure.getMessage().contains(
+                    "supported version is " + BinaryWorldStorage.FORMAT_VERSION));
 
             Path oldVersion = workspace.path("old-version.mvxw");
             try (DataOutputStream output = new DataOutputStream(Files.newOutputStream(oldVersion))) {

@@ -77,6 +77,7 @@ final class WorldEntityStore {
         Entity removed = entities.remove(entityId);
         if (removed != null) {
             entityList.remove(removed);
+            removed.onEntityRemoved(world);
         }
         return Optional.ofNullable(removed);
     }

@@ -8,7 +8,7 @@ package dev.modvoxel.engine.storage;
 final class BinaryWorldFormat {
 
     static final int MAGIC = 0x4D565857;
-    static final int FORMAT_VERSION = 3;
+    static final int FORMAT_VERSION = 4;
 
     static final int MAX_CHUNKS = 1_000_000;
     static final int MAX_ENTITIES = 1_000_000;
@@ -20,6 +20,7 @@ final class BinaryWorldFormat {
     static final int MAX_GAME_RULES = 256;
     static final int MAX_GAME_RULE_NAME_LENGTH = 64;
     static final int MAX_GAME_RULE_VALUE_LENGTH = 64;
+    static final int MAX_WORLD_DATA_ENTRIES = 1024;
 
     private BinaryWorldFormat() {
     }

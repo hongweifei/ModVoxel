@@ -17,6 +17,7 @@ public final class AnimalBreeding {
     public static final String KEY_BABY = "baby";
     public static final String KEY_GROWTH_TICKS = "growth_ticks";
     public static final String KEY_BREED_COOLDOWN = "breed_cooldown";
+    public static final String KEY_LOVE_UNTIL = "love_until";
     public static final int DEFAULT_GROWTH_TICKS = 24_000;
     public static final int BREED_COOLDOWN_TICKS = 600;
     private static final ResourceLocation BABY_FLAG =
@@ -28,6 +29,40 @@ public final class AnimalBreeding {
     public static boolean isBaby(Entity entity) {
         Objects.requireNonNull(entity, "entity");
         return entity.getBoolean(KEY_BABY, false);
+    }
+
+    /** 标记动物进入求偶状态；到期后自动清除。 */
+    public static void markInLove(Entity entity, long untilTick) {
+        Objects.requireNonNull(entity, "entity");
+        if (untilTick < 0) {
+            throw new IllegalArgumentException("untilTick must be non-negative");
+        }
+        entity.putLong(KEY_LOVE_UNTIL, untilTick);
+    }
+
+    public static boolean isInLove(Entity entity, long currentTick) {
+        Objects.requireNonNull(entity, "entity");
+        return entity.getLong(KEY_LOVE_UNTIL, 0L) > currentTick;
+    }
+
+    public static void clearLove(Entity entity) {
+        Objects.requireNonNull(entity, "entity");
+        entity.removeData(KEY_LOVE_UNTIL);
+    }
+
+    /** 两只已求偶动物在距离内时生成幼体；成功后清除求偶状态。 */
+    public static Optional<Entity> breedInLove(
+            World world, Entity parentA, Entity parentB, int growthTicks) {
+        Objects.requireNonNull(world, "world");
+        if (!isInLove(parentA, world.currentTick()) || !isInLove(parentB, world.currentTick())) {
+            return Optional.empty();
+        }
+        Optional<Entity> baby = breed(world, parentA, parentB, growthTicks);
+        if (baby.isPresent()) {
+            clearLove(parentA);
+            clearLove(parentB);
+        }
+        return baby;
     }
 
     /** 将实体标记为幼体并设置剩余生长刻；同时设置 {@code baby} 视觉标志。 */
@@ -80,7 +115,12 @@ public final class AnimalBreeding {
     /** 推进世界中所有幼体的生长计时；归零时恢复成年。 */
     public static void tick(World world) {
         Objects.requireNonNull(world, "world");
+        long currentTick = world.currentTick();
         for (Entity entity : world.entities()) {
+            if (entity.getLong(KEY_LOVE_UNTIL, 0L) > 0L
+                    && entity.getLong(KEY_LOVE_UNTIL, 0L) <= currentTick) {
+                entity.removeData(KEY_LOVE_UNTIL);
+            }
             if (!isBaby(entity)) {
                 continue;
             }
