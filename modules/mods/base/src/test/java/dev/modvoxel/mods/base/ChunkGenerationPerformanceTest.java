@@ -12,7 +12,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 确定性基础-模组区块生成基准。完整生成一轮 13x13 区块网格完成类加载与 JIT 预热，
- * 再以 5 轮独立世界测量完整网格和连续 16 区块稳定窗口，使用中位数抵抗并行构建的瞬时调度抖动。
+ * 再以 5 轮独立世界测量完整网格和连续 16 区块稳定窗口；采用当前测试线程 CPU 时间与中位数，
+ * 抵抗并行构建的瞬时调度抖动，同时保留每区块分配上限约束。
  */
 class ChunkGenerationPerformanceTest {
 
@@ -31,12 +32,12 @@ class ChunkGenerationPerformanceTest {
     @Test
     void measureBaseChunkGenerationWithBiomeSelectionAndFeatures() {
         BaseTestHarness harness = BaseTestHarness.boot();
+        ThreadMXBean bean = timingBean();
         World warmup = harness.newWorld(SEED);
-        generateChunks(warmup);
+        generateChunks(warmup, bean);
         assertEquals(CHUNKS, warmup.loadedChunkCount());
         warmup = null;
 
-        ThreadMXBean bean = (ThreadMXBean) ManagementFactory.getThreadMXBean();
         double[] roundAvgMs = new double[MEASURED_ROUNDS];
         double[] roundStableMs = new double[MEASURED_ROUNDS];
         double[] roundBytes = new double[MEASURED_ROUNDS];
@@ -99,9 +100,12 @@ class ChunkGenerationPerformanceTest {
 
     private static RoundMeasurement measureRound(World world, ThreadMXBean bean) {
         long allocatedBefore = bean.getCurrentThreadAllocatedBytes();
-        long start = System.nanoTime();
-        long[] chunkNanos = generateChunks(world);
-        long elapsed = System.nanoTime() - start;
+        long start = bean.getCurrentThreadCpuTime();
+        long[] chunkNanos = generateChunks(world, bean);
+        long elapsed = bean.getCurrentThreadCpuTime() - start;
+        if (elapsed < 0L) {
+            throw new AssertionError("Thread CPU time moved backwards: " + elapsed);
+        }
         long allocated = bean.getCurrentThreadAllocatedBytes() - allocatedBefore;
         if (allocated < 0L) {
             throw new AssertionError("Thread allocation counter moved backwards: " + allocated);
@@ -113,17 +117,34 @@ class ChunkGenerationPerformanceTest {
                 allocated / (double) CHUNKS);
     }
 
-    private static long[] generateChunks(World world) {
+    private static long[] generateChunks(World world, ThreadMXBean bean) {
         long[] chunkNanos = new long[CHUNKS];
         int index = 0;
         for (int chunkX = -CHUNK_RADIUS; chunkX <= CHUNK_RADIUS; chunkX++) {
             for (int chunkZ = -CHUNK_RADIUS; chunkZ <= CHUNK_RADIUS; chunkZ++) {
-                long start = System.nanoTime();
+                long start = bean.getCurrentThreadCpuTime();
                 world.getOrCreateChunk(chunkX, chunkZ);
-                chunkNanos[index++] = Math.max(0L, System.nanoTime() - start);
+                chunkNanos[index++] = Math.max(0L, bean.getCurrentThreadCpuTime() - start);
             }
         }
         return chunkNanos;
+    }
+
+    private static ThreadMXBean timingBean() {
+        ThreadMXBean bean = (ThreadMXBean) ManagementFactory.getThreadMXBean();
+        assertTrue(bean.isThreadCpuTimeSupported(), "current-thread CPU time must be supported");
+        if (!bean.isThreadCpuTimeEnabled()) {
+            bean.setThreadCpuTimeEnabled(true);
+        }
+        assertTrue(bean.isThreadCpuTimeEnabled(), "current-thread CPU time must be enabled");
+        assertTrue(bean.isThreadAllocatedMemorySupported(),
+                "current-thread allocation accounting must be supported");
+        if (!bean.isThreadAllocatedMemoryEnabled()) {
+            bean.setThreadAllocatedMemoryEnabled(true);
+        }
+        assertTrue(bean.isThreadAllocatedMemoryEnabled(),
+                "current-thread allocation accounting must be enabled");
+        return bean;
     }
 
     private static double minimumWindowMsPerChunk(long[] samples, int window) {
