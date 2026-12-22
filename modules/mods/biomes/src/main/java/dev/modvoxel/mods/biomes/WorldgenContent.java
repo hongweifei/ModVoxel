@@ -16,6 +16,7 @@ import dev.modvoxel.api.registry.RegistryAccess;
 import dev.modvoxel.engine.portal.PortalLink;
 import dev.modvoxel.engine.worldgen.BiomeSource;
 import dev.modvoxel.engine.worldgen.ChunkGeneratedEvent;
+import dev.modvoxel.engine.worldgen.DimensionTerrainGenerator;
 import dev.modvoxel.engine.worldgen.NaturalFeatureGenerator;
 import dev.modvoxel.engine.worldgen.StructureGenerator;
 import dev.modvoxel.engine.worldgen.StructurePlacement;
@@ -48,10 +49,31 @@ final class WorldgenContent {
 
     static void register(ModContext context) {
         registerDimensions(context);
+        registerDimensionSources(context);
         registerPortalLinks(context);
         registerTerrainFeatures(context);
         registerLootTables(context);
         registerStructures(context);
+        NetherEndStructures.register(context);
+    }
+
+    private static void registerDimensionSources(ModContext context) {
+        RegistryAccess registries = context.registries();
+        Registry<BiomeSource> sources = registries.registry(BiomeSource.REGISTRY_TYPE);
+        if (!sources.contains(NETHER)) {
+            registries.register(BiomeSource.REGISTRY_TYPE, NETHER, new NetherBiomeSource());
+        }
+        if (!sources.contains(THE_END)) {
+            registries.register(BiomeSource.REGISTRY_TYPE, THE_END, new EndBiomeSource());
+        }
+        Registry<DimensionTerrainGenerator> generators =
+                registries.registry(DimensionTerrainGenerator.REGISTRY_TYPE);
+        if (!generators.contains(NETHER)) {
+            registries.register(DimensionTerrainGenerator.REGISTRY_TYPE, NETHER, new NetherTerrainGenerator());
+        }
+        if (!generators.contains(THE_END)) {
+            registries.register(DimensionTerrainGenerator.REGISTRY_TYPE, THE_END, new EndTerrainGenerator());
+        }
     }
 
     // ------------------------------------------------------------------ 维度与群系

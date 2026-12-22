@@ -51,7 +51,7 @@ class WorldgenStructuresAndFeaturesTest {
         assertTrue(templates.locations().stream().anyMatch(id -> id.path().equals("ruin")));
         assertTrue(templates.locations().stream().anyMatch(id -> id.path().equals("camp")));
         assertTrue(templates.locations().stream().anyMatch(id -> id.path().equals("trial_entrance")));
-        assertEquals(5, placements.size());
+        assertEquals(13, placements.size());
 
         long seed = 4242L;
         World first = harness.newWorld(seed);

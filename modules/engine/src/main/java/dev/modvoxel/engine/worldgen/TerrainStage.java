@@ -27,6 +27,11 @@ public final class TerrainStage implements WorldGenStage {
 
     @Override
     public void generate(WorldGenContext context) {
+        DimensionTerrainGenerator dedicated = DimensionTerrainGenerator.find(context.world()).orElse(null);
+        if (dedicated != null) {
+            dedicated.generateTerrain(context);
+            return;
+        }
         ChunkColumn chunk = context.chunk();
         DimensionSettings dimension = context.world().dimension().settings();
         Registry<Block> blocks = context.world().registries().registry(Registries.BLOCK);

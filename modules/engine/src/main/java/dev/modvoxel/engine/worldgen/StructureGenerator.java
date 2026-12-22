@@ -61,6 +61,9 @@ public final class StructureGenerator {
             if (template == null) {
                 continue;
             }
+            if (!placement.allowsDimension(world.settings().dimensionId())) {
+                continue;
+            }
             entries.add(new PlacementEntry(key.location(), placement, template));
         }
         if (entries.isEmpty()) {
@@ -75,6 +78,7 @@ public final class StructureGenerator {
         }
 
         TerrainShape shape = TerrainShape.forWorld(world);
+        DimensionTerrainGenerator dedicated = DimensionTerrainGenerator.find(world).orElse(null);
         Registry<Biome> biomes = world.registries().registry(Registries.BIOME);
         for (Map.Entry<GridKey, List<PlacementEntry>> group : groups.entrySet()) {
             GridKey grid = group.getKey();
@@ -112,9 +116,15 @@ public final class StructureGenerator {
                         if (biomeId == null || !entry.placement().allowsBiome(biomeId)) {
                             continue;
                         }
-                        int groundY = shape.surfaceY(originX, originZ);
-                        if (world.dimension().settings().fluidBlock() != null
-                                && groundY <= world.dimension().settings().seaLevel()) {
+                        int groundY = dedicated != null
+                                ? dedicated.surfaceY(world, originX, originZ)
+                                : shape.surfaceY(originX, originZ);
+                        if (groundY < world.minY() + 1 || groundY >= world.maxYExclusive()) {
+                            continue;
+                        }
+                        boolean belowSea = world.dimension().settings().fluidBlock() != null
+                                && groundY <= world.dimension().settings().seaLevel();
+                        if (entry.placement().underwater() != belowSea) {
                             continue;
                         }
                         int rotation = Math.floorMod((int) (saltHash >>> 24), 4);

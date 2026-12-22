@@ -25,6 +25,7 @@ public final class StructurePlacement {
     private final long salt;
     private final List<ResourceLocation> biomes;
     private final List<ResourceLocation> dimensions;
+    private final boolean underwater;
 
     public StructurePlacement(
             ResourceLocation template,
@@ -33,6 +34,22 @@ public final class StructurePlacement {
             long salt,
             List<ResourceLocation> biomes,
             List<ResourceLocation> dimensions) {
+        this(template, spacing, separation, salt, biomes, dimensions, false);
+    }
+
+    /**
+     * 完整放置规则。
+     *
+     * @param underwater 为 true 时仅允许放在液体海平面以下的地面，用于海底神殿等水下结构
+     */
+    public StructurePlacement(
+            ResourceLocation template,
+            int spacing,
+            int separation,
+            long salt,
+            List<ResourceLocation> biomes,
+            List<ResourceLocation> dimensions,
+            boolean underwater) {
         this.template = Objects.requireNonNull(template, "template");
         if (spacing < 2 || spacing > 1024) {
             throw new IllegalArgumentException("Structure spacing must be in [2, 1024], got " + spacing);
@@ -46,6 +63,7 @@ public final class StructurePlacement {
         this.salt = salt;
         this.biomes = biomes == null ? List.of() : List.copyOf(biomes);
         this.dimensions = dimensions == null ? List.of() : List.copyOf(dimensions);
+        this.underwater = underwater;
     }
 
     public ResourceLocation template() {
@@ -70,6 +88,11 @@ public final class StructurePlacement {
 
     public List<ResourceLocation> dimensions() {
         return dimensions;
+    }
+
+    /** 是否为必须位于液体海平面以下的水下结构。 */
+    public boolean underwater() {
+        return underwater;
     }
 
     public boolean allowsDimension(ResourceLocation dimensionId) {

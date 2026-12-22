@@ -353,7 +353,9 @@ public final class NaturalFeatureGenerator {
                 }
                 BlockState below = chunk.getBlock(localX, topLocalY, localZ);
                 BlockState above = chunk.getBlock(localX, topLocalY + 1, localZ);
-                if (!below.block().settings().solid() || below.block().settings().liquid()
+                Block groundBlock = blocks.get(biome.settings().surfaceBlock()).orElse(null);
+                if (groundBlock == null || below.block() != groundBlock
+                        || !below.block().settings().solid() || below.block().settings().liquid()
                         || !above.block().settings().replaceable()) {
                     continue;
                 }
@@ -369,7 +371,8 @@ public final class NaturalFeatureGenerator {
 
     private static int findTopSolid(
             ChunkColumn chunk, World world, int minimumY, int localX, int localZ, int expectedTop) {
-        int start = Math.min(chunk.height() - 1, Math.max(0, expectedTop - minimumY + 12));
+        // 从地形表面向下寻找地面，避免把树冠/树叶当作可种植表面。
+        int start = Math.min(chunk.height() - 1, Math.max(0, expectedTop - minimumY));
         for (int localY = start; localY >= 0; localY--) {
             BlockState state = chunk.getBlock(localX, localY, localZ);
             if (!state.equals(world.emptyState()) && !state.block().settings().liquid()
