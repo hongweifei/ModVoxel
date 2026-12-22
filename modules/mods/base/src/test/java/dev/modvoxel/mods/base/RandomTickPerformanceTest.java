@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>刻优化工作之前的基线（169 区块，所有部分 0 龄小麦，20 次热身+60 次测量刻）：~56.1 毫秒/刻和~55MB/刻，最初为~4056 事件。优化路径保持在 2 ms/刻和 ~0.1 MB/刻左右；生成的地形基线为 ~0.02 ms/刻和 0 B/刻。</p>
  *
- * <p>测量前充分热身并在每轮开始前触发 GC；每轮独立读取当前测试线程的 CPU 时间与 {@code ThreadMXBean#getCurrentThreadAllocatedBytes()}，对多轮每刻耗时与分配字节取中位数，过滤首次 clean 并行构建时的 JIT/类加载/GC 抖动与并行调度等待。回归阈值保持不变。</p>
+ * <p>测量前充分热身并在每轮开始前触发 GC；满载压力循环读取当前测试线程的 CPU 时间以过滤并行构建调度等待，生成地形循环保留墙钟时间断言，二者均读取 {@code ThreadMXBean#getCurrentThreadAllocatedBytes()} 并对多轮中位数判定。回归阈值保持不变。</p>
  */
 class RandomTickPerformanceTest {
 
@@ -49,7 +49,7 @@ class RandomTickPerformanceTest {
         for (int i = 0; i < WARMUP_TICKS; i++) {
             world.tick(world.currentTick() + 1);
         }
-        Measurement measurement = measureTicks(world);
+        Measurement measurement = measureTicks(world, true);
         AtomicInteger events = new AtomicInteger();
         var subscription = harness.events.subscribe(BlockRandomTickEvent.class, event -> events.incrementAndGet());
         world.tick(world.currentTick() + 1);
@@ -81,7 +81,7 @@ class RandomTickPerformanceTest {
             world.tick(world.currentTick() + 1);
         }
 
-        Measurement measurement = measureTicks(world);
+        Measurement measurement = measureTicks(world, false);
 
         AtomicInteger events = new AtomicInteger();
         var subscription = harness.events.subscribe(BlockRandomTickEvent.class, event -> events.incrementAndGet());
@@ -110,7 +110,7 @@ class RandomTickPerformanceTest {
             double msPerTick, double bytesPerTick, double[] roundBytesPerTick) {
     }
 
-    private static Measurement measureTicks(World world) {
+    private static Measurement measureTicks(World world, boolean useCpuTime) {
         ThreadMXBean bean = allocationBean();
         Thread measuringThread = Thread.currentThread();
         double[] roundMsPerTick = new double[MEASURED_ROUNDS];
@@ -118,13 +118,17 @@ class RandomTickPerformanceTest {
         for (int round = 0; round < MEASURED_ROUNDS; round++) {
             System.gc();
             long allocatedBefore = currentThreadAllocatedBytes(bean, measuringThread);
-            long start = currentThreadCpuNanos(bean, measuringThread);
+            long start = useCpuTime
+                    ? currentThreadCpuNanos(bean, measuringThread)
+                    : System.nanoTime();
             for (int tick = 0; tick < MEASURED_TICKS_PER_ROUND; tick++) {
                 world.tick(world.currentTick() + 1);
             }
-            long elapsed = currentThreadCpuNanos(bean, measuringThread) - start;
+            long elapsed = (useCpuTime
+                    ? currentThreadCpuNanos(bean, measuringThread)
+                    : System.nanoTime()) - start;
             if (elapsed < 0L) {
-                throw new AssertionError("Thread CPU time moved backwards: " + elapsed);
+                throw new AssertionError("Thread clock moved backwards: " + elapsed);
             }
             long allocated = currentThreadAllocatedBytes(bean, measuringThread) - allocatedBefore;
             if (allocated < 0L) {
