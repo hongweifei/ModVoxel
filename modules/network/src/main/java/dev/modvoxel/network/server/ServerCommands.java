@@ -25,7 +25,8 @@ final class ServerCommands {
             RespawnCommand, EquipCommand, ContainerOpenCommand, ContainerClickCommand, ContainerCloseCommand,
             ContainerDragCommand, ContainerDropCommand, ContainerSelectCommand,
             ContainerSwapHotbarCommand, ContainerEnchantCommand, UseItemCommand, UseBlockCommand,
-            CommandSuggestCommand {
+            MerchantOpenCommand, MerchantSelectCommand, MerchantTradeCommand,
+            MerchantCloseCommand, CommandSuggestCommand, EntityInteractCommand, VehicleControlCommand {
         ClientSession session();
     }
 
@@ -99,7 +100,31 @@ final class ServerCommands {
             implements ClientCommand {
     }
 
+    record MerchantOpenCommand(ClientSession session, Packet.MerchantOpenRequest request)
+            implements ClientCommand {
+    }
+
+    record MerchantSelectCommand(ClientSession session, Packet.MerchantSelect select)
+            implements ClientCommand {
+    }
+
+    record MerchantTradeCommand(ClientSession session, Packet.MerchantTrade trade)
+            implements ClientCommand {
+    }
+
+    record MerchantCloseCommand(ClientSession session, Packet.MerchantClose close)
+            implements ClientCommand {
+    }
+
     record CommandSuggestCommand(ClientSession session, Packet.CommandSuggestRequest request)
+            implements ClientCommand {
+    }
+
+    record EntityInteractCommand(ClientSession session, Packet.EntityInteractRequest request)
+            implements ClientCommand {
+    }
+
+    record VehicleControlCommand(ClientSession session, Packet.VehicleControl control)
             implements ClientCommand {
     }
 

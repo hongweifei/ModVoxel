@@ -70,6 +70,8 @@ final class ClientPacketHandler {
                 store.spawnX = accepted.spawnX();
                 store.spawnY = accepted.spawnY();
                 store.spawnZ = accepted.spawnZ();
+                store.mountedVehicleId = 0;
+                store.mountSeat = 0;
                 store.lock.notifyAll();
             }
             loginFuture.complete(null);
@@ -211,6 +213,27 @@ final class ClientPacketHandler {
                 }
             }
             deliver(() -> listener.onEffectsChanged(update.playerId(), immutable, update.revision()));
+            return null;
+        }
+        if (packet instanceof Packet.PlayerMountUpdate mount) {
+            if (mount.playerId() == store.playerId) {
+                synchronized (store.lock) {
+                    if (mount.revision() < store.mountRevision) {
+                        throw new ProtocolException("Stale mount revision " + mount.revision()
+                                + " (current " + store.mountRevision + ")");
+                    }
+                    store.mountRevision = mount.revision();
+                    store.mountedVehicleId = mount.vehicleEntityId();
+                    store.mountSeat = mount.seat();
+                    store.lock.notifyAll();
+                }
+            }
+            deliver(() -> listener.onMountChanged(
+                    mount.playerId(), mount.vehicleEntityId(), mount.seat(), mount.revision()));
+            return null;
+        }
+        if (packet instanceof Packet.EntityInteractResult result) {
+            deliver(() -> listener.onEntityInteractResult(result.sequenceId(), result.accepted(), result.reason()));
             return null;
         }
         if (packet instanceof Packet.CommandCatalog catalog) {
@@ -670,6 +693,85 @@ final class ClientPacketHandler {
                     update.playerId(), point, update.revision()));
             return null;
         }
+        if (packet instanceof Packet.MerchantOpen open) {
+            OpenTrade trade = openTrade(open, registries);
+            boolean updated;
+            synchronized (store.lock) {
+                updated = store.openTrade != null
+                        && store.openTrade.tradeId() == trade.tradeId();
+                store.openTrade = trade;
+                store.lock.notifyAll();
+            }
+            if (updated) {
+                deliver(() -> listener.onTradeUpdated(trade));
+            } else {
+                deliver(() -> listener.onTradeOpened(trade));
+            }
+            return null;
+        }
+        if (packet instanceof Packet.MerchantUpdate update) {
+            OpenTrade next = null;
+            synchronized (store.lock) {
+                OpenTrade current = store.openTrade;
+                if (current != null && current.tradeId() == update.tradeId()) {
+                    if (update.revision() < current.revision()) {
+                        throw new ProtocolException(
+                                "Stale merchant revision " + update.revision()
+                                        + " (current " + current.revision() + ")");
+                    }
+                    next = new OpenTrade(
+                            update.tradeId(), current.entityId(), update.profession(),
+                            update.level(), update.xp(), update.reputation(), update.revision(),
+                            offers(update.offers(), registries), update.selectedIndex());
+                    store.openTrade = next;
+                    store.lock.notifyAll();
+                }
+            }
+            if (next != null) {
+                OpenTrade finalNext = next;
+                deliver(() -> listener.onTradeUpdated(finalNext));
+            }
+            return null;
+        }
+        if (packet instanceof Packet.MerchantOpenRejected rejected) {
+            deliver(() -> listener.onTradeOpenRejected(rejected.entityId(), rejected.reason()));
+            return null;
+        }
+        if (packet instanceof Packet.MerchantReject reject) {
+            deliver(() -> listener.onTradeRejected(
+                    reject.tradeId(), reject.offerIndex(), reject.reason()));
+            return null;
+        }
+        if (packet instanceof Packet.MerchantClose close) {
+            boolean closed = false;
+            synchronized (store.lock) {
+                if (store.openTrade != null && store.openTrade.tradeId() == close.tradeId()) {
+                    store.openTrade = null;
+                    closed = true;
+                    store.lock.notifyAll();
+                }
+            }
+            if (closed) {
+                deliver(() -> listener.onTradeClosed(close.tradeId(), close.reason()));
+            }
+            return null;
+        }
+        if (packet instanceof Packet.RaidUpdate update) {
+            List<RaidState> states = new ArrayList<>(update.raids().size());
+            for (Packet.RaidEntry entry : update.raids()) {
+                states.add(new RaidState(
+                        entry.raidId(), entry.center(), entry.badOmenLevel(), entry.currentWave(),
+                        entry.totalWaves(), entry.status(), entry.raidersAlive(), entry.defendersAlive(),
+                        entry.totalHealth(), entry.durationTicks(), entry.radius()));
+            }
+            List<RaidState> immutable = List.copyOf(states);
+            synchronized (store.lock) {
+                store.raids = immutable;
+                store.lock.notifyAll();
+            }
+            deliver(() -> listener.onRaidsChanged(immutable));
+            return null;
+        }
         if (packet instanceof Packet.EntityRemove remove) {
             boolean removed;
             synchronized (store.lock) {
@@ -684,6 +786,28 @@ final class ClientPacketHandler {
             return null;
         }
         throw new ProtocolException("Unexpected packet from server: " + packet.getClass().getSimpleName());
+    }
+
+    private static OpenTrade openTrade(Packet.MerchantOpen open, RegistryAccess registries)
+            throws ProtocolException {
+        return new OpenTrade(
+                open.tradeId(), open.entityId(), open.profession(), open.level(), open.xp(),
+                open.reputation(), open.revision(), offers(open.offers(), registries),
+                open.selectedIndex());
+    }
+
+    private static List<OpenTrade.Offer> offers(
+            List<Packet.MerchantOfferEntry> entries, RegistryAccess registries)
+            throws ProtocolException {
+        List<OpenTrade.Offer> offers = new ArrayList<>(entries.size());
+        for (Packet.MerchantOfferEntry entry : entries) {
+            offers.add(new OpenTrade.Offer(
+                    InventoryCodec.fromWire(registries, entry.inputA()), entry.costA(),
+                    InventoryCodec.fromWire(registries, entry.inputB()), entry.costB(),
+                    InventoryCodec.fromWire(registries, entry.output()),
+                    entry.maxUses(), entry.uses(), entry.xp(), entry.outOfStock()));
+        }
+        return List.copyOf(offers);
     }
 
     private static Map<EquipmentSlot, ItemStack> equipmentFromWire(

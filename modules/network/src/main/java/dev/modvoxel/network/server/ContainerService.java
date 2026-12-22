@@ -10,6 +10,8 @@ import dev.modvoxel.api.registry.Registries;
 import dev.modvoxel.api.registry.Registry;
 import dev.modvoxel.app.GameRuntime;
 import dev.modvoxel.engine.block.BlockEntity;
+import dev.modvoxel.engine.entity.Entity;
+import dev.modvoxel.engine.entity.EntityInventoryHolder;
 import dev.modvoxel.engine.entity.ItemDrops;
 import dev.modvoxel.engine.experience.Experience;
 import dev.modvoxel.engine.menu.ExperienceAccount;
@@ -101,6 +103,9 @@ final class ContainerService {
             rejectOpen(session, position, "Unregistered menu type");
             return;
         }
+        if (session.openTradeId != 0L) {
+            server.merchants.closeForPlayer(session, "Opened container");
+        }
         if (session.openContainer != null) {
             closeForPlayer(session, "Opened another container");
         }
@@ -132,6 +137,59 @@ final class ContainerService {
         handle.viewers.add(session);
         session.openContainer = handle;
         session.menuSession = new MenuSession(handle.menu, session.inventory, new SessionExperienceAccount(session));
+        if (!sendOpen(session, handle)) {
+            closeForPlayer(session, "Connection lost");
+        }
+    }
+
+    void handleOpenEntity(
+            ClientSession session, Entity entity, EntityInventoryHolder holder) {
+        GameRuntime current = server.runtime;
+        if (!session.loggedIn || current == null || entity == null || holder == null) {
+            return;
+        }
+        World world = current.world();
+        BlockPos position = new BlockPos(
+                (int) Math.floor(entity.position().x()),
+                (int) Math.floor(entity.position().y()),
+                (int) Math.floor(entity.position().z()));
+        if (session.dead) {
+            rejectOpen(session, position, "Player is dead");
+            return;
+        }
+        if (!holder.hasInventory() || holder.inventory().size() > Protocol.MAX_CONTAINER_SLOTS) {
+            rejectOpen(session, position, "Entity container is unavailable");
+            return;
+        }
+        if (!ServerGeometry.withinReach(session, entity.position())) {
+            rejectOpen(session, position, "Entity is out of reach");
+            return;
+        }
+        ResourceLocation menuType = world.registries().registry(Registries.ENTITY_TYPE)
+                .keyOf(entity.type()).map(key -> key.location()).orElse(null);
+        if (menuType == null) {
+            rejectOpen(session, position, "Unregistered entity type");
+            return;
+        }
+        if (session.openTradeId != 0L) {
+            server.merchants.closeForPlayer(session, "Opened container");
+        }
+        if (session.openContainer != null) {
+            closeForPlayer(session, "Opened another container");
+        }
+        WorkstationMenu menu;
+        try {
+            menu = WorkstationMenu.openEntity(world, holder.inventory(), position, entity.id());
+        } catch (MenuOpenException failure) {
+            rejectOpen(session, position, failure.getMessage());
+            return;
+        }
+        ContainerHandle handle = new ContainerHandle(
+                nextContainerId++, position, menu, menuType, entity.id());
+        handle.viewers.add(session);
+        session.openContainer = handle;
+        session.menuSession = new MenuSession(
+                handle.menu, session.inventory, new SessionExperienceAccount(session));
         if (!sendOpen(session, handle)) {
             closeForPlayer(session, "Connection lost");
         }
@@ -305,9 +363,16 @@ final class ContainerService {
             String reason = null;
             if (session.dead) {
                 reason = "Player is dead";
+            } else if (handle.entityId >= 0) {
+                Entity entity = world.entity(handle.entityId).orElse(null);
+                if (entity == null || entity.isDead()
+                        || !ServerGeometry.withinReach(session, entity.position())) {
+                    reason = "Entity is out of reach";
+                }
             } else if (!ServerGeometry.withinReach(session, handle.position)) {
                 reason = "Container is out of reach";
-            } else if (!handle.menu.stillValid()) {
+            }
+            if (reason == null && !handle.menu.stillValid()) {
                 reason = "Container is no longer available";
             }
             if (reason != null) {

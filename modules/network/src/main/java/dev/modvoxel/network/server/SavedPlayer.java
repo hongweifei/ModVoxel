@@ -24,7 +24,8 @@ record SavedPlayer(
         PlayerRespawnPoint respawnPoint,
         PlayerProgress.Snapshot advancements,
         long experience,
-        Map<ResourceLocation, ClientSession.SessionEffect> effects) {
+        Map<ResourceLocation, ClientSession.SessionEffect> effects,
+        int raidsWon) {
 
     SavedPlayer(
             double x,
@@ -38,7 +39,7 @@ record SavedPlayer(
             PlayerSurvival survival,
             PlayerRespawnPoint respawnPoint) {
         this(x, y, z, yaw, pitch, heldSlot, inventory, equipment, survival, respawnPoint,
-                new PlayerProgress.Snapshot(java.util.Set.of(), Map.of()), 0L, Map.of());
+                new PlayerProgress.Snapshot(java.util.Set.of(), Map.of()), 0L, Map.of(), 0);
     }
 
     SavedPlayer(
@@ -54,6 +55,24 @@ record SavedPlayer(
             PlayerRespawnPoint respawnPoint,
             PlayerProgress.Snapshot advancements) {
         this(x, y, z, yaw, pitch, heldSlot, inventory, equipment, survival, respawnPoint,
-                advancements, 0L, Map.of());
+                advancements, 0L, Map.of(), 0);
+    }
+
+    SavedPlayer(
+            double x,
+            double y,
+            double z,
+            float yaw,
+            float pitch,
+            int heldSlot,
+            List<ItemStack> inventory,
+            Map<EquipmentSlot, ItemStack> equipment,
+            PlayerSurvival survival,
+            PlayerRespawnPoint respawnPoint,
+            PlayerProgress.Snapshot advancements,
+            long experience,
+            Map<ResourceLocation, ClientSession.SessionEffect> effects) {
+        this(x, y, z, yaw, pitch, heldSlot, inventory, equipment, survival, respawnPoint,
+                advancements, experience, effects, 0);
     }
 }

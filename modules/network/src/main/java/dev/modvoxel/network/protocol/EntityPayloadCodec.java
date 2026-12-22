@@ -15,7 +15,9 @@ final class EntityPayloadCodec implements PayloadCodec {
     @Override
     public boolean handles(int id) {
         return switch (id) {
-            case PacketIds.ENTITY_SPAWN, PacketIds.ENTITY_UPDATE, PacketIds.ENTITY_REMOVE -> true;
+            case PacketIds.ENTITY_SPAWN, PacketIds.ENTITY_UPDATE, PacketIds.ENTITY_REMOVE,
+                    PacketIds.ENTITY_INTERACT_REQUEST, PacketIds.ENTITY_INTERACT_RESULT,
+                    PacketIds.VEHICLE_CONTROL -> true;
             default -> false;
         };
     }
@@ -57,6 +59,22 @@ final class EntityPayloadCodec implements PayloadCodec {
                 writer.writeVarInt(remove.entityId());
                 writer.writeString(remove.reason(), Protocol.MAX_ENTITY_REASON_LENGTH);
             }
+            case Packet.EntityInteractRequest request -> {
+                writer.writeLong(request.sequenceId());
+                writer.writeVarInt(request.entityId());
+                writer.writeByte(request.action().wireId());
+            }
+            case Packet.EntityInteractResult result -> {
+                writer.writeLong(result.sequenceId());
+                writer.writeBoolean(result.accepted());
+                writer.writeString(result.reason(), Protocol.MAX_EDIT_REASON_LENGTH);
+            }
+            case Packet.VehicleControl control -> {
+                writer.writeVarInt(control.entityId());
+                writer.writeFiniteFloat(control.forward(), "forward");
+                writer.writeFiniteFloat(control.strafe(), "strafe");
+                writer.writeBoolean(control.jumping());
+            }
             default -> throw new IllegalArgumentException(
                     "Packet " + packet.getClass().getSimpleName() + " is not an entity packet");
         }
@@ -82,6 +100,19 @@ final class EntityPayloadCodec implements PayloadCodec {
             case PacketIds.ENTITY_REMOVE -> new Packet.EntityRemove(
                     PayloadValidation.readEntityId(reader),
                     reader.readString(Protocol.MAX_ENTITY_REASON_LENGTH));
+            case PacketIds.ENTITY_INTERACT_REQUEST -> new Packet.EntityInteractRequest(
+                    PayloadValidation.readNonNegativeLong(reader, "sequenceId"),
+                    PayloadValidation.readEntityId(reader),
+                    EntityInteractAction.fromWireId(reader.readUnsignedByte()));
+            case PacketIds.ENTITY_INTERACT_RESULT -> new Packet.EntityInteractResult(
+                    PayloadValidation.readNonNegativeLong(reader, "sequenceId"),
+                    reader.readBoolean(),
+                    reader.readString(Protocol.MAX_EDIT_REASON_LENGTH));
+            case PacketIds.VEHICLE_CONTROL -> new Packet.VehicleControl(
+                    PayloadValidation.readEntityId(reader),
+                    reader.readFiniteFloat("forward"),
+                    reader.readFiniteFloat("strafe"),
+                    reader.readBoolean());
             default -> throw new ProtocolException(
                     "Codec mismatch for entity packet id 0x" + Integer.toHexString(id));
         };

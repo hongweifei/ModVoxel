@@ -64,6 +64,10 @@ public interface ClientListener {
     default void onBlockUseResult(BlockUseOutcome outcome) {
     }
 
+    /** 在实体交互请求完成后触发。 */
+    default void onEntityInteractResult(long sequenceId, boolean accepted, String reason) {
+    }
+
     /** 在权威重生点变化后触发；没有重生点时 {@code respawnPoint} 为 null。 */
     default void onRespawnPointChanged(long playerId, RespawnPoint respawnPoint, long revision) {
     }
@@ -76,5 +80,34 @@ public interface ClientListener {
     /** 玩家活动状态效果快照同步后触发。 */
     default void onEffectsChanged(
             long playerId, List<ClientState.EffectState> effects, long revision) {
+    }
+
+    /** 玩家骑乘状态同步后触发；{@code vehicleEntityId == 0} 表示未骑乘。 */
+    default void onMountChanged(
+            long playerId, int vehicleEntityId, int seat, long revision) {
+    }
+
+    /** 商人交易界面打开后触发。 */
+    default void onTradeOpened(OpenTrade trade) {
+    }
+
+    /** 商人报价、等级、经验或选中项更新后触发。 */
+    default void onTradeUpdated(OpenTrade trade) {
+    }
+
+    /** 商人交易界面关闭后触发。 */
+    default void onTradeClosed(long tradeId, String reason) {
+    }
+
+    /** 交易或选择被服务端拒绝后触发。 */
+    default void onTradeRejected(long tradeId, int offerIndex, String reason) {
+    }
+
+    /** 打开交易界面被拒绝后触发。 */
+    default void onTradeOpenRejected(int entityId, String reason) {
+    }
+
+    /** 活动袭击快照同步后触发；空列表表示没有活动袭击。 */
+    default void onRaidsChanged(List<RaidState> raids) {
     }
 }

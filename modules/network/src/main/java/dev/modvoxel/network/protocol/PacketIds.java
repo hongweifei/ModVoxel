@@ -1,7 +1,7 @@
 package dev.modvoxel.network.protocol;
 
 /**
- * 协议版本 1 的数字数据包 id。
+ * 协议版本 2 的数字数据包 id。
  */
 public final class PacketIds {
 
@@ -64,6 +64,19 @@ public final class PacketIds {
     public static final int PLAYER_EFFECTS_UPDATE = 0x38;
     public static final int CONTAINER_ENCHANT = 0x39;
     public static final int CONTAINER_ENCHANT_OFFERS = 0x3A;
+    public static final int ENTITY_INTERACT_REQUEST = 0x3B;
+    public static final int ENTITY_INTERACT_RESULT = 0x3C;
+    public static final int VEHICLE_CONTROL = 0x3D;
+    public static final int PLAYER_MOUNT_UPDATE = 0x3E;
+    public static final int MERCHANT_OPEN_REQUEST = 0x3F;
+    public static final int MERCHANT_OPEN = 0x40;
+    public static final int MERCHANT_SELECT = 0x41;
+    public static final int MERCHANT_TRADE = 0x42;
+    public static final int MERCHANT_UPDATE = 0x43;
+    public static final int MERCHANT_CLOSE = 0x44;
+    public static final int MERCHANT_REJECT = 0x45;
+    public static final int RAID_UPDATE = 0x46;
+    public static final int MERCHANT_OPEN_REJECTED = 0x47;
 
     private PacketIds() {
     }

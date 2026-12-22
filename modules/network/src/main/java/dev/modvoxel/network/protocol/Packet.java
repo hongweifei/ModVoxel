@@ -13,7 +13,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * 数据包 {@code modvoxel:main} 协议版本 1 的集合。
+ * 数据包 {@code modvoxel:main} 协议版本 2 的集合。
  *
  * <p>每条记录上均注明了方向：{@code C->S} 客户端至服务端、{@code S->C} 服务端至客户端，或者对于数据包而言，两者都可以向任一方向流动。每个数据包都由 {@link PacketCodec} 构建和编码。</p>
  */
@@ -34,7 +34,11 @@ public sealed interface Packet
         Packet.CommandFeedback, Packet.CommandSuggestRequest, Packet.CommandSuggestResponse,
         Packet.GameRuleUpdate, Packet.WorldTimeUpdate, Packet.AdvancementUpdate,
         Packet.AdvancementSnapshot, Packet.PlayerExperienceUpdate, Packet.PlayerEffectsUpdate,
-        Packet.ContainerEnchant, Packet.ContainerEnchantOffers {
+        Packet.ContainerEnchant, Packet.ContainerEnchantOffers, Packet.EntityInteractRequest,
+        Packet.EntityInteractResult, Packet.VehicleControl, Packet.PlayerMountUpdate,
+        Packet.MerchantOpenRequest, Packet.MerchantOpen, Packet.MerchantSelect,
+        Packet.MerchantTrade, Packet.MerchantUpdate, Packet.MerchantClose,
+        Packet.MerchantReject, Packet.RaidUpdate, Packet.MerchantOpenRejected {
 
     int id();
 
@@ -1096,6 +1100,87 @@ public sealed interface Packet
         }
     }
 
+    /** {@code C->S} 请求与实体交互、骑乘、下马或打开其库存。 */
+    record EntityInteractRequest(long sequenceId, int entityId, EntityInteractAction action)
+            implements Packet {
+        public EntityInteractRequest {
+            if (sequenceId < 0) {
+                throw new IllegalArgumentException("sequenceId must not be negative");
+            }
+            requireEntityId(entityId);
+            Objects.requireNonNull(action, "action");
+        }
+
+        @Override
+        public int id() {
+            return PacketIds.ENTITY_INTERACT_REQUEST;
+        }
+    }
+
+    /** {@code S->C} 实体交互请求结果。 */
+    record EntityInteractResult(long sequenceId, boolean accepted, String reason) implements Packet {
+        public EntityInteractResult {
+            if (sequenceId < 0) {
+                throw new IllegalArgumentException("sequenceId must not be negative");
+            }
+            Objects.requireNonNull(reason, "reason");
+            if (reason.length() > Protocol.MAX_EDIT_REASON_LENGTH) {
+                throw new IllegalArgumentException("Entity interact reason too long");
+            }
+        }
+
+        @Override
+        public int id() {
+            return PacketIds.ENTITY_INTERACT_RESULT;
+        }
+    }
+
+    /** {@code C->S} 骑乘玩家每刻发送的载具控制输入；分量限制在 [-1, 1]。 */
+    record VehicleControl(int entityId, float forward, float strafe, boolean jumping)
+            implements Packet {
+        public VehicleControl {
+            requireEntityId(entityId);
+            requireFinite(forward, "forward");
+            requireFinite(strafe, "strafe");
+            if (forward < -1.0f || forward > 1.0f || strafe < -1.0f || strafe > 1.0f) {
+                throw new IllegalArgumentException(
+                        "Vehicle control components must be in [-1, 1]");
+            }
+        }
+
+        @Override
+        public int id() {
+            return PacketIds.VEHICLE_CONTROL;
+        }
+    }
+
+    /**
+     * {@code S->C} 玩家骑乘状态。{@code vehicleEntityId == 0} 表示未骑乘；{@code seat} 为座位序号。
+     */
+    record PlayerMountUpdate(
+            long playerId, long revision, int vehicleEntityId, int seat) implements Packet {
+        public PlayerMountUpdate {
+            if (playerId < 0) {
+                throw new IllegalArgumentException("playerId must not be negative");
+            }
+            requireRevision(revision);
+            if (vehicleEntityId < 0) {
+                throw new IllegalArgumentException("vehicleEntityId must not be negative");
+            }
+            if (seat < 0 || seat > 1) {
+                throw new IllegalArgumentException("seat must be in [0, 1]");
+            }
+            if (vehicleEntityId == 0 && seat != 0) {
+                throw new IllegalArgumentException("unmounted players must use seat 0");
+            }
+        }
+
+        @Override
+        public int id() {
+            return PacketIds.PLAYER_MOUNT_UPDATE;
+        }
+    }
+
 
     /** {@code S->C} 命令目录（名称、用法、描述、权限等级及别名）。 */
     record CommandCatalog(long revision, List<CommandInfo> commands) implements Packet {
@@ -1303,8 +1388,8 @@ public sealed interface Packet
     }
 
     private static void requireEntityFlags(int flags) {
-        if (flags < 0 || flags > 7) {
-            throw new IllegalArgumentException("entity flags must be in [0, 7], got " + flags);
+        if (flags < 0 || flags > 0xFF) {
+            throw new IllegalArgumentException("entity flags must be in [0, 255], got " + flags);
         }
     }
 
@@ -1367,6 +1452,293 @@ public sealed interface Packet
         @Override
         public int id() {
             return PacketIds.CONTAINER_ENCHANT;
+        }
+    }
+
+    /** 一条商人交易报价的线上快照；计数为服务端按声望与需求计算后的当前价格。 */
+    record MerchantOfferEntry(
+            WireSlot inputA, int costA,
+            WireSlot inputB, int costB,
+            WireSlot output,
+            int maxUses, int uses, int xp, boolean outOfStock) {
+        public MerchantOfferEntry {
+            Objects.requireNonNull(inputA, "inputA");
+            Objects.requireNonNull(inputB, "inputB");
+            Objects.requireNonNull(output, "output");
+            if (inputA.isEmpty() || output.isEmpty()) {
+                throw new IllegalArgumentException("Merchant offer inputs/output must not be empty");
+            }
+            if (costA < 1 || costA > Protocol.MAX_TRADE_INPUT_COUNT) {
+                throw new IllegalArgumentException("Merchant offer costA out of range: " + costA);
+            }
+            if (inputB.isEmpty()) {
+                if (costB != 0) {
+                    throw new IllegalArgumentException("Empty second input must have costB 0");
+                }
+            } else if (costB < 1 || costB > Protocol.MAX_TRADE_INPUT_COUNT) {
+                throw new IllegalArgumentException("Merchant offer costB out of range: " + costB);
+            }
+            if (maxUses < 1 || maxUses > Protocol.MAX_TRADE_USES) {
+                throw new IllegalArgumentException("Merchant offer maxUses out of range: " + maxUses);
+            }
+            if (uses < 0 || uses > maxUses) {
+                throw new IllegalArgumentException("Merchant offer uses out of range: " + uses);
+            }
+            if (xp < 0 || xp > Protocol.MAX_TRADE_XP) {
+                throw new IllegalArgumentException("Merchant offer xp out of range: " + xp);
+            }
+            if (outOfStock != (uses >= maxUses)) {
+                throw new IllegalArgumentException("Merchant offer outOfStock inconsistent with uses");
+            }
+        }
+    }
+
+    /** {@code C->S} 请求与实体商人打开交易界面。 */
+    record MerchantOpenRequest(int entityId) implements Packet {
+        public MerchantOpenRequest {
+            requireEntityId(entityId);
+        }
+
+        @Override
+        public int id() {
+            return PacketIds.MERCHANT_OPEN_REQUEST;
+        }
+    }
+
+    /** {@code S->C} 交易界面打开与完整报价快照。 */
+    record MerchantOpen(
+            long tradeId,
+            int entityId,
+            ResourceLocation profession,
+            int level,
+            int xp,
+            int reputation,
+            long revision,
+            List<MerchantOfferEntry> offers,
+            int selectedIndex) implements Packet {
+        public MerchantOpen {
+            requireContainerId(tradeId);
+            requireEntityId(entityId);
+            Objects.requireNonNull(profession, "profession");
+            if (level < Protocol.MIN_MERCHANT_LEVEL || level > Protocol.MAX_MERCHANT_LEVEL) {
+                throw new IllegalArgumentException("Merchant level out of range: " + level);
+            }
+            if (xp < 0 || xp > Protocol.MAX_MERCHANT_XP) {
+                throw new IllegalArgumentException("Merchant xp out of range: " + xp);
+            }
+            if (reputation < -Protocol.MAX_MERCHANT_REPUTATION
+                    || reputation > Protocol.MAX_MERCHANT_REPUTATION) {
+                throw new IllegalArgumentException("Merchant reputation out of range: " + reputation);
+            }
+            requireRevision(revision);
+            Objects.requireNonNull(offers, "offers");
+            if (offers.size() > Protocol.MAX_MERCHANT_OFFERS) {
+                throw new IllegalArgumentException("Too many merchant offers: " + offers.size());
+            }
+            if (selectedIndex < -1 || selectedIndex >= offers.size()) {
+                throw new IllegalArgumentException("selectedIndex out of range: " + selectedIndex);
+            }
+            offers = List.copyOf(offers);
+        }
+
+        @Override
+        public int id() {
+            return PacketIds.MERCHANT_OPEN;
+        }
+    }
+
+    /** {@code C->S} 选择交易列表中的报价。 */
+    record MerchantSelect(long tradeId, long revision, int offerIndex) implements Packet {
+        public MerchantSelect {
+            requireContainerId(tradeId);
+            requireRevision(revision);
+            if (offerIndex < 0 || offerIndex >= Protocol.MAX_MERCHANT_OFFERS) {
+                throw new IllegalArgumentException("offerIndex out of range: " + offerIndex);
+            }
+        }
+
+        @Override
+        public int id() {
+            return PacketIds.MERCHANT_SELECT;
+        }
+    }
+
+    /** {@code C->S} 执行选定报价的单次或 Shift 批量交易。 */
+    record MerchantTrade(long tradeId, long revision, int offerIndex, boolean shift) implements Packet {
+        public MerchantTrade {
+            requireContainerId(tradeId);
+            requireRevision(revision);
+            if (offerIndex < 0 || offerIndex >= Protocol.MAX_MERCHANT_OFFERS) {
+                throw new IllegalArgumentException("offerIndex out of range: " + offerIndex);
+            }
+        }
+
+        @Override
+        public int id() {
+            return PacketIds.MERCHANT_TRADE;
+        }
+    }
+
+    /** {@code S->C} 商人报价或选中项的权威更新。 */
+    record MerchantUpdate(
+            long tradeId,
+            long revision,
+            ResourceLocation profession,
+            int level,
+            int xp,
+            int reputation,
+            List<MerchantOfferEntry> offers,
+            int selectedIndex) implements Packet {
+        public MerchantUpdate {
+            requireContainerId(tradeId);
+            requireRevision(revision);
+            Objects.requireNonNull(profession, "profession");
+            if (level < Protocol.MIN_MERCHANT_LEVEL || level > Protocol.MAX_MERCHANT_LEVEL) {
+                throw new IllegalArgumentException("Merchant level out of range: " + level);
+            }
+            if (xp < 0 || xp > Protocol.MAX_MERCHANT_XP) {
+                throw new IllegalArgumentException("Merchant xp out of range: " + xp);
+            }
+            if (reputation < -Protocol.MAX_MERCHANT_REPUTATION
+                    || reputation > Protocol.MAX_MERCHANT_REPUTATION) {
+                throw new IllegalArgumentException("Merchant reputation out of range: " + reputation);
+            }
+            Objects.requireNonNull(offers, "offers");
+            if (offers.size() > Protocol.MAX_MERCHANT_OFFERS) {
+                throw new IllegalArgumentException("Too many merchant offers: " + offers.size());
+            }
+            if (selectedIndex < -1 || selectedIndex >= offers.size()) {
+                throw new IllegalArgumentException("selectedIndex out of range: " + selectedIndex);
+            }
+            offers = List.copyOf(offers);
+        }
+
+        @Override
+        public int id() {
+            return PacketIds.MERCHANT_UPDATE;
+        }
+    }
+
+    /** 双向交易界面关闭通知。 */
+    record MerchantClose(long tradeId, String reason) implements Packet {
+        public MerchantClose {
+            requireContainerId(tradeId);
+            Objects.requireNonNull(reason, "reason");
+            if (reason.length() > Protocol.MAX_MERCHANT_REASON_LENGTH) {
+                throw new IllegalArgumentException("Merchant close reason too long");
+            }
+        }
+
+        @Override
+        public int id() {
+            return PacketIds.MERCHANT_CLOSE;
+        }
+    }
+
+    /** {@code S->C} 交易或选择请求被拒绝且未修改状态。 */
+    record MerchantReject(long tradeId, long revision, int offerIndex, String reason) implements Packet {
+        public MerchantReject {
+            requireContainerId(tradeId);
+            requireRevision(revision);
+            if (offerIndex < -1 || offerIndex >= Protocol.MAX_MERCHANT_OFFERS) {
+                throw new IllegalArgumentException("offerIndex out of range: " + offerIndex);
+            }
+            Objects.requireNonNull(reason, "reason");
+            if (reason.length() > Protocol.MAX_MERCHANT_REASON_LENGTH) {
+                throw new IllegalArgumentException("Merchant reject reason too long");
+            }
+        }
+
+        @Override
+        public int id() {
+            return PacketIds.MERCHANT_REJECT;
+        }
+    }
+
+    /** {@code S->C} 打开交易界面被拒绝。 */
+    record MerchantOpenRejected(int entityId, String reason) implements Packet {
+        public MerchantOpenRejected {
+            requireEntityId(entityId);
+            Objects.requireNonNull(reason, "reason");
+            if (reason.length() > Protocol.MAX_MERCHANT_REASON_LENGTH) {
+                throw new IllegalArgumentException("Merchant open reason too long");
+            }
+        }
+
+        @Override
+        public int id() {
+            return PacketIds.MERCHANT_OPEN_REJECTED;
+        }
+    }
+
+    /** 活动袭击同步快照条目。 */
+    record RaidEntry(
+            long raidId,
+            BlockPos center,
+            int badOmenLevel,
+            int currentWave,
+            int totalWaves,
+            String status,
+            int raidersAlive,
+            int defendersAlive,
+            double totalHealth,
+            long durationTicks,
+            double radius) {
+        public RaidEntry {
+            if (raidId <= 0L) {
+                throw new IllegalArgumentException("raidId must be positive");
+            }
+            Objects.requireNonNull(center, "center");
+            if (badOmenLevel < 1 || badOmenLevel > 5) {
+                throw new IllegalArgumentException("badOmenLevel out of range: " + badOmenLevel);
+            }
+            if (totalWaves < 1 || totalWaves > Protocol.MAX_RAID_WAVES) {
+                throw new IllegalArgumentException("totalWaves out of range: " + totalWaves);
+            }
+            if (currentWave < 1 || currentWave > totalWaves) {
+                throw new IllegalArgumentException("currentWave out of range: " + currentWave);
+            }
+            Objects.requireNonNull(status, "status");
+            if (!Set.of("PREPARING", "ACTIVE", "VICTORY", "DEFEAT").contains(status)) {
+                throw new IllegalArgumentException("Unknown raid status: " + status);
+            }
+            if (raidersAlive < 0 || raidersAlive > 512 || defendersAlive < 0 || defendersAlive > 4096) {
+                throw new IllegalArgumentException("Raid counter out of range");
+            }
+            requireFinite(totalHealth, "totalHealth");
+            if (totalHealth < 0.0) {
+                throw new IllegalArgumentException("totalHealth must not be negative");
+            }
+            if (durationTicks < 0L) {
+                throw new IllegalArgumentException("durationTicks must not be negative");
+            }
+            requireFinite(radius, "radius");
+            if (radius < 1.0 || radius > Protocol.MAX_RAID_RADIUS) {
+                throw new IllegalArgumentException("radius out of range: " + radius);
+            }
+        }
+    }
+
+    /** {@code S->C} 当前活动袭击列表快照；空列表表示没有活动袭击。 */
+    record RaidUpdate(long revision, List<RaidEntry> raids) implements Packet {
+        public RaidUpdate {
+            requireRevision(revision);
+            Objects.requireNonNull(raids, "raids");
+            if (raids.size() > Protocol.MAX_RAID_ENTRIES) {
+                throw new IllegalArgumentException("Too many raid entries: " + raids.size());
+            }
+            Set<Long> ids = new HashSet<>();
+            for (RaidEntry raid : raids) {
+                if (raid == null || !ids.add(raid.raidId())) {
+                    throw new IllegalArgumentException("Duplicate or null raid entry");
+                }
+            }
+            raids = List.copyOf(raids);
+        }
+
+        @Override
+        public int id() {
+            return PacketIds.RAID_UPDATE;
         }
     }
 

@@ -170,7 +170,7 @@ class PacketRoundTripTest extends ProtocolCodecTestBase {
                 1L, 0L, 0, Protocol.HOTBAR_SIZE));
         assertThrows(IllegalArgumentException.class, () -> new Packet.EntityRemove(-1, "x"));
         assertThrows(IllegalArgumentException.class, () -> new Packet.EntityUpdate(0, 0, 0, 0, 0, 0,
-                0, 0, 0, 1.0, 8, 0));
+                0, 0, 0, 1.0, 256, 0));
         assertThrows(IllegalArgumentException.class, () -> new Packet.StatusResponse(1, "v", "m", -1, 1));
         assertThrows(IllegalArgumentException.class, () -> new Packet.ChunkRequest(Protocol.MAX_CHUNK_COORDINATE + 1, 0));
         assertThrows(IllegalArgumentException.class, () -> new Packet.ChunkData(0, 0, 0, List.of()));

@@ -86,7 +86,7 @@ final class PlayerPersistence {
                 session.x, session.y, session.z, session.yaw, session.pitch, session.heldSlot,
                 session.inventory.snapshot(), Map.copyOf(session.equipment), session.currentSurvival(),
                 session.currentRespawnPoint(), session.advancements.snapshot(),
-                session.experience, Map.copyOf(session.effects));
+                session.experience, Map.copyOf(session.effects), session.raidsWon);
     }
 
     private void writeFile() {

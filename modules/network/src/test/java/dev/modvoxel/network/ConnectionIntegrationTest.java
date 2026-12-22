@@ -147,7 +147,7 @@ class ConnectionIntegrationTest extends NetworkIntegrationTestBase {
         NetworkClient bob = null;
         try {
             ServerStatus before = NetworkClient.ping("127.0.0.1", server.port(), Duration.ofSeconds(10));
-            assertEquals(1, before.protocolVersion());
+            assertEquals(2, before.protocolVersion());
             assertEquals(Protocol.VERSION, before.protocolVersion());
             assertEquals(RuntimeVersion.text(), before.serverVersion());
             assertEquals(DedicatedServer.SERVER_VERSION, before.serverVersion());

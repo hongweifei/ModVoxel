@@ -234,10 +234,13 @@ final class ServerLifecycle {
             }
             server.loop.drainPending();
             for (ClientSession session : new ArrayList<>(server.players.values())) {
+                server.merchants.detachSilently(session);
                 server.containers.detachSilently(session);
                 server.persistence.recordForShutdown(session);
             }
+            server.merchants.clear();
             server.containers.clear();
+            server.raids.clear();
             for (ClientSession session : List.copyOf(server.allSessions)) {
                 try {
                     session.sendAndClose(new Packet.Disconnect("Server shutting down"));

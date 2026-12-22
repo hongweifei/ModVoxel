@@ -7,6 +7,9 @@ import dev.modvoxel.api.registry.Registries;
 import dev.modvoxel.app.GameRuntime;
 import dev.modvoxel.engine.entity.Entity;
 import dev.modvoxel.engine.entity.ItemEntity;
+import dev.modvoxel.engine.entity.animal.TameableEntity;
+import dev.modvoxel.engine.entity.vehicle.MountEntity;
+import dev.modvoxel.engine.spawn.AnimalBreeding;
 import dev.modvoxel.engine.world.World;
 import dev.modvoxel.network.protocol.InventoryCodec;
 import dev.modvoxel.network.protocol.Packet;
@@ -104,7 +107,16 @@ final class EntitySyncService {
         ItemStack stack = entity instanceof ItemEntity item ? item.stack() : ItemStack.EMPTY;
         int flags = (entity.isOnGround() ? ServerConstants.ENTITY_FLAG_ON_GROUND : 0)
                 | (entity.isDead() ? ServerConstants.ENTITY_FLAG_DEAD : 0)
-                | (entity instanceof ItemEntity ? ServerConstants.ENTITY_FLAG_ITEM : 0);
+                | (entity instanceof ItemEntity ? ServerConstants.ENTITY_FLAG_ITEM : 0)
+                | (entity instanceof TameableEntity tameable && tameable.isTamed()
+                        ? ServerConstants.ENTITY_FLAG_TAMED : 0)
+                | (entity instanceof TameableEntity tameable && tameable.isSitting()
+                        ? ServerConstants.ENTITY_FLAG_SITTING : 0)
+                | (entity instanceof MountEntity mount && mount.isSaddled()
+                        ? ServerConstants.ENTITY_FLAG_SADDLED : 0)
+                | (entity instanceof MountEntity mount && mount.hasChest()
+                        ? ServerConstants.ENTITY_FLAG_CHESTED : 0)
+                | (AnimalBreeding.isBaby(entity) ? ServerConstants.ENTITY_FLAG_BABY : 0);
         return new SentEntity(
                 entity.id(), typeId, position.x(), position.y(), position.z(),
                 entity.yaw(), entity.pitch(), velocity.x(), velocity.y(), velocity.z(),

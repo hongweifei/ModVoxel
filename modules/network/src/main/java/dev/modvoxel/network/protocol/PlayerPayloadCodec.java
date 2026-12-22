@@ -36,7 +36,8 @@ final class PlayerPayloadCodec implements PayloadCodec {
                     PacketIds.USE_BLOCK_RESULT,
                     PacketIds.RESPAWN_POINT_UPDATE,
                     PacketIds.PLAYER_EXPERIENCE_UPDATE,
-                    PacketIds.PLAYER_EFFECTS_UPDATE -> true;
+                    PacketIds.PLAYER_EFFECTS_UPDATE,
+                    PacketIds.PLAYER_MOUNT_UPDATE -> true;
             default -> false;
         };
     }
@@ -112,6 +113,12 @@ final class PlayerPayloadCodec implements PayloadCodec {
                 writer.writeVarInt(experience.level());
                 writer.writeVarInt(experience.progress());
                 writer.writeVarInt(experience.requiredForNext());
+            }
+            case Packet.PlayerMountUpdate mount -> {
+                writer.writeLong(mount.playerId());
+                writer.writeLong(mount.revision());
+                writer.writeVarInt(mount.vehicleEntityId());
+                writer.writeVarInt(mount.seat());
             }
             case Packet.PlayerEffectsUpdate effects -> {
                 writer.writeLong(effects.playerId());
@@ -243,6 +250,11 @@ final class PlayerPayloadCodec implements PayloadCodec {
                     PayloadValidation.readNonNegativeVarInt(reader, "experience progress"),
                     PayloadValidation.readNonNegativeVarInt(reader, "experience requiredForNext"));
             case PacketIds.PLAYER_EFFECTS_UPDATE -> readPlayerEffectsUpdate(reader);
+            case PacketIds.PLAYER_MOUNT_UPDATE -> new Packet.PlayerMountUpdate(
+                    PayloadValidation.readNonNegativeLong(reader, "playerId"),
+                    PayloadValidation.readRevision(reader),
+                    PayloadValidation.readNonNegativeVarInt(reader, "vehicleEntityId"),
+                    PayloadValidation.readNonNegativeVarInt(reader, "seat"));
             default -> throw new ProtocolException(
                     "Codec mismatch for player packet id 0x" + Integer.toHexString(id));
         };

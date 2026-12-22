@@ -126,11 +126,20 @@ final class PlayerService {
             session.experienceRevision = 0;
             session.effects.clear();
             session.effectsRevision = 0;
+            session.openTradeId = 0L;
+            session.tradeSelectedOffer = -1;
+            session.raidsWon = 0;
             session.fallTracker.reset(session.y);
+            session.ridingEntityId = 0;
+            session.ridingSeat = 0;
+            session.mountRevision = 0;
         }
         if (saved != null) {
             session.activeItemUse = null;
             session.fallTracker.reset(session.y);
+            session.ridingEntityId = 0;
+            session.ridingSeat = 0;
+            session.mountRevision = 0;
         }
         session.lastActivityNanos = now;
         session.lastKeepaliveSentNanos = now;
@@ -156,6 +165,7 @@ final class PlayerService {
         server.survival.sendEquipmentUpdate(session);
         server.survival.sendSurvivalUpdate(session);
         server.survival.sendRespawnPointUpdate(session);
+        server.entityInteractions.sendMountUpdate(session);
         sendStateSync(session);
         for (ClientSession existing : new ArrayList<>(server.players.values())) {
             if (existing == session) {
@@ -193,6 +203,7 @@ final class PlayerService {
         sendAdvancementSnapshot(session);
         server.experience.sendExperienceUpdate(session);
         server.potions.sendEffectsSnapshot(session);
+        server.raids.sendSnapshot(session);
     }
 
     void sendWorldTime(ClientSession session) {
@@ -384,6 +395,9 @@ final class PlayerService {
         session.effects.clear();
         session.effects.putAll(saved.effects());
         session.effectsRevision = 0;
+        session.openTradeId = 0L;
+        session.tradeSelectedOffer = -1;
+        session.raidsWon = saved.raidsWon();
     }
 
     private void rejectLogin(ClientSession session, String reason) {
@@ -395,6 +409,10 @@ final class PlayerService {
     void handleMove(ClientSession session, Packet.ClientMove move) {
         GameRuntime current = server.runtime;
         if (!session.loggedIn || current == null) {
+            return;
+        }
+        if (session.ridingEntityId != 0) {
+            // 骑乘时位置由载具座位决定；客户端移动包不改变权威状态。
             return;
         }
         World world = current.world();
@@ -584,6 +602,7 @@ final class PlayerService {
         if (session.loggedIn) {
             server.survival.clearItemUse(session);
             server.potions.clearEffects(session, false);
+            server.merchants.detachSilently(session);
             server.containers.detachSilently(session);
             server.persistence.record(session);
             session.visibleEntities.clear();

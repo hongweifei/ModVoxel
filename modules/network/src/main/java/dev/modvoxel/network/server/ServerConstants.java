@@ -28,6 +28,11 @@ final class ServerConstants {
     static final int ENTITY_FLAG_ON_GROUND = 1;
     static final int ENTITY_FLAG_DEAD = 2;
     static final int ENTITY_FLAG_ITEM = 4;
+    static final int ENTITY_FLAG_TAMED = 8;
+    static final int ENTITY_FLAG_SADDLED = 16;
+    static final int ENTITY_FLAG_SITTING = 32;
+    static final int ENTITY_FLAG_CHESTED = 64;
+    static final int ENTITY_FLAG_BABY = 128;
     static final double MAX_MOVEMENT_EXHAUSTION_DISTANCE = 8.0;
     static final float EXHAUSTION_PER_BLOCK = 0.1f;
     static final float MAX_EXHAUSTION = 1000.0f;

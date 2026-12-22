@@ -33,16 +33,22 @@ import static dev.modvoxel.network.server.ServerCommands.ContainerEnchantCommand
 import static dev.modvoxel.network.server.ServerCommands.ContainerOpenCommand;
 import static dev.modvoxel.network.server.ServerCommands.ContainerSelectCommand;
 import static dev.modvoxel.network.server.ServerCommands.ContainerSwapHotbarCommand;
+import static dev.modvoxel.network.server.ServerCommands.EntityInteractCommand;
 import static dev.modvoxel.network.server.ServerCommands.EquipCommand;
 import static dev.modvoxel.network.server.ServerCommands.HeldSlotCommand;
 import static dev.modvoxel.network.server.ServerCommands.HelloCommand;
 import static dev.modvoxel.network.server.ServerCommands.KeepaliveResponseCommand;
+import static dev.modvoxel.network.server.ServerCommands.MerchantCloseCommand;
+import static dev.modvoxel.network.server.ServerCommands.MerchantOpenCommand;
+import static dev.modvoxel.network.server.ServerCommands.MerchantSelectCommand;
+import static dev.modvoxel.network.server.ServerCommands.MerchantTradeCommand;
 import static dev.modvoxel.network.server.ServerCommands.MoveCommand;
 import static dev.modvoxel.network.server.ServerCommands.RespawnCommand;
 import static dev.modvoxel.network.server.ServerCommands.ServerCommand;
 import static dev.modvoxel.network.server.ServerCommands.SessionClosedCommand;
 import static dev.modvoxel.network.server.ServerCommands.UseBlockCommand;
 import static dev.modvoxel.network.server.ServerCommands.UseItemCommand;
+import static dev.modvoxel.network.server.ServerCommands.VehicleControlCommand;
 
 /**
  * 有界命令队列和固定频率刻循环。读取器线程将解码后的数据包作为命令提交；所有命令执行和世界维护都发生在单个刻线程上。
@@ -150,10 +156,22 @@ final class ServerLoop {
                     submitClientCommand(session, new ContainerSwapHotbarCommand(session, swap));
             case Packet.ContainerEnchant enchant ->
                     submitClientCommand(session, new ContainerEnchantCommand(session, enchant));
+            case Packet.MerchantOpenRequest request ->
+                    submitClientCommand(session, new MerchantOpenCommand(session, request));
+            case Packet.MerchantSelect select ->
+                    submitClientCommand(session, new MerchantSelectCommand(session, select));
+            case Packet.MerchantTrade trade ->
+                    submitClientCommand(session, new MerchantTradeCommand(session, trade));
+            case Packet.MerchantClose close ->
+                    submitClientCommand(session, new MerchantCloseCommand(session, close));
             case Packet.UseItemRequest request ->
                     submitClientCommand(session, new UseItemCommand(session, request));
             case Packet.UseBlockRequest request ->
                     submitClientCommand(session, new UseBlockCommand(session, request));
+            case Packet.EntityInteractRequest request ->
+                    submitClientCommand(session, new EntityInteractCommand(session, request));
+            case Packet.VehicleControl control ->
+                    submitClientCommand(session, new VehicleControlCommand(session, control));
             case Packet.Disconnect ignored -> {
                 // Reader 关闭 socket；SessionClosedCommand 移除刻线程上的玩家。
                 yield false;
@@ -255,7 +273,10 @@ final class ServerLoop {
             server.survival.tickPlayersSurvival(world, current.currentTick());
             server.experience.tick(world);
             server.potions.tick(world);
+            server.merchants.maintainOpen(world);
+            server.raids.tick(world);
             server.containers.maintainOpen(world);
+            server.entityInteractions.tick(world);
             for (ClientSession session : new ArrayList<>(server.players.values())) {
                 server.chunks.drainPending(session, ServerConstants.CHUNKS_PER_TICK);
             }
@@ -343,10 +364,22 @@ final class ServerLoop {
                     server.containers.handleSwapHotbar(swap.session(), swap.swap());
             case ContainerEnchantCommand enchant ->
                     server.containers.handleEnchant(enchant.session(), enchant.enchant());
+            case MerchantOpenCommand open ->
+                    server.merchants.handleOpen(open.session(), open.request());
+            case MerchantSelectCommand select ->
+                    server.merchants.handleSelect(select.session(), select.select());
+            case MerchantTradeCommand trade ->
+                    server.merchants.handleTrade(trade.session(), trade.trade());
+            case MerchantCloseCommand close ->
+                    server.merchants.handleCloseRequest(close.session(), close.close());
             case UseItemCommand useItem ->
                     server.survival.handleUseItemRequest(useItem.session(), useItem.request());
             case UseBlockCommand useBlock ->
                     server.survival.handleUseBlockRequest(useBlock.session(), useBlock.request());
+            case EntityInteractCommand interact ->
+                    server.entityInteractions.handleInteract(interact.session(), interact.request());
+            case VehicleControlCommand control ->
+                    server.entityInteractions.handleControl(control.session(), control.control());
             case CommandSuggestCommand suggest ->
                     suggest.session().sendPacket(
                             server.commandService.suggest(suggest.session(), suggest.request()));

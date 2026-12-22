@@ -32,7 +32,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Predicate;
 
 /**
- * TCP 客户端适用于 {@code modvoxel:main} 协议版本 1。
+ * TCP 客户端适用于 {@code modvoxel:main} 协议版本 2。
  *
  * <p>一个读取器虚拟线程解码传入的帧，将状态更新委托给 {@link ClientPacketHandler}/{@link ClientStateStore}，并按数据包顺序调用 {@link ClientListener} 回调。传出写入由传输序列化，并且可以从任何线程调用。通过 {@link #state()} 和 {@link #await(Predicate, Duration)} 访问状态是线程安全的。</p>
  */
@@ -140,7 +140,7 @@ public final class NetworkClient implements AutoCloseable {
     }
 
     /**
-     * 连接，使用从 {@code registries} 计算的内容指纹执行协议版本 1 登录握手，并在服务端接受登录后返回。
+     * 连接，使用从 {@code registries} 计算的内容指纹执行协议版本 2 登录握手，并在服务端接受登录后返回。
      *
      * @throws LoginRejectedException 当服务端因故拒绝登录时
      * @throws IOException 连接失败、协议失败或超时
@@ -418,6 +418,64 @@ public final class NetworkClient implements AutoCloseable {
         return sequence;
     }
 
+    /**
+     * 请求服务端与实体交互、骑乘、下马或打开其库存；返回请求序列 id。
+     *
+     * @throws IllegalArgumentException 实体 id 为负或动作缺失
+     */
+    public long interactEntity(int entityId, dev.modvoxel.network.protocol.EntityInteractAction action)
+            throws IOException {
+        if (entityId < 0) {
+            throw new IllegalArgumentException("entityId must not be negative");
+        }
+        Objects.requireNonNull(action, "action");
+        requireConnected();
+        long sequence;
+        synchronized (store.lock) {
+            sequence = store.nextUseSequenceId;
+            store.nextUseSequenceId = sequence == Long.MAX_VALUE ? Long.MIN_VALUE : sequence + 1L;
+            store.lock.notifyAll();
+        }
+        sendPacket(new Packet.EntityInteractRequest(sequence, entityId, action));
+        return sequence;
+    }
+
+    /** 请求骑乘指定实体；服务端校验可骑乘/驯服/鞍状态。 */
+    public long mountEntity(int entityId) throws IOException {
+        return interactEntity(entityId,
+                dev.modvoxel.network.protocol.EntityInteractAction.MOUNT);
+    }
+
+    /** 请求打开箱子船/矿车/坐骑的容器界面。 */
+    public long openEntityInventory(int entityId) throws IOException {
+        return interactEntity(entityId,
+                dev.modvoxel.network.protocol.EntityInteractAction.OPEN_INVENTORY);
+    }
+
+    /** 发送当前载具控制输入；服务端仅接受骑乘者的输入。 */
+    public void controlVehicle(int entityId, float forward, float strafe, boolean jumping)
+            throws IOException {
+        requireConnected();
+        sendPacket(new Packet.VehicleControl(entityId, forward, strafe, jumping));
+    }
+
+    /** 请求离开当前载具。 */
+    public long dismount() throws IOException {
+        long sequence;
+        int vehicleId;
+        synchronized (store.lock) {
+            sequence = store.nextUseSequenceId;
+            store.nextUseSequenceId = sequence == Long.MAX_VALUE ? Long.MIN_VALUE : sequence + 1L;
+            vehicleId = store.mountedVehicleId;
+        }
+        if (vehicleId > 0) {
+            sendPacket(new Packet.EntityInteractRequest(
+                    sequence, vehicleId,
+                    dev.modvoxel.network.protocol.EntityInteractAction.DISMOUNT));
+        }
+        return sequence;
+    }
+
     /** 向服务端发送一条聊天消息，服务端使用此客户端的用户名进行广播。 */
     public void sendChat(String message) throws IOException {
         Objects.requireNonNull(message, "message");
@@ -595,6 +653,64 @@ public final class NetworkClient implements AutoCloseable {
             containerId = store.openContainer.containerId();
         }
         sendPacket(new Packet.ContainerClose(containerId, "client close"));
+    }
+
+    /** 请求与指定实体商人打开交易界面。 */
+    public void openTrade(int entityId) throws IOException {
+        if (entityId < 0) {
+            throw new IllegalArgumentException("entityId must not be negative: " + entityId);
+        }
+        requireConnected();
+        sendPacket(new Packet.MerchantOpenRequest(entityId));
+    }
+
+    /** 选择当前交易界面的报价下标。 */
+    public void selectTradeOffer(int offerIndex) throws IOException {
+        if (offerIndex < 0 || offerIndex >= Protocol.MAX_MERCHANT_OFFERS) {
+            throw new IllegalArgumentException("offerIndex out of range: " + offerIndex);
+        }
+        requireConnected();
+        long tradeId;
+        long revision;
+        synchronized (store.lock) {
+            if (store.openTrade == null) {
+                throw new IOException("No open trade");
+            }
+            tradeId = store.openTrade.tradeId();
+            revision = store.openTrade.revision();
+        }
+        sendPacket(new Packet.MerchantSelect(tradeId, revision, offerIndex));
+    }
+
+    /** 执行当前交易界面的选定报价；{@code shift} 为批量交易。 */
+    public void tradeOffer(int offerIndex, boolean shift) throws IOException {
+        if (offerIndex < 0 || offerIndex >= Protocol.MAX_MERCHANT_OFFERS) {
+            throw new IllegalArgumentException("offerIndex out of range: " + offerIndex);
+        }
+        requireConnected();
+        long tradeId;
+        long revision;
+        synchronized (store.lock) {
+            if (store.openTrade == null) {
+                throw new IOException("No open trade");
+            }
+            tradeId = store.openTrade.tradeId();
+            revision = store.openTrade.revision();
+        }
+        sendPacket(new Packet.MerchantTrade(tradeId, revision, offerIndex, shift));
+    }
+
+    /** 请求关闭当前交易界面。 */
+    public void closeTrade() throws IOException {
+        requireConnected();
+        long tradeId;
+        synchronized (store.lock) {
+            if (store.openTrade == null) {
+                return;
+            }
+            tradeId = store.openTrade.tradeId();
+        }
+        sendPacket(new Packet.MerchantClose(tradeId, "client close"));
     }
 
     /** 请求选择 {@code [0, 8]} 中的快捷栏槽位{@code index}；服务端通过广播确认。 */

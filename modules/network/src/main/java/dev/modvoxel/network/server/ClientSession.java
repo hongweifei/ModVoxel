@@ -113,6 +113,16 @@ final class ClientSession {
     double respawnZ;
     long respawnRevision;
 
+    // 刻-线程村民交易与袭击进度（由交易/袭击服务维护）。
+    long openTradeId;
+    int tradeSelectedOffer = -1;
+    int raidsWon;
+
+    // 刻-仅限线程实体骑乘状态。
+    int ridingEntityId;
+    int ridingSeat;
+    long mountRevision;
+
     // 刻-仅限线程容器状态。
     ContainerHandle openContainer;
     MenuSession menuSession;

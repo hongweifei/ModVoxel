@@ -1,5 +1,6 @@
 package dev.modvoxel.network.server;
 
+import dev.modvoxel.api.ResourceLocation;
 import dev.modvoxel.api.content.BlockState;
 import dev.modvoxel.api.content.EquipmentSlot;
 import dev.modvoxel.api.content.ItemStack;
@@ -58,12 +59,15 @@ public final class DedicatedServer implements AutoCloseable {
     final CommandService commandService;
     final ExperienceService experience;
     final PotionService potions;
+    final MerchantService merchants;
+    final RaidService raids;
     final PlayerService playerService;
     final SurvivalService survival;
     final ContainerService containers;
     final BlockEditService blockEdits;
     final ChunkStreamService chunks;
     final EntitySyncService entities;
+    final EntityInteractionService entityInteractions;
     final ServerLoop loop;
     final ServerLifecycle lifecycle;
 
@@ -91,12 +95,15 @@ public final class DedicatedServer implements AutoCloseable {
         this.commandService = new CommandService(this);
         this.experience = new ExperienceService(this);
         this.potions = new PotionService(this);
+        this.merchants = new MerchantService(this);
+        this.raids = new RaidService(this);
         this.playerService = new PlayerService(this);
         this.survival = new SurvivalService(this);
         this.containers = new ContainerService(this);
         this.blockEdits = new BlockEditService(this);
         this.chunks = new ChunkStreamService(this);
         this.entities = new EntitySyncService(this);
+        this.entityInteractions = new EntityInteractionService(this);
         this.persistence = new PlayerPersistence(this);
         this.loop = new ServerLoop(this);
         this.lifecycle = new ServerLifecycle(this);
@@ -156,6 +163,28 @@ public final class DedicatedServer implements AutoCloseable {
             session.inventoryRevision++;
             session.sendPacket(new Packet.InventoryUpdate(session.inventoryRevision, slot, wire));
             playerService.triggerInventoryAdvancements(session);
+            return null;
+        });
+    }
+
+    /** 以给定不祥之兆等级在中心发起一次袭击；返回新袭击 id（没有波次配置时为空）。 */
+    public java.util.Optional<Long> startRaid(BlockPos center, int badOmenLevel) {
+        Objects.requireNonNull(center, "center");
+        return callOnServer(world -> world.raids().startRaid(center, badOmenLevel));
+    }
+
+    /** 在线玩家已赢得的袭击次数（随玩家 sidecar 持久化）。 */
+    public int playerRaidsWon(long playerId) {
+        return callOnServer(world -> requirePlayer(playerId).raidsWon);
+    }
+
+    /** 在刻线程为在线玩家施加/刷新状态效果，供命令与集成测试使用。 */
+    public void addPlayerEffect(
+            long playerId, ResourceLocation effectId, int durationTicks, int amplifier) {
+        Objects.requireNonNull(effectId, "effectId");
+        callOnServer(world -> {
+            ClientSession session = requirePlayer(playerId);
+            potions.applyEffect(session, world, effectId, durationTicks, amplifier, false, true);
             return null;
         });
     }

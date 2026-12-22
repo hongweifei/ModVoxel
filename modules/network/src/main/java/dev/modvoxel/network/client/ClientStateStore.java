@@ -89,6 +89,11 @@ final class ClientStateStore {
     int experienceRequiredForNext = 7;
     long effectsRevision;
     List<ClientState.EffectState> effects = List.of();
+    OpenTrade openTrade;
+    List<RaidState> raids = List.of();
+    long mountRevision;
+    int mountedVehicleId;
+    int mountSeat;
 
     ClientState snapshot() {
         synchronized (lock) {
@@ -151,8 +156,12 @@ final class ClientStateStore {
             }
             pendingEdits.clear();
             openContainer = null;
+            openTrade = null;
+            raids = List.of();
             entities.clear();
             itemUse = null;
+            mountedVehicleId = 0;
+            mountSeat = 0;
             lastRequestedUseSequenceId = -1L;
             lastRequestedUseSlot = -1;
             lock.notifyAll();
@@ -207,7 +216,12 @@ final class ClientStateStore {
                 experienceProgress,
                 experienceRequiredForNext,
                 effectsRevision,
-                List.copyOf(effects));
+                List.copyOf(effects),
+                mountRevision,
+                mountedVehicleId,
+                mountSeat,
+                openTrade,
+                List.copyOf(raids));
     }
 
     static Map<EquipmentSlot, ItemStack> emptyEquipment() {

@@ -1,15 +1,15 @@
 package dev.modvoxel.network.protocol;
 
 /**
- * {@code modvoxel:main} 线协议原始实现的常量，版本 1。
+ * {@code modvoxel:main} 线协议原始实现的常量，版本 2。
  */
 public final class Protocol {
 
     /** 协议用于文档和状态握手的标识符字符串。 */
     public static final String PROTOCOL_NAME = "modvoxel:main";
 
-    /** 当前线协议版本。 */
-    public static final int VERSION = 1;
+    /** 当前线协议版本；版本 2 新增实体交互、载具/骑乘、交易与袭击数据包，不保留版本 1 兼容。 */
+    public static final int VERSION = 2;
 
     /** 魔法值写在每个 {@code Hello}数据包（{@code MVNP}）的开头。 */
     public static final int MAGIC = 0x4D564E50;
@@ -111,6 +111,27 @@ public final class Protocol {
 
     /** 附魔台一次展示的候选附魔数量。 */
     public static final int MAX_ENCHANT_OFFERS = 3;
+
+    /** 商人一次打开的报价数量上限。 */
+    public static final int MAX_MERCHANT_OFFERS = 32;
+    /** 单条报价最大使用次数。 */
+    public static final int MAX_TRADE_USES = 999;
+    /** 报价经验上限。 */
+    public static final int MAX_TRADE_XP = 255;
+    /** 单次交易某个输入堆栈的最大数量。 */
+    public static final int MAX_TRADE_INPUT_COUNT = 999;
+    /** 商人等级范围。 */
+    public static final int MIN_MERCHANT_LEVEL = 1;
+    public static final int MAX_MERCHANT_LEVEL = 5;
+    /** 商人经验/声望范围。 */
+    public static final int MAX_MERCHANT_XP = 100_000;
+    public static final int MAX_MERCHANT_REPUTATION = 10_000;
+    /** 交易/袭击状态拒绝原因的最大长度。 */
+    public static final int MAX_MERCHANT_REASON_LENGTH = 256;
+    /** 袭击同步快照数量上限。 */
+    public static final int MAX_RAID_ENTRIES = 8;
+    public static final int MAX_RAID_WAVES = 16;
+    public static final double MAX_RAID_RADIUS = 256.0;
 
     private Protocol() {
     }

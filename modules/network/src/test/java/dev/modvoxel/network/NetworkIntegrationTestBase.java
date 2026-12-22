@@ -303,7 +303,7 @@ abstract class NetworkIntegrationTestBase {
         return frame;
     }
 
-    static final class RecordingListener implements ClientListener {
+    static class RecordingListener implements ClientListener {
         private final Object eventMonitor = new Object();
         final AtomicInteger chunkEvents = new AtomicInteger();
         final AtomicInteger blockChanges = new AtomicInteger();

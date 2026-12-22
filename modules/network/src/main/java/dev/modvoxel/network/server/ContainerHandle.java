@@ -19,15 +19,22 @@ final class ContainerHandle {
     final BlockPos position;
     final WorkstationMenu menu;
     final ResourceLocation menuType;
+    final int entityId;
     final Set<ClientSession> viewers = new LinkedHashSet<>();
     long revision;
     List<ItemStack> lastSnapshot;
 
     ContainerHandle(long id, BlockPos position, WorkstationMenu menu, ResourceLocation menuType) {
+        this(id, position, menu, menuType, -1);
+    }
+
+    ContainerHandle(
+            long id, BlockPos position, WorkstationMenu menu, ResourceLocation menuType, int entityId) {
         this.id = id;
         this.position = position;
         this.menu = menu;
         this.menuType = menuType;
+        this.entityId = entityId;
         this.lastSnapshot = menu.inventory().snapshot();
     }
 

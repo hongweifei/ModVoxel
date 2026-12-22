@@ -280,11 +280,15 @@ final class SurvivalService {
         session.flying = false;
         session.onGround = true;
         session.fallTracker.reset(session.y);
+        session.ridingEntityId = 0;
+        session.ridingSeat = 0;
+        session.mountRevision++;
         session.lastChunk = ServerGeometry.chunkOf(session.x, session.z);
         server.chunks.queueAround(session);
         updateSurvivalBroadcast(session);
         server.playerService.sendInventorySnapshot(session);
         sendEquipmentUpdate(session);
+        server.entityInteractions.sendMountUpdate(session);
         server.playerService.broadcast(new Packet.PlayerMove(
                 session.playerId, session.x, session.y, session.z, 0.0f, 0.0f), null);
         server.log("Player " + session.username + " (" + session.playerId + ") respawned");

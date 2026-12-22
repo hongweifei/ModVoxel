@@ -62,7 +62,12 @@ public record ClientState(
         int experienceProgress,
         int experienceRequiredForNext,
         long effectsRevision,
-        List<EffectState> effects) {
+        List<EffectState> effects,
+        long mountRevision,
+        int mountedVehicleId,
+        int mountSeat,
+        OpenTrade openTrade,
+        List<RaidState> raids) {
 
     public ClientState {
         Objects.requireNonNull(players, "players");
@@ -79,8 +84,13 @@ public record ClientState(
         Objects.requireNonNull(weather, "weather");
         Objects.requireNonNull(completedAdvancements, "completedAdvancements");
         Objects.requireNonNull(effects, "effects");
+        Objects.requireNonNull(raids, "raids");
+        raids = List.copyOf(raids);
         if (respawnRevision < 0) {
             throw new IllegalArgumentException("respawnRevision must not be negative");
+        }
+        if (mountRevision < 0 || mountedVehicleId < 0 || mountSeat < 0) {
+            throw new IllegalArgumentException("Mount state must not be negative");
         }
         effects = List.copyOf(effects);
     }

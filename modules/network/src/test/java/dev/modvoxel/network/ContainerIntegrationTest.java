@@ -266,6 +266,18 @@ class ContainerIntegrationTest extends NetworkIntegrationTestBase {
             assertEquals(furnaceRevision, alice.state().openContainer().revision());
             assertEquals(1, alice.state().inventory().get(2).count());
 
+            // 输入槽为空时炉子不会消耗燃料，因此输出槽拒绝检查期间容器修订保持稳定。
+            alice.clickContainer(3 + 2, 0, ContainerClickMode.CLICK);
+            alice.await(snapshot -> snapshot.openContainer().cursor().count() == 1, Duration.ofSeconds(10));
+            alice.clickContainer(2, 0, ContainerClickMode.CLICK);
+            assertTrue(aliceEvents.await(events -> events.containerClickRejections.stream()
+                    .filter(entry -> entry.contains("Slot does not accept this item")).count() >= 2,
+                    Duration.ofSeconds(10)));
+            alice.clickContainer(3 + 2, 0, ContainerClickMode.CLICK);
+            alice.await(snapshot -> snapshot.openContainer().cursor().isEmpty()
+                    && snapshot.inventory().get(2).count() == 1, Duration.ofSeconds(10));
+
+            // 最后加入可熔炼输入，验证输入槽接受与双观众同步；后续不再发送依赖修订号的点击。
             alice.clickContainer(3 + 1, 0, ContainerClickMode.SHIFT_CLICK);
             alice.await(snapshot -> snapshot.openContainer().slots().get(0).count() >= 1
                     && snapshot.openContainer().slots().get(0).item().equals(clientItem(
@@ -276,17 +288,6 @@ class ContainerIntegrationTest extends NetworkIntegrationTestBase {
                     && snapshot.openContainer().slots().get(0).item().equals(clientItem(
                             ResourceLocation.parse("modvoxel.minerals:raw_iron"))),
                     Duration.ofSeconds(10));
-
-            // 输出槽位拒绝光标放置。
-            alice.clickContainer(3 + 2, 0, ContainerClickMode.CLICK);
-            alice.await(snapshot -> snapshot.openContainer().cursor().count() == 1, Duration.ofSeconds(10));
-            alice.clickContainer(2, 0, ContainerClickMode.CLICK);
-            assertTrue(aliceEvents.await(events -> events.containerClickRejections.stream()
-                    .filter(entry -> entry.contains("Slot does not accept this item")).count() >= 2,
-                    Duration.ofSeconds(10)));
-            alice.clickContainer(3 + 2, 0, ContainerClickMode.CLICK);
-            alice.await(snapshot -> snapshot.openContainer().cursor().isEmpty()
-                    && snapshot.inventory().get(2).count() == 1, Duration.ofSeconds(10));
 
             // 通过客户端请求关闭，然后无效/远开拒绝。
             alice.closeContainer();

@@ -127,9 +127,13 @@ final class PlayerDataCodec {
             throw new IOException(context + " experience out of range: " + experience);
         }
         Map<ResourceLocation, ClientSession.SessionEffect> effects = readEffects(input, world, context);
+        int raidsWon = input.readInt();
+        if (raidsWon < 0 || raidsWon > 1_000_000) {
+            throw new IOException(context + " raidsWon out of range: " + raidsWon);
+        }
         return new SavedPlayer(
                 x, y, z, yaw, pitch, heldSlot, List.copyOf(inventory),
-                Map.copyOf(equipment), survival, respawnPoint, advancements, experience, effects);
+                Map.copyOf(equipment), survival, respawnPoint, advancements, experience, effects, raidsWon);
     }
 
     private static PlayerRespawnPoint readRespawnPoint(
@@ -232,6 +236,10 @@ final class PlayerDataCodec {
         }
         payload.writeLong(player.experience());
         writeEffects(payload, player.effects(), registries);
+        if (player.raidsWon() < 0 || player.raidsWon() > 1_000_000) {
+            throw new IOException("Saved raidsWon out of range: " + player.raidsWon());
+        }
+        payload.writeInt(player.raidsWon());
     }
 
     private static Map<ResourceLocation, ClientSession.SessionEffect> readEffects(

@@ -37,6 +37,15 @@ final class ServerGeometry {
         return distanceToBlock(eye, target) <= DedicatedServer.MAX_REACH;
     }
 
+    static boolean withinReach(ClientSession session, Vec3 target) {
+        Vec3 eye = new Vec3(
+                session.x, session.y + ServerConstants.PLAYER_EYE_HEIGHT, session.z);
+        double dx = eye.x() - target.x();
+        double dy = eye.y() - target.y();
+        double dz = eye.z() - target.z();
+        return Math.sqrt(dx * dx + dy * dy + dz * dz) <= DedicatedServer.MAX_REACH;
+    }
+
     static double distanceToBlock(Vec3 point, BlockPos block) {
         double dx = axisDistance(point.x(), block.x());
         double dy = axisDistance(point.y(), block.y());

@@ -7,7 +7,7 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * 用于 {@code modvoxel:main} 线路协议的帧编解码器，版本 1。
+ * 用于 {@code modvoxel:main} 线路协议的帧编解码器，版本 2。
  *
  * <p>线框：4 字节大端无符号帧长度 {@code N}，后跟 {@code N} 主体字节。主体以无符号变体数据包 id 开头，后跟数据包有效负载。帧长度必须在 {@code [1, MAX_FRAME_SIZE]}
  * 内，并且必须消耗每个有效负载字节。有效负载编码被委托给域 {@link PayloadCodec} 实现。</p>
@@ -20,7 +20,8 @@ public final class PacketCodec {
             PlayerPayloadCodec.INSTANCE,
             ContainerPayloadCodec.INSTANCE,
             EntityPayloadCodec.INSTANCE,
-            CommandPayloadCodec.INSTANCE);
+            CommandPayloadCodec.INSTANCE,
+            VillagePayloadCodec.INSTANCE);
 
     private PacketCodec() {
     }

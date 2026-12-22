@@ -89,8 +89,8 @@ final class PayloadValidation {
 
     static int readEntityFlags(PacketReader reader) throws ProtocolException {
         int flags = reader.readUnsignedByte();
-        if (flags > 7) {
-            throw new ProtocolException("entity flags " + flags + " outside [0, 7]");
+        if (flags > 0xFF) {
+            throw new ProtocolException("entity flags " + flags + " outside [0, 255]");
         }
         return flags;
     }
